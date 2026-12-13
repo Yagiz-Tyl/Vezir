@@ -10,7 +10,8 @@
 // Jeton hiçbir yere yazdırılmaz.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, existsSync, openSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -242,15 +243,43 @@ export const engineName = () => (process.env.BOT_JS_ENGINE ? 'JS' : uciEnginePat
 
 // ------------------------------------------------------------------ Sohbet komutları
 // Rakip ya da izleyiciler oyun sohbetine "!komut" yazınca bot kısa bir cevap verir; başka hiçbir zaman yazmaz (selam hariç).
-export const REPO_URL = 'https://github.com/Yagiz-Tyl/vezir';
+export const REPO_URL = 'https://github.com/Yagiz-Tyl/Vezir';
 // Lichess, BOT hesaplarının link içeren sohbet satırlarını sessizce atar (lila ChatApi: `if user.isBot then !hasLinks`).
 // API yine 200 döner, mesaj görünmez. Bu yüzden sohbette link yerine "GitHub: kullanıcı/depo" yazılır.
-export const REPO_TEXT = 'GitHub: Yagiz-Tyl/vezir';
+export const REPO_TEXT = 'GitHub: Yagiz-Tyl/Vezir';
 /** lila RawHtml.urlPattern ile aynı: http(s):// ya da .com/.org/.edu biten alan adı link sayılır. */
 const LILA_URL = /\b[a-z](?:ttp(?<=http)s?:\/\/\w|(?<![/@.-].)(?:\w{1,15}\.){1,3}(?:com|org|edu)(?![\w~$&*+=#@%]))/i;
 export const hasLichessLink = (text: string): boolean => LILA_URL.test(text);
 /** Oyun sonu mesajı (Lichess sohbeti en çok 140 karakter, link olmamalı). */
-export const GOODBYE = 'GG, thanks for the game! Vezir is a brand-new engine made in Turkey. Team & tournament invites welcome! ' + REPO_TEXT;
+/**
+ * İletişim için Lichess kullanıcı adı: oyun sonu mesajında, !contact komutunda ve önerilen profil metninde kullanılır.
+ * Varsayılan VezirDEV (iletişim hesabı). Değiştirmek için BOT_CONTACT=ad (başında @ olabilir); BOT_CONTACT= (boş) verilirse
+ * iletişim yerine GitHub yazılır. Hesap değişince yalnız bu değişir.
+ */
+export const DEFAULT_CONTACT = 'VezirDEV';
+export const CONTACT = contactName(process.env.BOT_CONTACT ?? DEFAULT_CONTACT);
+export function contactName(raw: string | undefined): string {
+  const v = (raw ?? '').trim().replace(/^@/, '');
+  return /^[A-Za-z0-9_-]{2,30}$/.test(v) ? v : ''; // Lichess kullanıcı adı biçimi; geçersizse yok sayılır
+}
+/** Oyun sonu mesajı (Lichess sohbet sınırı 140 karakter; link içeremez, @ad içerebilir). */
+export function goodbyeText(contact = CONTACT): string {
+  return contact
+    ? `GG, thanks for the game! Vezir is a new engine made in Turkey. Team & tournament invites: message @${contact}`
+    : 'GG, thanks for the game! Vezir is a brand-new engine made in Turkey. Team & tournament invites welcome! ' + REPO_TEXT;
+}
+export const GOODBYE = goodbyeText();
+/** Oyun başı mesajı (140 karakter sınırı; link yok). */
+export function greetingText(version = VERSION, contact = CONTACT): string {
+  return `Merhaba! İyi oyunlar! Hi, good luck! I'm ${version}, made in Turkey.` +
+    (contact ? ` Invites: @${contact}.` : '') + ' Type !help for commands.';
+}
+/** Botun Lichess profiline (Biyografi) elle yapıştırılacak metin: node lichess-bot.mjs --profil */
+export function profileText(contact = CONTACT): string {
+  return `Vezir: a chess engine written from scratch in Turkey (C/WebAssembly + own NNUE). ` +
+    (contact ? `Team & tournament invites welcome, message @${contact}. ` : 'Team & tournament invites welcome. ') +
+    `Source: ${REPO_URL.replace(/^https:\/\//, '')}`;
+}
 export interface ChatCtx { engine: string; version: string; evalCp?: number | string; depth?: number; source?: string }
 /** "!komut" için cevap metni (bilinmeyen komut ya da komut değilse null). Dışa açık: testler için. */
 export function chatReply(text: string, ctx: ChatCtx): string | null {
@@ -258,7 +287,7 @@ export function chatReply(text: string, ctx: ChatCtx): string | null {
   if (!m) return null;
   const cmd = m[1].toLowerCase();
   if (cmd === 'help' || cmd === 'yardim' || cmd === 'yardım' || cmd === 'commands')
-    return 'Commands: !eval (my evaluation), !engine (engine info), !github (source code), !help';
+    return `Commands: !eval (my evaluation), !engine (engine info), !github (source code)${CONTACT ? ', !contact' : ''}, !help`;
   if (cmd === 'eval' || cmd === 'degerlendirme') {
     if (ctx.source) return `Last move came from ${ctx.source}, no search eval for it yet.`;
     if (ctx.evalCp === undefined) return 'No evaluation yet, ask me again after my next move.';
@@ -269,6 +298,8 @@ export function chatReply(text: string, ctx: ChatCtx): string | null {
   if (cmd === 'engine' || cmd === 'motor' || cmd === 'info' || cmd === 'name')
     return `${ctx.version}. Own engine written from scratch in C (${ctx.engine}), made in Turkey. ${REPO_TEXT}`;
   if (cmd === 'github' || cmd === 'source' || cmd === 'kod') return `Source code: ${REPO_TEXT}`;
+  if (cmd === 'contact' || cmd === 'iletisim' || cmd === 'iletişim' || cmd === 'invite')
+    return CONTACT ? `Team & tournament invites: message @${CONTACT} on Lichess.` : `Team & tournament invites welcome! ${REPO_TEXT}`;
   return null;
 }
 
@@ -861,7 +892,7 @@ async function playGame(gameId: string): Promise<void> {
         ratingDiff = Number.isFinite(mine) && Number.isFinite(theirs) && mine > 0 && theirs > 0 ? mine - theirs : 0;
             if (!greeted) {
               greeted = true;
-              await api('POST', `/api/bot/game/${gameId}/chat`, { room: 'player', text: `Merhaba! Ben ${VERSION} motoruyla oynayan bir botum. İyi oyunlar! Hi, good luck! Type !help for commands.` });
+              await api('POST', `/api/bot/game/${gameId}/chat`, { room: 'player', text: greetingText() });
             }
             await onState(o.state ?? {});
           } else if (o.type === 'gameState') {
@@ -1144,8 +1175,59 @@ async function confirm(question: string, expected: string): Promise<boolean> {
   return a.toLocaleUpperCase('tr') === expected;
 }
 
+// ------------------------------------------------------------------ Tek örnek kilidi
+// 2026-12-11: 4 ve 11 iş parçacıklı iki bot aynı anda aynı hesapla açıldı; ikisi de davet kabul edip aynı oyunlara
+// hamle göndermeye çalıştı. Kilit, hesap kimliğine göre bilgisayarın geçici klasöründe tutulur (aynı ya da farklı
+// klasörden açılan ikinci bot yakalanır). İçinde süreç numarası (pid) var ve bot çalıştıkça 30 sn'de bir tazelenir;
+// süreç yoksa ya da dosya 2 dk'dır tazelenmediyse (çökme, elektrik kesintisi) kilit bayat sayılıp devralınır.
+// Başka bilgisayardaki botu bu kilit göremez. Atlamak için: BOT_NO_LOCK=1.
+const LOCK_FRESH_MS = 2 * 60_000;
+export function lockPath(accountId: string, dir = process.env.BOT_LOCK_DIR || os.tmpdir()): string {
+  return path.join(dir, `vezir-bot-${accountId.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}.kilit`);
+}
+function pidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+}
+/** Kilidi alır; başka bir bot bu hesapla çalışıyorsa onun bilgisini döndürür (kilit alınmaz). */
+export function acquireLock(file: string, now = Date.now()): { ok: true } | { ok: false; pid: number; since: string; folder: string } {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(file, 'wx');
+      writeFileSync(fd, JSON.stringify({ pid: process.pid, since: new Date(now).toISOString(), folder: HERE }));
+      closeSync(fd);
+      return { ok: true };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') return { ok: true }; // kilit yazılamıyorsa botu engelleme
+      let info: { pid?: number; since?: string; folder?: string } = {};
+      try { info = JSON.parse(readFileSync(file, 'utf8')); } catch { /* yarım yazılmış: bayat say */ }
+      let fresh = false;
+      try { fresh = now - statSync(file).mtimeMs < LOCK_FRESH_MS; } catch { /* yok */ }
+      if (info.pid && info.pid !== process.pid && pidAlive(info.pid) && fresh) return { ok: false, pid: info.pid, since: info.since ?? '?', folder: info.folder ?? '?' };
+      try { unlinkSync(file); } catch { /* başkası sildi */ }
+    }
+  }
+  return { ok: true };
+}
+function holdLock(file: string): void {
+  const touch = setInterval(() => { try { const t = new Date(); utimesSync(file, t, t); } catch { /* yok say */ } }, 30_000);
+  touch.unref();
+  const release = () => {
+    try { const j = JSON.parse(readFileSync(file, 'utf8')); if (j.pid === process.pid) unlinkSync(file); } catch { /* yok */ }
+  };
+  process.on('exit', release);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) {
+    try { process.on(sig, () => { release(); process.exit(130); }); } catch { /* bu sistemde yok */ }
+  }
+}
+
 // ------------------------------------------------------------------ Ana akış
 async function main(): Promise<void> {
+  if (flag('profil')) {
+    console.log('Lichess profiline (Ayarlar > Profil > Biyografi) yapıştırılacak metin:\n\n' + profileText() +
+      (CONTACT ? '' : '\n\n(İletişim adı ayarlı değil: BOT_CONTACT=kullanici_adi ile verilirse metne eklenir.)'));
+    return;
+  }
   if (flag('login') || (!TOKEN && flag('setup'))) {
     TOKEN = await login();
     console.log('✔ Lichess bağlantısı tamam; jeton bu klasörde .lichess-token dosyasına (yalnız senin okuyabileceğin biçimde) kaydedildi.');
@@ -1168,6 +1250,16 @@ async function main(): Promise<void> {
   if (!me.ok) { console.error(`Hesap okunamadı (HTTP ${me.status}). Jeton geçerli mi?`); process.exit(1); }
   const acc = (await me.json()) as { id: string; username: string; title?: string; perfs?: { blitz?: { rating?: number; games?: number; prov?: boolean } } };
   botId = acc.id;
+  if (process.env.BOT_NO_LOCK !== '1' && !flag('upgrade')) {
+    const file = lockPath(acc.id);
+    const got = acquireLock(file);
+    if (!got.ok) {
+      log(`DURDU: ${acc.username} hesabıyla başka bir bot zaten çalışıyor (süreç ${got.pid}, ${got.since} tarihinden beri, klasör ${got.folder}). ` +
+        'Aynı hesapla iki bot aynı oyunlara hamle gönderir; önce diğer bot penceresini kapat.');
+      process.exit(3);
+    }
+    holdLock(file);
+  }
   const bl = acc.perfs?.blitz;
   // Lichess'in güncel tahmini kullanılır; puan geçiciyken (az oyun) eşleşme aralığı genişletilir
   const provisional = !!bl?.prov || (bl?.games ?? 0) < 20;

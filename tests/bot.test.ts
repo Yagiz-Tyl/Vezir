@@ -179,3 +179,22 @@ test('yerel UCI motoru: arama, kök dışlama, ponder durdurma (cengine/build-uc
     assert.equal(qr.bestmove, null);
   } finally { e.close(); }
 });
+
+test('iletişim adı: tek ayardan, geçersiz ad yok sayılır, oyun sonu mesajı 140 karakteri aşmaz', async () => {
+  const { contactName, goodbyeText, profileText, greetingText, CONTACT } = await import('../bot/lichess-bot.ts');
+  assert.equal(contactName('@VezirDev'), 'VezirDev');
+  assert.equal(contactName('  vezir_bot-2 '), 'vezir_bot-2');
+  assert.equal(contactName('http://x.com'), '', 'link ya da boşluklu değer yok sayılır');
+  assert.equal(contactName(undefined), '');
+  assert.ok(goodbyeText('').includes('GitHub: Yagiz-Tyl/Vezir'), 'ad yoksa eski mesaj');
+  if (process.env.BOT_CONTACT === undefined) assert.equal(CONTACT, 'VezirDEV', 'varsayılan iletişim hesabı');
+  for (const c of ['VezirDEV', 'a'.repeat(30), '']) {
+    const g = greetingText('Vezir 1.0', c);
+    assert.ok(g.length <= 140 && !/https?:\/\//.test(g), g);
+    assert.equal(g.includes('@' + c), c !== '', g);
+  }
+  const long = goodbyeText('a'.repeat(30));
+  assert.ok(long.length <= 140 && long.startsWith('GG, thanks') && long.endsWith('@' + 'a'.repeat(30)), long);
+  assert.ok(!/https?:\/\//.test(long), 'sohbette link yok (Lichess siler)');
+  assert.ok(profileText('VezirDev').includes('message @VezirDev'));
+});
