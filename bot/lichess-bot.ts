@@ -226,19 +226,21 @@ export const engineName = () => (process.env.BOT_JS_ENGINE ? 'JS' : (hasNet() ? 
 
 // ------------------------------------------------------------------ Sohbet komutları
 // Rakip ya da izleyiciler oyun sohbetine "!komut" yazınca bot kısa bir cevap verir; başka hiçbir zaman yazmaz (selam hariç).
-export const REPO_URL = 'https://github.com/Yagiz-Tyl/vezir';
+export const REPO_URL = 'https://github.com/Yagiz-Tyl/Vezir';
 // Lichess, BOT hesaplarının link içeren sohbet satırlarını sessizce atar (lila ChatApi: `if user.isBot then !hasLinks`).
 // API yine 200 döner, mesaj görünmez. Bu yüzden sohbette link yerine "GitHub: kullanıcı/depo" yazılır.
-export const REPO_TEXT = 'GitHub: Yagiz-Tyl/vezir';
+export const REPO_TEXT = 'GitHub: Yagiz-Tyl/Vezir';
 /** lila RawHtml.urlPattern ile aynı: http(s):// ya da .com/.org/.edu biten alan adı link sayılır. */
 const LILA_URL = /\b[a-z](?:ttp(?<=http)s?:\/\/\w|(?<![/@.-].)(?:\w{1,15}\.){1,3}(?:com|org|edu)(?![\w~$&*+=#@%]))/i;
 export const hasLichessLink = (text: string): boolean => LILA_URL.test(text);
 /** Oyun sonu mesajı (Lichess sohbeti en çok 140 karakter, link olmamalı). */
 /**
  * İletişim için Lichess kullanıcı adı: oyun sonu mesajında, !contact komutunda ve önerilen profil metninde kullanılır.
- * Tek ayar: BOT_CONTACT (başında @ olabilir). Boşsa iletişim yerine GitHub yazılır. Hesap değişince yalnız bu değişir.
+ * Varsayılan VezirDEV (iletişim hesabı). Değiştirmek için BOT_CONTACT=ad (başında @ olabilir); BOT_CONTACT= (boş) verilirse
+ * iletişim yerine GitHub yazılır. Hesap değişince yalnız bu değişir.
  */
-export const CONTACT = contactName(process.env.BOT_CONTACT);
+export const DEFAULT_CONTACT = 'VezirDEV';
+export const CONTACT = contactName(process.env.BOT_CONTACT ?? DEFAULT_CONTACT);
 export function contactName(raw: string | undefined): string {
   const v = (raw ?? '').trim().replace(/^@/, '');
   return /^[A-Za-z0-9_-]{2,30}$/.test(v) ? v : ''; // Lichess kullanıcı adı biçimi; geçersizse yok sayılır
@@ -250,6 +252,11 @@ export function goodbyeText(contact = CONTACT): string {
     : 'GG, thanks for the game! Vezir is a brand-new engine made in Turkey. Team & tournament invites welcome! ' + REPO_TEXT;
 }
 export const GOODBYE = goodbyeText();
+/** Oyun başı mesajı (140 karakter sınırı; link yok). */
+export function greetingText(version = VERSION, contact = CONTACT): string {
+  return `Merhaba! İyi oyunlar! Hi, good luck! I'm ${version}, made in Turkey.` +
+    (contact ? ` Invites: @${contact}.` : '') + ' Type !help for commands.';
+}
 /** Botun Lichess profiline (Biyografi) elle yapıştırılacak metin: node lichess-bot.mjs --profil */
 export function profileText(contact = CONTACT): string {
   return `Vezir: a chess engine written from scratch in Turkey (C/WebAssembly + own NNUE). ` +
@@ -699,7 +706,7 @@ async function playGame(gameId: string): Promise<void> {
         ratingDiff = Number.isFinite(mine) && Number.isFinite(theirs) && mine > 0 && theirs > 0 ? mine - theirs : 0;
             if (!greeted) {
               greeted = true;
-              await api('POST', `/api/bot/game/${gameId}/chat`, { room: 'player', text: `Merhaba! Ben ${VERSION} motoruyla oynayan bir botum. İyi oyunlar! Hi, good luck! Type !help for commands.` });
+              await api('POST', `/api/bot/game/${gameId}/chat`, { room: 'player', text: greetingText() });
             }
             await onState(o.state ?? {});
           } else if (o.type === 'gameState') {
