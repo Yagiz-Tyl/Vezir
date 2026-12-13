@@ -62,7 +62,7 @@ const checks = [
   ['ikinci bot nedenini açıkça yazdı', bSaid && /DURDU/.test(gunluk)],
   ['zorla öldürülen botun kilidi kaldı ama bayat sayıldı, yeni bot açıldı', staleLeft && cUp],
   ['düzgün kapanan bot kilidi sildi', released],
-  ['profil metni iletişim adını taşıyor (@ başta olsa da)', profOut.includes('message @VezirDev') && profOut.includes('github.com/Yagiz-Tyl/vezir')],
+  ['profil metni iletişim adını taşıyor (@ başta olsa da)', profOut.includes('message @VezirDev') && profOut.includes('github.com/Yagiz-Tyl/Vezir')],
 ];
 let ok = 0;
 for (const [n, p] of checks) { console.log(`${p ? '✔' : '✘'} ${n}`); if (p) ok++; }
