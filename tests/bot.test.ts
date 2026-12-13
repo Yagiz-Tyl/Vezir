@@ -120,3 +120,16 @@ test('puan farkına göre contempt: varsayılan kapalı, açıkken farkla orant�
   assert.equal(contemptFor(60_000, 60_000, 163, 10), 16);
   assert.equal(contemptFor(120_000, 20_000, 163, 10), 40, 'süre baskısı önce gelir');
 });
+
+test('iletişim adı: tek ayardan, geçersiz ad yok sayılır, oyun sonu mesajı 140 karakteri aşmaz', async () => {
+  const { contactName, goodbyeText, profileText } = await import('../bot/lichess-bot.ts');
+  assert.equal(contactName('@VezirDev'), 'VezirDev');
+  assert.equal(contactName('  vezir_bot-2 '), 'vezir_bot-2');
+  assert.equal(contactName('http://x.com'), '', 'link ya da boşluklu değer yok sayılır');
+  assert.equal(contactName(undefined), '');
+  assert.ok(goodbyeText('').includes('GitHub: Yagiz-Tyl/vezir'), 'ad yoksa eski mesaj');
+  const long = goodbyeText('a'.repeat(30));
+  assert.ok(long.length <= 140 && long.startsWith('GG, thanks') && long.endsWith('@' + 'a'.repeat(30)), long);
+  assert.ok(!/https?:\/\//.test(long), 'sohbette link yok (Lichess siler)');
+  assert.ok(profileText('VezirDev').includes('message @VezirDev'));
+});
