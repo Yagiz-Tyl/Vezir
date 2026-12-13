@@ -1,5 +1,5 @@
 // Gece testi: kuyruktaki motor adaylarını tüm çekirdeklerde eski sürüme karşı oynatır; sonuçları dosyaya yazar.
-// Claude'a bağlanmaz, ağ kullanmaz. Paketlenmiş hâli: gece-test.mjs (Node 18+).
+// Ağ kullanmaz. Paketlenmiş hâli: gece-test.mjs (Node 18+).
 //
 //   node gece-test.mjs                    → kuyruk.json'daki bitmemiş testleri sırayla çalıştırır
 //   node gece-test.mjs --is 12            → 12 iş parçacığı (varsayılan: mantıksal çekirdek − 4)

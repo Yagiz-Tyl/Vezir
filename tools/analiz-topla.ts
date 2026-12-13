@@ -1,8 +1,8 @@
 // Lichess analiz toplayıcı: botun Stockfish ile incelenmiş oyunlarını indirir, botun hata yaptığı konumları
 // bulmaca testine "kendi hatalarımız" seti olarak ekler; henüz incelenmemiş oyunların listesini çıkarır.
-// Claude'a bağlanmaz. Lichess'e yalnızca iki istek atar (botun istek sınırını etkilemez).
+// Lichess'e yalnızca iki istek atar (botun istek sınırını etkilemez).
 //
-//   node analiz-topla.mjs                        → CLAUDE_BOT-1, son 300 analizli oyun
+//   node analiz-topla.mjs                        → VezirBOT, son 300 analizli oyun (eski hesap: --kullanici CLAUDE_BOT-1)
 //   node analiz-topla.mjs --kullanici X --max 500 --kusur   (kusurları da al)
 //
 // Çıktı: bulmaca/hatalarimiz.json (bulmaca-test.mjs --set hatalarimiz), analiz-iste.txt, sonuclar/analiz-ozet.txt
@@ -101,7 +101,7 @@ export function extract(g: any, botId: string, judgments: Set<string>): { puzzle
 async function main() {
   const args = process.argv.slice(2);
   const opt = (k: string, d: string) => { const i = args.indexOf('--' + k); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
-  const user = opt('kullanici', 'CLAUDE_BOT-1');
+  const user = opt('kullanici', 'VezirBOT');
   const botId = user.toLowerCase();
   const max = Math.min(2000, Number(opt('max', '300')));
   const judgments = new Set(['Blunder', 'Mistake', ...(args.includes('--kusur') ? ['Inaccuracy'] : [])]);

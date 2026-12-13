@@ -1,5 +1,5 @@
 // Bulmaca testi: motoru Lichess bulmacalarında (ve botun kendi hatalarından çıkan konumlarda) temalara göre ölçer.
-// Claude'a bağlanmaz. İlk çalıştırmada Lichess'in açık bulmaca veritabanından (CC0) örnek indirir.
+// İlk çalıştırmada Lichess'in açık bulmaca veritabanından (CC0) örnek indirir.
 //
 //   node bulmaca-test.mjs                              → motorlar/cv-nnue2.mjs (bottaki ağ), Lichess seti, 100 bin düğüm/hamle
 //   node bulmaca-test.mjs --motor motorlar/cv-nnue.mjs --motor motorlar/cv-hce.mjs   → karşılaştırma
