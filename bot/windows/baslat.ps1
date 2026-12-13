@@ -106,7 +106,7 @@ if ($Mod -eq 'gece') {
   if ($Mod -eq 'bot2') { $oyun = '2'; $is = '4' }
   elseif ($Mod -eq 'bot11') { $oyun = '1'; $is = '11' }
   # İletişim için Lichess kullanıcı adı (oyun sonu mesajında "invites: message @ad" olarak geçer). Boşsa GitHub yazılır.
-  # Yeni hesap açılınca yalnız bu satırı değiştir: örn. $iletisim = 'VezirDEV'. Profil metni için: .node\node.exe lichess-bot.mjs --profil
+  # İletişim hesabı değişirse yalnız bu satırı değiştir (boş bırakılırsa eski GitHub mesajı). Profil metni için: .node\node.exe lichess-bot.mjs --profil
   $iletisim = 'VezirDEV'
   if (-not $env:BOT_CONTACT -and $iletisim) { $env:BOT_CONTACT = $iletisim }
   if (-not $env:BOT_MAX_GAMES) { $env:BOT_MAX_GAMES = $oyun }
