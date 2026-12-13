@@ -8,4 +8,6 @@ Kısa kurallar:
 - Blog sitesinde (`docs/`) ve yazılarda projenin Claude ile yapıldığı yazmasın.
 - Motor değişiklikleri maçla ölçülmeden (SPRT) motora girmez.
 - `.lichess-token` ve benzeri gizli dosyalar asla commit edilmez.
+- Bu repo AÇIK ama açık kaynak değil (LICENSE: tüm hakları saklıdır). Açık kaynak lisansı ekleme, "açık kaynak" yazma. Uygulama kodu ve iş planları buraya değil, gizli `Yagiz-Tyl/Vezir-app` reposuna.
+- Commit yazarı Yagiz-Tyl (244790006+Yagiz-Tyl@users.noreply.github.com); Co-Authored-By: Claude satırı eklenmez (Yağız isteği: Contributors'ta yalnız o görünsün).
 - Yeni önemli karar ya da durum değişikliğinde HANDOFF.md'yi güncel tut.
