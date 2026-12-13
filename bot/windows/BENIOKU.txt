@@ -19,6 +19,9 @@ YENİ (1 Aralık 2026): Motor C dilinde yazılıp WebAssembly'ye derlendi (eski 
        Botu-Baslat.bat         → 1 oyun × 4 iş parçacığı (veri üretimi ya da gece testi de çalışacaksa)
        Botu-Baslat-2-Mac.bat   → aynı anda 2 oyun × 4 iş parçacığı (çok maç gereken geceler)
        Botu-Baslat-11.bat      → 1 oyun × 11 iş parçacığı (en güçlü hâl; bilgisayar yalnız bota ayrılınca)
+   • Aynı hesapla ikinci bot açılmaz: açılmaya çalışırsa "DURDU: … başka bir bot zaten çalışıyor" yazıp kapanır.
+     Önce diğer bot penceresini kapat. (Çökmüş botun bıraktığı kilit 2 dakikada kendiliğinden geçersiz olur.)
+   • İletişim adı: baslat.ps1 içindeki $iletisim satırına Lichess kullanıcı adını yaz; maç sonu mesajında görünür.
 
 2) Gece-Testi-Baslat.bat  — motor testleri
    • kuyruk.json'daki motor adaylarını (motorlar klasörü) birbirine karşı oynatır.
