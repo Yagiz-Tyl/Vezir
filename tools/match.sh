@@ -1,10 +1,12 @@
 #!/bin/bash
 # kullanım: tools/match.sh <A-src> <B-src> <etiket> <arena-argümanları...>
 A=$1; B=$2; TAG=$3; shift 3
-export NODE_PATH=/opt/npm-tools/node_modules
+cd "$(dirname "$0")/.."
+# tsx reponun node_modules'ından (önce npm install), yoksa PATH'ten
+TSX=node_modules/.bin/tsx; [ -x "$TSX" ] || TSX=tsx
 mkdir -p /tmp/arena
 for k in 0 1; do
-  /opt/npm-tools/node_modules/.bin/tsx tools/arena.ts --a "$A" --b "$B" --shard $k/2 --out /tmp/arena/${TAG}_$k.json "$@" > /tmp/arena/${TAG}_$k.log 2>/dev/null &
+  "$TSX" tools/arena.ts --a "$A" --b "$B" --shard $k/2 --out /tmp/arena/${TAG}_$k.json "$@" > /tmp/arena/${TAG}_$k.log 2>/dev/null &
 done
 wait
 python3 - "$TAG" <<'PY'
