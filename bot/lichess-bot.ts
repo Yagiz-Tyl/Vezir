@@ -24,7 +24,7 @@ import { START_FEN } from '../src/chess/types.ts';
 import { Searcher } from '../src/engine/search.ts';
 import { Searcher as WasmSearcher, hasNet, smpAvailable } from '../cengine/dist/cv-engine-smp.mjs';
 
-const VERSION = 'Vezir 1.0 (açık kaynak, GPL-3.0)';
+const VERSION = 'Vezir 1.0';
 const BASE = (process.env.LICHESS_URL ?? 'https://lichess.org').replace(/\/$/, '');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LOG_FILE = process.env.BOT_LOG ?? path.join(HERE, 'bot-oyunlar.jsonl');
@@ -251,7 +251,7 @@ export function chatReply(text: string, ctx: ChatCtx): string | null {
   }
   if (cmd === 'engine' || cmd === 'motor' || cmd === 'info' || cmd === 'name')
     return `${ctx.version}. Own engine written from scratch in C/WebAssembly (${ctx.engine}), made in Turkey. ${REPO_TEXT}`;
-  if (cmd === 'github' || cmd === 'source' || cmd === 'kod') return `Source code (GPL-3.0): ${REPO_TEXT}`;
+  if (cmd === 'github' || cmd === 'source' || cmd === 'kod') return `Source code: ${REPO_TEXT}`;
   return null;
 }
 

@@ -19,7 +19,7 @@ cengine/build.sh "$NET" >/dev/null
 cp bot/lichess-bot.mjs bot/windows/gece-test.mjs bot/windows/veri-uret.mjs bot/windows/kayip-analiz.mjs bot/windows/bulmaca-test.mjs bot/windows/analiz-topla.mjs bot/windows/baslat.ps1 bot/windows/*.bat bot/windows/kuyruk.json "$OUT/"
 cp bot/windows/BENIOKU.txt "$OUT/" 2>/dev/null || true
 [ -n "$CAND" ] && cp "$CAND"/*.mjs "$OUT/motorlar/"
-# Kaynak kod (GPL): bir sonraki oturum motoru buradan derleyip ağ eğitebilsin
+# Kaynak kod: bir sonraki oturum motoru buradan derleyip ağ eğitebilsin
 python3 - "$OUT/kaynak-kod.zip" <<'PY2'
 import zipfile, os, sys
 root = '.'

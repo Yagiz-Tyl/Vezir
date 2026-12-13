@@ -66,9 +66,9 @@ Dosyalar
   lichess-bot.mjs, gece-test.mjs, veri-uret.mjs, kayip-analiz.mjs   programlar
   motorlar\                     test edilen motor sürümleri
   veri\                         NNUE eğitim verisi (büyüyebilir, birkaç GB)
-  kaynak-kod.zip                motorun tüm kaynak kodu (GPL)
+  kaynak-kod.zip                motorun tüm kaynak kodu (yalnız kişisel kullanım)
   bot-gunluk.txt, bot-oyunlar.*, bot-davetler.json   botun kayıtları
   .lichess-token                Lichess bağlantı anahtarı — kimseyle paylaşma
   .node\                        indirilen Node.js
 
-Lisans: GPL-3.0-or-later
+Lisans: Tüm hakları saklıdır (LICENSE dosyasına bakın)
