@@ -1,8 +1,107 @@
 [
-  { "ad": "exe-vs-wasm", "yeni": "motorlar/vezir-base.exe", "eski": "wasm", "tc": "10+0.1", "sprt": [0, 10], "enCok": 2000 },
-  { "ad": "cut", "yeni": "motorlar/vezir-cut.exe", "eski": "motorlar/vezir-base.exe", "tc": "5+0.05", "sprt": [0, 5], "enCok": 5000 },
-  { "ad": "cont2", "yeni": "motorlar/vezir-cont2.exe", "eski": "motorlar/vezir-base.exe", "tc": "5+0.05", "sprt": [0, 5], "enCok": 5000 },
-  { "ad": "tmnodes", "yeni": "motorlar/vezir-tmnodes.exe", "eski": "motorlar/vezir-base.exe", "tc": "5+0.05", "sprt": [0, 5], "enCok": 5000 },
-  { "ad": "tteval", "yeni": "motorlar/vezir-tteval.exe", "eski": "motorlar/vezir-base.exe", "tc": "5+0.05", "sprt": [0, 5], "enCok": 5000 },
-  { "ad": "nmptt", "yeni": "motorlar/vezir-nmptt.exe", "eski": "motorlar/vezir-base.exe", "tc": "5+0.05", "sprt": [0, 5], "enCok": 5000 }
+ {
+  "ad": "exe-vs-wasm",
+  "yeni": "motorlar/vezir-base.exe",
+  "eski": "wasm",
+  "tc": "10+0.1",
+  "sprt": [
+   0,
+   10
+  ],
+  "enCok": 2000
+ },
+ {
+  "ad": "cut",
+  "yeni": "motorlar/vezir-cut.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "5+0.05",
+  "sprt": [
+   0,
+   5
+  ],
+  "enCok": 5000
+ },
+ {
+  "ad": "cont2",
+  "yeni": "motorlar/vezir-cont2.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "5+0.05",
+  "sprt": [
+   0,
+   5
+  ],
+  "enCok": 5000
+ },
+ {
+  "ad": "tmnodes",
+  "yeni": "motorlar/vezir-tmnodes.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "5+0.05",
+  "sprt": [
+   0,
+   5
+  ],
+  "enCok": 5000
+ },
+ {
+  "ad": "tteval",
+  "yeni": "motorlar/vezir-tteval.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "5+0.05",
+  "sprt": [
+   0,
+   5
+  ],
+  "enCok": 5000
+ },
+ {
+  "ad": "nmptt",
+  "yeni": "motorlar/vezir-nmptt.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "5+0.05",
+  "sprt": [
+   0,
+   5
+  ],
+  "enCok": 5000
+ },
+ {
+  "ad": "zayifa-c0",
+  "yeni": "motorlar/vezir-base.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "6+0.06",
+  "eskiTc": "3+0.03",
+  "yeniSecenek": {
+   "Contempt": 0
+  },
+  "enCok": 2000,
+  "not": "contempt kapalı, rakip yarı sürede (daha zayıf)"
+ },
+ {
+  "ad": "zayifa-c20",
+  "yeni": "motorlar/vezir-base.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "6+0.06",
+  "eskiTc": "3+0.03",
+  "yeniSecenek": {
+   "Contempt": 20
+  },
+  "enCok": 2000,
+  "not": "contempt 20, aynı zayıf rakip; Elo farkı zayifa-c0 ile karşılaştırılır"
+ },
+ {
+  "ad": "esite-c20",
+  "yeni": "motorlar/vezir-base.exe",
+  "eski": "motorlar/vezir-base.exe",
+  "tc": "5+0.05",
+  "yeniSecenek": {
+   "Contempt": 20
+  },
+  "sprt": [
+   -10,
+   0
+  ],
+  "enCok": 3000,
+  "not": "eşite karşı contempt 20 zarar vermesin (H1 kabul = zararsız)"
+ }
 ]
