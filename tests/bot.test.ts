@@ -121,6 +121,21 @@ test('puan farkına göre contempt: varsayılan kapalı, açıkken farkla orant�
   assert.equal(contemptFor(120_000, 20_000, 163, 10), 40, 'süre baskısı önce gelir');
 });
 
+test('erken beraberlik: yalnız güçlü rakibe karşı, 15–30. hamle, son iki değerlendirme eşit', async () => {
+  const { earlyDrawOk } = await import('../bot/lichess-bot.ts');
+  assert.equal(earlyDrawOk(-150, 20, [5, -10]), true);
+  assert.equal(earlyDrawOk(-99, 20, [5, -10]), false, 'rakip 100 puandan az güçlü');
+  assert.equal(earlyDrawOk(150, 20, [0, 0]), false, 'zayıf rakip');
+  assert.equal(earlyDrawOk(0, 20, [0, 0]), false, 'puan bilinmiyor');
+  assert.equal(earlyDrawOk(-150, 14, [0, 0]), false, '15. hamleden önce');
+  assert.equal(earlyDrawOk(-150, 31, [0, 0]), false, '30. hamleden sonra');
+  assert.equal(earlyDrawOk(-150, 20, [40, 0, 5]), true, 'yalnız son ikisi sayılır');
+  assert.equal(earlyDrawOk(-150, 20, [0, 16]), false, '|cp| 15ten büyük');
+  assert.equal(earlyDrawOk(-150, 20, [0, null]), false, 'kitap/tablo hamlesi');
+  assert.equal(earlyDrawOk(-150, 20, [0, 'M5']), false, 'mat');
+  assert.equal(earlyDrawOk(-150, 20, [0]), false, 'tek değerlendirme yetmez');
+});
+
 test('yerel UCI motoru: info satırı, go satırı ve exe yolu', async () => {
   const { parseUciInfo, uciGoLine, uciEnginePath } = await import('../bot/lichess-bot.ts');
   assert.deepEqual(parseUciInfo('info depth 14 score cp -11 nodes 4 time 2 nps 9 pv e7e6 d2d4'), { depth: 14, cp: -11, pv: ['e7e6', 'd2d4'] });

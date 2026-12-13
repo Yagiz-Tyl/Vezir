@@ -204,6 +204,22 @@ export function contemptFor(myMs: number, oppMs: number, ratingDiff = 0, perHund
   return ratingContempt(ratingDiff, perHundred);
 }
 
+/**
+ * Erken beraberlik: yalnız en az 100 puan güçlü rakibe karşı, 15–30. hamleler arasında, son iki değerlendirmemiz
+ * eşitken (|cp| ≤ 15) beraberlik teklif edilir ve rakibin teklifi kabul edilir. Zayıf ya da denk rakibe karşı hiç.
+ * Dayanak (2026-12-13, bot kayıtlarında 499 oyun): 15–30. hamlede eşit konumda güçlü rakibe karşı puanımız %24
+ * (70 oyun, 3G 28B 39M), denk rakibe %44, zayıfa %69. BOT_EARLY_DRAW=0 kapatır.
+ */
+export const EARLY_DRAW = process.env.BOT_EARLY_DRAW !== '0';
+export const EARLY_DRAW_RULE = { minOppEdge: 100, fromMove: 15, toMove: 30, maxCp: Number(process.env.BOT_EARLY_DRAW_CP ?? 15), evals: 2, maxOffers: 2, offerGapPlies: 10 };
+/** ratingDiff = bizim puanımız − rakibinki; fullMove = oyunun hamle numarası; recentCp = kendi hamlelerimizdeki değerlendirmeler (bizim açımızdan, kitap/tablo hamlesinde null). */
+export function earlyDrawOk(ratingDiff: number, fullMove: number, recentCp: (number | string | null)[], rule = EARLY_DRAW_RULE): boolean {
+  if (!(ratingDiff <= -rule.minOppEdge)) return false;
+  if (fullMove < rule.fromMove || fullMove > rule.toMove) return false;
+  const last = recentCp.slice(-rule.evals);
+  return last.length === rule.evals && last.every((v) => typeof v === 'number' && Math.abs(v) <= rule.maxCp);
+}
+
 // ------------------------------------------------------------------ Motor iş parçacığı
 // Her oyun kendi worker'ında (ayrı çekirdekte) düşünür; ana iş parçacığı ağ akışlarına ve diğer oyunlara açık kalır.
 // Aynı dosya worker olarak da çalışır (workerData.role === 'search').
@@ -584,6 +600,8 @@ async function playGame(gameId: string): Promise<void> {
   let contempt = 0; // süre baskısı (rakibin süresi azken) ya da puan farkı (BOT_RATING_CONTEMPT): beraberlikten kaçın
   let ratingDiff = 0; // bizim puanımız − rakibin puanı (gameFull'dan)
   let lastEval: { cp?: number | string; depth?: number; source?: string } = {};
+  const evalHist: (number | string | null)[] = []; // kendi hamlelerimizdeki değerlendirme (erken beraberlik için)
+  let drawOffers = 0, lastOfferPly = -99, drawAnswered = -1;
   let chatReplies = 0, lastChatAt = 0;
   let names = { white: '?', black: '?' };
   // Ağ/işlem kaybı ölçümü: kendi saatimizin hamle başına gerçekten ne kadar düştüğü
@@ -650,6 +668,19 @@ async function playGame(gameId: string): Promise<void> {
       oppClockMs = Number(myColor === 0 ? st.btime : st.wtime) || 0;
     }
     oppToMove = pos.turn !== myColor && pos.status().kind === 'ongoing';
+    // Rakip beraberlik teklif ediyorsa: kural uyuyorsa kabul et; uymuyorsa yok say (hamle yapmak teklifi reddeder)
+    const oppOffers = !!(myColor === 0 ? st.bdraw : st.wdraw);
+    if (oppOffers && drawAnswered !== moves.length && pos.status().kind === 'ongoing') {
+      drawAnswered = moves.length;
+      const fullMove = Number(pos.toFen().split(' ')[5]) || Math.floor(moves.length / 2) + 1;
+      if (EARLY_DRAW && earlyDrawOk(ratingDiff, fullMove, evalHist)) {
+        const r = await api('POST', `/api/bot/game/${gameId}/draw/yes`);
+        log(`oyun ${gameId}: rakibin beraberlik teklifi kabul edildi (hamle ${fullMove}, rakip ${-ratingDiff} puan güçlü, son değerlendirmeler ${evalHist.slice(-2).join(', ')})${r.ok ? '' : ` ama istek başarısız (HTTP ${r.status})`}`);
+        if (r.ok) return;
+      } else {
+        log(`oyun ${gameId}: rakibin beraberlik teklifi yok sayıldı (hamle ${fullMove})`);
+      }
+    }
     if (pos.turn !== myColor || moves.length === lastPlayedFor) return;
     if (pos.status().kind !== 'ongoing') return;
     lastPlayedFor = moves.length;
@@ -739,13 +770,19 @@ async function playGame(gameId: string): Promise<void> {
     }
     lastEval = searched ? { cp: searched.cp, depth: searched.depth } : { source: mateNow && uci === mateNow ? 'a mate in one' : tb && uci === tb.uci ? 'the endgame tablebase' : ex && uci === ex ? 'the masters opening explorer' : 'my opening book' };
     if (!uci) return;
+    evalHist.push(searched && !searched.error ? searched.cp : null);
+    // Erken beraberlik teklifi (bkz. earlyDrawOk): hamleyle birlikte gönderilir, oyun başına en çok 2 kez
+    const fullMove = Number(pos.toFen().split(' ')[5]) || Math.floor(moves.length / 2) + 1;
+    const offerDraw = EARLY_DRAW && drawOffers < EARLY_DRAW_RULE.maxOffers && moves.length - lastOfferPly >= EARLY_DRAW_RULE.offerGapPlies
+      && earlyDrawOk(ratingDiff, fullMove, evalHist);
     // Göndermeden önce yasallık denetimi; Lichess reddederse o hamle hariç tutularak hemen yeniden denenir
     const legal = pos.legalMoves().map((m) => moveToUci(m));
     const rejected: string[] = [];
     for (let attempt = 0; attempt < 3 && uci; attempt++) {
       if (!legal.includes(uci)) { log(`oyun ${gameId}: motor yasadışı hamle önerdi (${uci}); yasal bir hamle seçiliyor`); uci = legal.find((u) => !rejected.includes(u)) ?? null; if (!uci) break; }
-      const r = await api('POST', `/api/bot/game/${gameId}/move/${uci}`);
+      const r = await api('POST', `/api/bot/game/${gameId}/move/${uci}${offerDraw ? '?offeringDraw=true' : ''}`);
       if (r.ok) {
+        if (offerDraw) { drawOffers++; lastOfferPly = moves.length; info += `, beraberlik teklif edildi (rakip ${-ratingDiff} puan güçlü)`; }
         log(`oyun ${gameId}: ${uci} (${info}, saat ${(remaining / 1000).toFixed(1)} sn, kayıp ≈${overhead} ms)`);
         prevRemaining = remaining; prevInc = inc; prevThink = Date.now() - turnStart;
         startPonder(moves, uci, searched);
