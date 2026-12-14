@@ -7,6 +7,8 @@ on:
     paths:
       - 'tools/bullet-egitim/**'
       - '.github/workflows/bullet-egitici.yml'
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -35,3 +37,12 @@ jobs:
         with:
           name: vezir-egit-windows
           path: tools/bullet-egitim/paket/
+      - name: Surume yukle (gpu-egitici)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path tools/bullet-egitim/paket/* -DestinationPath vezir-egit-windows.zip -Force
+          gh release view gpu-egitici 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create gpu-egitici --prerelease --title "GPU ag egiticisi (Windows)" --notes "vezir-egit.exe (bullet, CUDA 12.9). CUDA DLL'leri icin cuda-dll-indir.ps1." --target $env:GITHUB_SHA }
+          gh release upload gpu-egitici vezir-egit-windows.zip --clobber
