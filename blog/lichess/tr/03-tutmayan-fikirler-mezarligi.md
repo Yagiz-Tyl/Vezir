@@ -51,7 +51,7 @@ Test bunu **reddetti**. Vezir daha hızlı düşündü, evet; ama “tehlike yok
 
 Zamanın darken aklına gelen on hamleden ilk üçünü ciddi hesaplarsın, kalanlara bir göz atıp geçersin. Vezir de her konumda hamleleri en umut verenden en umutsuza doğru sıralar ve listenin sonundakilere daha kısa bakar. Buna **LMR**⁴ deniyor. O “kısa bakış”ın ne kadar kısa olacağını tek bir ayar belirliyor. Ben o ayarı 2,25'e çektim.
 
-Test bunu da **reddetti**. Ayarı öbür yöne çektiğimde de bir şey değişmedi. Başta seçtiğim değer zaten iyiymiş. Bazen en iyi ayar ilk ayardır ve bunu öğrenmenin tek yolu iki testi boşa harcamaktır.
+Test bunu da **reddetti**. Ayarı öbür yöne çektiğimde de bir şey değişmedi. Başta seçtiğim değer zaten iyiymiş. Bazen en iyi ayar ilk ayardır ve bunu öğrenmenin tek yolu iki test daha koşmaktır.
 
 > *Paşa der ki:* İlk ayar benimdi. Söylemiş miydim?
 
@@ -77,7 +77,7 @@ Sonuç ilginçti. Vezir öndeyken berabere kalma oranı gerçekten düştü. Ama
 
 Rakip düşünürken Vezir boş durmaz. Rakibin en olası hamlesini tahmin eder ve o hamle oynanmış gibi düşünmeye başlar. Buna **ponder**⁶ denir. Tahmin tutarsa zaman kazanılmış olur. Ben “neden tek hamle? En olası üç hamleyi birden düşün” dedim.
 
-Bu fikir maça bile çıkamadı; taşında bu yüzden **MAÇSIZ** yazıyor. Önce oturup hesabını yaptım. Rakibin üç cevabına birden hazırlanmaya kalkarsan hiçbirine adamakıllı hazırlanamazsın: zaman üçe bölününce her tahmin o kadar sığ kalıyor ki, tek hamleyi derin düşünmek ortalamada daha iyi çıkıyor. Hesapla öldü; mezarlığa sedyeyle geldi.
+Bu fikir maça bile çıkamadı; taşında bu yüzden **MAÇSIZ** yazıyor. Önce oturup hesabını yaptım. Rakibin üç cevabına birden hazırlanmaya kalkarsan hiçbirine adamakıllı hazırlanamazsın: zaman üçe bölününce her tahmin o kadar sığ kalıyor ki, tek hamleyi derin düşünmek ortalamada daha iyi çıkıyor. Sahaya hiç çıkmadı; kâğıt üstünde doğdu, kâğıt üstünde gömüldü.
 
 ---
 

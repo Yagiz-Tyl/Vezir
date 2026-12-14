@@ -8,7 +8,7 @@ I ended the last part by noting that in all of Vezir's last five losses, the cri
 
 Going back over the games, something else caught my eye. When a game ended, Vezir always had time left on its clock. In the games it won and in the ones it lost. As if it had somewhere to be afterwards.
 
-> *The pasha says:* I had nowhere to be. I simply liked watching the clock.
+> *The pasha says:* The clock was mine. I couldn't bring myself to spend it.
 
 For a chess engine, unused time is thinking thrown away. This part is the story of getting that time back.
 
@@ -24,7 +24,7 @@ Sensible enough. The problem was hidden in “right then”.
 
 Chess engines think in stages, a technique called iterative deepening². First they look one move ahead, then two, then three, getting deeper as they go. Each stage takes two to three times as long as the one before. And when a stage is finished, there's a reliable “best move” in hand.
 
-Now picture this: Vezir has one second for this move. It finishes a stage in 0.6 seconds and starts the next one. The new stage will probably take 1.5 seconds. When that one second runs out, thinking is cut off. Vezir didn't use the result of an unfinished stage, so those 0.4 seconds never reached the move choice. They were **thrown away**.
+Now picture this: Vezir has one second for this move. It finishes a stage in 0.6 seconds and starts the next one. The new stage will probably take 1.5 seconds. When that one second runs out, thinking is cut off. Vezir didn't use the result of an unfinished stage, so the last 0.4 seconds were simply **thrown away**.
 
 So on almost every move, Vezir spent part of its time on work it couldn't finish, then threw that work away. And the time left on the clock at the end of the game was a safety margin that never got used.
 
@@ -56,7 +56,7 @@ Same evaluation, same search, same neural network. Vezir simply got a slightly m
 
 I checked one more thing separately, because the obvious risk of spending the clock more boldly is losing on time. Losses on time: **zero.** The new version finishes games with about 2 seconds on its clock, the old one with 3.5.
 
-> *The pasha says:* I leave those two seconds out of good manners. A pasha never drinks the last drop from the clock.
+> *The pasha says:* I leave those two seconds out of good manners. A pasha never scrapes the bottom of the hourglass.
 
 ## Don't take the 159 too seriously
 
@@ -66,7 +66,7 @@ In Part II I wrote that Vezir knew how to attack but not how to wait. As it turn
 
 ## What's next?
 
-The next part is about the third neural network: a third of its data is endgames, and its target is Vezir's impatience. Plus some new adventures for the bot: a night spent waiting for a move that was never coming, and two Vezirs waking up in two windows at once. Meanwhile, [you can challenge Vezir](https://lichess.org/@/VezirBOT); maybe the next part's game will be yours.
+The next part is about the third neural network: a third of its data is endgames, and it was built to cure Vezir's impatience. Plus some new adventures for the bot: a night spent waiting for a move that was never coming, and two Vezirs waking up in two windows at once. Meanwhile, [you can challenge Vezir](https://lichess.org/@/VezirBOT); maybe the next part's game will be yours.
 
 Vezir's source code is on GitHub: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

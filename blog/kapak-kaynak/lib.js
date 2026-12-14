@@ -156,12 +156,23 @@ function vezir(x, y, s = 1, o = {}) {
   const shockMouth = mood === 'shock' ? `<ellipse cx="0" cy="-246" rx="6" ry="8" fill="#6b2a1e" ${ol}/>` : '';
   const must = [-1, 1].map((sx) => `<path d="M 0 -259 C ${sx * -10} -264 ${sx * -24} -262 ${sx * -32} -254 C ${sx * -38} -248 ${sx * -42} -240 ${sx * -44} -232 C ${sx * -45} -228 ${sx * -41} -227 ${sx * -40} -231 C ${sx * -36} -241 ${sx * -26} -249 ${sx * -12} -253 C ${sx * -6} -254.5 ${sx * -2} -255 0 -255 Z" fill="${shade(beard, 0.55)}" stroke="${ink}" stroke-width="1"/><path d="M ${sx * -8} -258 C ${sx * -18} -259 ${sx * -26} -255 ${sx * -32} -249" stroke="${P.cream}" stroke-width="1.1" fill="none" opacity=".45"/>`).join('');
   // Kallavi: yukarı doğru hafifçe genişleyen uzun sarık, çapraz sırma şerit.
-  const kal = 'M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z';
-  const kfolds = [[-340, 3], [-364, -2], [-393, 2], [-421, -1]].map(([yy, t]) => { const w = 37 + (-(yy) - 306) * 0.09; return `<path d="M ${-w} ${yy + t} Q 0 ${yy + 9} ${w} ${yy - t}" stroke="${P.fold}" stroke-width="1.7" fill="none"/>`; }).join('');
-  const band = `<g clip-path="url(#${id}k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="${trim}"/>
-      <path d="M -60 -322 L 60 -412" stroke="${P.coral}" stroke-width="2.6"/>
-      <path d="M -60 -331 L 60 -421 M -60 -313 L 60 -403" stroke="${P.goldL}" stroke-width="1.2" stroke-dasharray="2 3"/>
-      <path d="M 32 -310 C 36 -350 39 -400 40 -444 L 50 -440 L 50 -300 Z" fill="${P.fold}" opacity=".55"/></g>`;
+  // o.kavuk: sarık boyu çarpanı (1 = normal); o.sorguc: tepede mücevherli tüy.
+  const kf = o.kavuk ?? 1, KY = (yy) => +(-306 + (yy + 306) * kf).toFixed(1);
+  const kal = `M -36 -306 C -40 ${KY(-360)} -46 ${KY(-410)} -50 ${KY(-436)} C -50 ${KY(-448)} -30 ${KY(-452)} 0 ${KY(-452)} C 30 ${KY(-452)} 50 ${KY(-448)} 50 ${KY(-436)} C 46 ${KY(-410)} 40 ${KY(-360)} 36 -306 Z`;
+  const kfy = kf > 1.15 ? [-334, -356, -378, -400, -421, -440].map((yy) => KY(yy)).filter((yy, i, a) => true) : [-340, -364, -393, -421].map(KY);
+  const kfolds = kfy.map((yy, i) => { const t = i % 2 ? -2 : 2.5; const w = 37 + (-(yy) - 306) * (0.09 / kf); return `<path d="M ${-w} ${yy + t} Q 0 ${yy + 9} ${w} ${yy - t}" stroke="${P.fold}" stroke-width="1.7" fill="none"/>`; }).join('');
+  const band = `<g clip-path="url(#${id}k)"><path d="M -60 ${KY(-334)} L 60 ${KY(-424)} L 60 ${KY(-400)} L -60 ${KY(-310)} Z" fill="${trim}"/>
+      <path d="M -60 ${KY(-322)} L 60 ${KY(-412)}" stroke="${P.coral}" stroke-width="2.6"/>
+      <path d="M -60 ${KY(-331)} L 60 ${KY(-421)} M -60 ${KY(-313)} L 60 ${KY(-403)}" stroke="${P.goldL}" stroke-width="1.2" stroke-dasharray="2 3"/>
+      <path d="M 32 -310 C 36 ${KY(-350)} 39 ${KY(-400)} 40 ${KY(-444)} L 50 ${KY(-440)} L 50 -300 Z" fill="${P.fold}" opacity=".55"/></g>`;
+  const sorguc = o.sorguc ? `<g transform="translate(14 ${KY(-430)}) rotate(16)">
+      <path d="M 0 0 C -18 -44 -7 -104 24 -140 C 18 -100 20 -50 9 -2 Z" fill="${P.cream}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M 4 -6 C 2 -44 9 -88 22 -128" stroke="${P.fold}" stroke-width="1.5" fill="none"/>
+      ${[-32, -56, -80, -104].map((yy, i) => `<path d="M ${6 + i * 1.6} ${yy} l ${-11 + i} -9 M ${8 + i * 2.2} ${yy + 4} l 11 -11" stroke="${P.fold}" stroke-width="1.3"/>`).join('')}
+      <path d="M -14 6 L 0 -15 L 14 6 L 0 24 Z" fill="${trim}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="0" cy="4" r="6.5" fill="${P.coral}" stroke="${ink}" stroke-width="1.3"/><circle cx="-2" cy="2" r="2" fill="${P.cream}" opacity=".8"/>
+      ${[[-10, 17], [10, 17], [0, 28]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3.2" fill="${P.goldL}" stroke="${ink}" stroke-width="1.1"/>`).join('')}
+    </g>` : '';
   const wrap = `<path d="M -49 -300 C -54 -312 -50 -326 -36 -330 C -12 -336 12 -336 36 -330 C 50 -326 54 -312 49 -300 C 40 -290 -40 -290 -49 -300 Z" fill="${turban}" ${OL}/>
     <path d="M -48 -303 C -22 -294 18 -294 48 -304" stroke="${P.fold}" stroke-width="1.8" fill="none"/>
     <path d="M -50 -313 C -16 -302 24 -305 50 -315" stroke="${P.fold}" stroke-width="1.6" fill="none"/>
@@ -185,7 +196,7 @@ function vezir(x, y, s = 1, o = {}) {
     <ellipse cx="-38" cy="-277" rx="5" ry="8" fill="${skin}" ${ol}/><ellipse cx="38" cy="-277" rx="5" ry="8" fill="${skin}" ${ol}/>
     <ellipse cx="0" cy="-281" rx="38" ry="45" fill="${skin}" ${OL}/>
     ${beardP}${nose}${must}${shockMouth}<ellipse cx="-21" cy="-266" rx="7" ry="5" fill="${P.coral}" opacity=".22"/><ellipse cx="21" cy="-266" rx="7" ry="5" fill="${P.coral}" opacity=".22"/>${eye(-1)}${eye(1)}${brow(-1)}${brow(1)}${crease}
-    <g transform="translate(0 -6)"><path d="${kal}" fill="${turban}"/><g clip-path="url(#${id}k)">${kfolds}</g>${band}<path d="${kal}" fill="none" ${OL}/>${wrap}</g>
+    <g transform="translate(0 -6)"><path d="${kal}" fill="${turban}"/><g clip-path="url(#${id}k)">${kfolds}</g>${band}<path d="${kal}" fill="none" ${OL}/>${wrap}${sorguc}</g>
   </g>`;
 }
 

@@ -6,7 +6,7 @@ TOPICS: Chess engine, Chess bot, Software Development
 
 In Part II I wrote about one of Vezir's weaknesses: it knows how to attack, not how to wait. In puzzles it almost never missed a mate or a fork, but it stumbled in zugzwang and in queen endgames. That's why I filled the third neural network's data with endgames.
 
-This part is the story of that network and the ones that came after it. On the cover there's a *kavukluk*: the ornate wall shelf where old Ottoman households hung their turbans for the night. Ours holds five turbans, one for each of Vezir's neural networks. The taller the turban, the stronger the network.
+This part is the story of that network and the ones that came after it. On the cover there's a *kavukluk*: the ornate wall shelf where old Ottoman households rested their turbans for the night. Ours has five places, one for each of Vezir's neural networks: Net 1 to Net 4, and a fifth labelled simply 512. The taller the turban, the stronger the network. The fifth place is empty, because the tallest turban isn't on the shelf; it's on the pasha's head, with a jewelled plume on top.
 
 ## The third network: +178
 
@@ -18,7 +18,7 @@ The lesson is simple: most of Vezir's misjudgements came not from a bad idea but
 
 ## The fourth network: same height
 
-The next step suggested itself: even more data. The fourth network was trained on close to 170 million positions, some of them from the third network's own games. The third and fourth played 1,152 games.
+The next step suggested itself: even more data. The fourth network was trained on close to 170 million positions, some of them from the third network's own games. The third and fourth played over a thousand games.
 
 Result: no difference. The two networks came out equal.
 
@@ -28,13 +28,13 @@ The fourth turban on the cover is the same height as the third. That's not a dra
 
 I doubled the middle layer: 512 neurons instead of 256.
 
-A bigger head has two costs. The first is speed: every position takes more arithmetic. I measured it; in the browser Vezir slowed down by only about 9%. The second is training: loading nearly 180 million positions into memory in one go is heavy work. So I reworked the training program. It now reads the data piece by piece and uses less than a tenth of the memory it used to for the same job, with exactly the same result.
+A bigger head has two costs. The first is speed: every position takes more arithmetic. I measured it; in the browser Vezir slowed down by only about 9%. The second is training: loading all that data into memory in one go is heavy work. So I reworked the training program: it can now read the data piece by piece, using less than a tenth of the memory for the same job.
 
-The 512-neuron network played the third one: **+48 Elo**, accepted. It's the tallest turban on the shelf. The *sorguç* on top is its too: the jewelled plume Ottomans pinned to a turban to show rank. That's Vezir's new rank. The bot on Lichess now plays with this network.
+The 512-neuron network played the third one: **+48 Elo**, accepted. On the cover its turban isn't on the shelf but on the pasha's head. It also wears the *sorguç*: the jewelled plume Ottomans pinned to a turban to show rank. That's Vezir's new rank. The bot on Lichess now plays with this network.
 
 > *The pasha says:* The sorguç suits me very well. Nobody has said otherwise.
 
-Looking back, I did a little sum. In Part II, Vezir's network was losing to the handcrafted rules by up to 142 Elo. If I chain all the tests end to end, today's network is roughly 400 Elo ahead of those rules. Roughly, because each test ran under slightly different conditions. But the direction is beyond doubt, and all of it came after that forgotten 2.6 was put back.
+Looking back, I did a little sum. In Part II, Vezir's network was losing to the handcrafted rules by up to 142 Elo. If I chain all the tests end to end, today's network is roughly 400 Elo ahead of those rules. Roughly, because each test ran under slightly different conditions. But the direction is beyond doubt, and all of it came after that missing 2.6 was put back.
 
 ---
 
@@ -54,7 +54,7 @@ Vezir now has a gatekeeper. If the opponent doesn't make its first move within 3
 
 ## Two pashas, one council
 
-Another night, the opposite happened. Two Vezirs played at the same time on the same Lichess account: one with four cores, the other with eleven. Two windows, two separate programs, one account. Both were sending challenges, both were accepting games. As far as Lichess could tell, there was a single bot, thinking at two different speeds.
+In Part IV, one pasha sat on two councils. Another night, the opposite happened. Two Vezirs played at the same time on the same Lichess account: one with four cores, the other with eleven. Two windows, two separate programs, one account. Both were sending challenges, both were accepting games. As far as Lichess could tell, there was a single bot, thinking at two different speeds.
 
 Now the first Vezir to start hangs a lock on the council door. If a second Vezir tries to start, it sees the lock, prints “another bot is already running” and shuts itself down. A council has room for one pasha.
 
@@ -62,13 +62,13 @@ Now the first Vezir to start hangs a lock on the council door. If a second Vezir
 
 And there's one problem whose fix is still being tested.
 
-Against a bot about 160 points weaker, Vezir was a pawn up. Then it repeated the same position three times and the game was drawn. It wasn't a bug: Vezir saw the position as nearly equal, and to Vezir a draw was worth exactly zero. But a draw against a much weaker opponent costs you rating points on Lichess.
+Against a bot rated about 160 points lower, Vezir was a pawn up. Then it repeated the same position three times and the game was drawn. It wasn't a bug: Vezir saw the position as nearly equal, and to Vezir a draw was worth exactly zero. But a draw against a much weaker opponent costs you rating points on Lichess.
 
 Chess has a name for this: **contempt**². Strong players do it too; against a weaker opponent they don't settle for a draw easily. I'm teaching Vezir to like draws a little less, depending on the opponent's rating. The idea is ready and now it's playing its match. Council or graveyard? We'll see.
 
 ## Today
 
-Vezir now plays on Lichess as [VezirBOT](https://lichess.org/@/VezirBOT). At the start of every game it greets its opponent in Turkish and English, “Merhaba, good luck”, and introduces itself as made in Turkey. Its blitz rating has climbed from the 2300s in Part I to above 2500.
+Vezir now plays on Lichess as [VezirBOT](https://lichess.org/@/VezirBOT). At the start of every game it greets its opponent in Turkish and English, “Merhaba, good luck”, and says it was made in Turkey. Its blitz rating has climbed from the 2300s in Part I to above 2500.
 
 What's next? Long matches against stronger engines made one thing very clear: in the same time, they search 27 to 30 half-moves deep, while Vezir stops at 22. The pasha's head has grown. Now it's his eyes' turn: he needs to see further. The next part will be about the search, that is, how far ahead Vezir can see.
 

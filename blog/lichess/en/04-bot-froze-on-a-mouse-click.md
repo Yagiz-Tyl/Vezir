@@ -18,9 +18,9 @@ The program hadn't crashed; the window was still open. It was even running. But 
 
 The culprit turned up where I least expected it. The Windows **console**¹, the black text window programs print into, has a feature called **QuickEdit**. The moment you click inside the window, it switches to text selection mode and quietly adds the word “Select” to the start of its title. From then on, every line the program tries to write is held back. The program wants to write a line, the window says “wait, the user is selecting something”, and the program freezes right there. Until somebody presses a key.
 
-So someone, most likely me, had clicked somewhere in the bot's window while looking at it, then gone off to do something else. And Vezir sat there, move ready, waiting for permission to play it, until its flag fell. It had asked the council for the floor, and nobody gave it.
+So someone (I have a suspect) had clicked somewhere in the bot's window while looking at it, then gone off to do something else. And Vezir sat there, move ready, waiting for permission to play it, until its flag fell. It had asked the council for the floor, and nobody gave it. That's the frozen pasha on the cover.
 
-> *The pasha says:* My move was ready. My turn to speak simply never came. For a pasha there is no harsher punishment. That's the frozen pasha on the cover.
+> *The pasha says:* My move was ready; my turn to speak never came. The ice on the cover is from that wait.
 
 I added a few lines to the bot's startup script to switch the feature off. Since then I can click on that window as much as I like.
 
@@ -64,11 +64,11 @@ Another time, Vezir had a mate in one. The table also tells you, for each move, 
 
 It shuffled its piece between two squares, back and forth, back and forth. When the same position appeared for the third time, the game was drawn⁴.
 
-A hard day for the pasha: mate was right under his hand, and instead he paced the council chamber three times and settled for a draw. Now, if a mating move exists, it's played first, whatever the table says. And in tablebase positions, moves that return to an earlier position are avoided.
+A hard day for the pasha: mate was within arm's reach, and instead he paced the council chamber three times and settled for a draw. Now, if a mating move exists, it's played first, whatever the table says. And in tablebase positions, moves that return to an earlier position are avoided.
 
 ### Three: the win that slips away
 
-This third one hasn't happened in a game yet; I spotted it while reading the code. But if it had, I would have drawn a won game while following the table to the letter. To me, this is the most important fix in this part.
+This third one hasn't happened in a game yet; I spotted it while reading the code. But if it had, Vezir would have drawn a won game while following the table to the letter. To me, this is the most important fix in this part.
 
 The table can tell you two different distances. One is the **distance to mate**: “Play correctly and you mate in 30 moves.” The other is the **distance to zeroing**⁵: “Play correctly and within 6 moves you'll capture something or push a pawn.”
 
@@ -84,9 +84,9 @@ It's a small condition in the code. But Vezir can now convert a won endgame all 
 
 ## One more small fix
 
-And one small, rather sweet fix. With just two kings and a knight left, Vezir used to cheer “I'm a knight up!” Somebody had to break it to him that you can't mate with a lone knight.
+This one is rather sweet. With just two kings and a knight left, Vezir used to cheer “I'm a knight up!” Somebody had to break it to the pasha that you can't mate with a lone knight. Such positions now count as draws straight away.
 
-> *The pasha says:* A knight is a knight. Let the council worry about the rest. Such positions now count straight away as draws.
+> *The pasha says:* A knight is still a knight. I maintain it was a moral advantage.
 
 ## So far
 

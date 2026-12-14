@@ -1,16 +1,16 @@
 BAŞLIK: Stockfish’i ödünç almak yerine kendi motorumu yazdım
-GİRİŞ: Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? İki hafta sonra Vezir Lichess’te botları yeniyordu.
+GİRİŞ: Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? Çok geçmeden Vezir Lichess’te botları yeniyordu.
 KAPAK: blog/kapaklar/01-dogus.jpg
 ETİKETLER: Chess engine, Chess bot, Software Development
 ------------------------------------------------------------------ aşağıdan itibaren gövdeye yapıştır
 
-Kasımın son haftasında kafamda gayet makul bir plan vardı: bir satranç koçu uygulaması. Konumu Stockfish analiz edecek, ben de bulduğu hamleyi insan diliyle anlatacaktım. “Burada atını oynamalısın, çünkü...” gibi. Düşünme işi dünyanın en güçlü motoruna, anlatma işi bana. Akıllıca, değil mi?
+Kasımın son haftasında kafamda gayet makul bir plan vardı: bir satranç koçu uygulaması. Konumu Stockfish analiz edecek, ben de bulduğu hamleyi insan diliyle anlatacaktım. “Burada atını oynamalısın, çünkü…” gibi. Düşünme işi dünyanın en güçlü motoruna, anlatma işi bana. Akıllıca, değil mi?
 
 Yalnız çalıştığım geliştirme ortamı güvenlik gereği dış dünyaya kapalıydı. Stockfish'i içeri almak, kapıdaki nöbetçiyle uzun bir pazarlık demekti. Nöbetçiye bakarken aklıma satranç programcılığının belki de en tehlikeli sorusu geldi:
 
 > “Motoru kendim yazsam ne kadar zor olabilir ki?”
 
-Bu seri o sorunun cevabı. Bu ilk bölüm de ilk iki haftası.
+Bu seri o sorunun cevabı. Bu ilk bölüm de cevabın ilk iki haftası.
 
 > *Paşa der ki:* “Ne kadar zor olabilir ki?” diye başlayan işler benim divanımda en az iki hafta sürer. Bu da sürdü.
 
@@ -43,7 +43,7 @@ Vezir, satranç programcılarının kullandığı altı standart test konumunun 
 
 Aramanın temeli eski bir fikir: ben puanımı en yükseğe çıkaran hamleyi seçerim, rakibim de en düşüğe indireni. Yani rakibin her zaman en iyi cevabı vereceğini varsayarım.
 
-Sorun, satranç ağacının çok hızlı büyümesi. Ortalama bir konumda 30 civarı yasal hamle var; yalnızca altı yarım hamle derinlik bile yüz milyonlarca konum demek. Burada **alfa-beta**³ devreye giriyor. Fikrini aslında hepimiz lokantada kullanırız. Menüdeki ilk yemeği zaten beğendin. İkinci yemeğin ilk malzemesi “haşlanmış ciğer”. Gerisini okumana gerek var mı? Yok; o yemek ilkinden iyi olamaz. Satrançta da öyle: bir hamleyi çürüten tek bir güçlü cevap bulduysan, rakibin öbür cevaplarına bakmazsın. Alfa-beta bir hamlenin elindeki seçenekten kötü olduğunu kanıtladığı anda o dala bakmayı bırakır.
+Sorun, satranç ağacının çok hızlı büyümesi. Ortalama bir konumda 30 civarı yasal hamle var; yalnızca altı yarım hamle derinlik bile yüz milyonlarca konum demek. Burada **alfa-beta**³ devreye giriyor. Fikrini aslında hepimiz lokantada kullanırız. Menüdeki ilk yemeği zaten beğendin. İkinci yemeğin ilk malzemesi “haşlanmış ciğer”. Gerisini okumana gerek var mı? Yok; o yemek ilkinden iyi olamaz. Satrançta da öyle: bir hamleyi çürüten tek bir güçlü cevap bulduysan, rakibin öbür cevaplarına bakmazsın. Alfa-beta bir hamlenin elindeki en iyi seçenekten kötü olduğunu kanıtladığı anda o dala bakmayı bırakır.
 
 > *Paşa der ki:* Ciğere haksızlık edildiği kanaatindeyim. Ama hesap doğru.
 
@@ -75,9 +75,9 @@ https://lichess.org/ypvsUA2T
 
 O gece ekranın önünde bir paşa gibi kurulup oturduğumu itiraf etmeliyim.
 
-O zamandan beri 3+2 blitz'de⁶ 189 oyun oynadı, yarıdan fazlasını kazandı; blitz puanı 2300'ün üstünde. Kendinden güçlü botlar ona hâlâ ders veriyor ve verdikleri ders hep aynı: açılış eşit bitiyor, sonra oyun ortasında konum yavaş yavaş kötüleşiyor. Tek bir büyük hata yok, bir sürü küçük yanlış değerlendirme var.
+O zamandan beri 3+2 blitzde⁶ 189 oyun oynadı, yarıdan fazlasını kazandı; blitz puanı 2300'ün üstünde. Kendinden güçlü botlar ona hâlâ ders veriyor ve verdikleri ders hep aynı: açılış eşit bitiyor, sonra oyun ortasında konum yavaş yavaş kötüleşiyor. Tek bir büyük hata yok, bir sürü küçük yanlış değerlendirme var.
 
-Bunun sebebini aramak beni sinir ağlarına götürdü. Bir sonraki bölümde Vezir'e kendi oyunlarından öğrenen bir değerlendirmeyi nasıl taktığımı anlatacağım. İlk denemelerim eski yönteme açık ara kaybetti. Sebebi bulduğumda gülmekten kendimi alamadım.
+Bunun sebebini aramak beni sinir ağlarına götürdü. Bir sonraki bölümde Vezir'e kendi oyunlarından öğrenen bir değerlendirmeyi nasıl taktığımı anlatacağım. İlk ağlar eski yönteme açık ara kaybetti. Sebebi bulduğumda gülmekten kendimi alamadım.
 
 Vezir'in kaynak kodu GitHub'da: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

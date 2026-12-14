@@ -4,9 +4,9 @@ COVER: blog/kapaklar/03-mezarlik-en.jpg
 TOPICS: Chess engine, Chess bot, Software Development
 ------------------------------------------------------------------ paste everything below into the body
 
-There's a side of engine writing nobody brags about. You read about an idea. It makes sense, it has a cool name, strong engines have used it for years. You sit down one evening and write it. All night the computer plays the new version against the old one. In the morning, before coffee, you check: nothing. A whole night, a sleepless council, and the result is zero. Or worse, the engine got weaker.
+There's a side of engine writing nobody brags about. You read about an idea. It makes sense, it has a cool name, strong engines have used it for years. You sit down one evening and write it. All night the computer plays the new version against the old one. In the morning, before coffee, you check: nothing. A whole night, a sleepless council, and the result is zero. Or worse: the engine is weaker.
 
-This part is dedicated to the memory of those ideas. The eight tombstones on the cover are the eight ideas in this post. Before the tour, let me explain what killed them.
+This part is dedicated to the memory of those ideas. The eight tombstones on the cover are the eight ideas in this post. In old Ottoman cemeteries a man's headstone wore a carved turban, and so do these. Before the tour, let me explain what killed them.
 
 ## How an idea dies
 
@@ -51,7 +51,7 @@ The test **rejected** it. Vezir did think faster, but in some of the places wher
 
 When time is short, you properly calculate the first three of the ten moves that come to mind and only glance at the rest. Vezir does the same: it sorts the moves from most to least promising and looks at the ones at the bottom more briefly. This is called **LMR**⁴. A single setting decides how brief that glance is. I pushed it to 2.25.
 
-The test **rejected** this one too. Pushing it the other way changed nothing either. The value I'd started with was already good. Sometimes the best setting is the first one, and the only way to find that out is to spend two tests on it.
+The test **rejected** this one too. Pushing it the other way changed nothing either. The value I'd started with was already good. Sometimes the best setting is the first one, and the only way to find that out is to run two more tests.
 
 > *The pasha says:* The first setting was mine. Did I mention that?
 
@@ -77,7 +77,7 @@ The result was interesting. When Vezir was ahead, its draw rate really did go do
 
 Vezir doesn't sit idle while its opponent thinks. It guesses the opponent's most likely move and starts thinking as if that move had been played. This is called **pondering**⁶. If the guess is right, time is saved. I thought: why one move? Think about the three most likely moves at once.
 
-This idea never made it to a match, which is why its stone says **NO MATCH**. I worked it out on paper first. Prepare for three replies at once and you're properly prepared for none: split the time three ways and each guess stays so shallow that thinking deeply about a single move does better on average. It died on paper and was carried to the graveyard on a stretcher.
+This idea never made it to a match, which is why its stone says **NO MATCH**. I worked it out on paper first. Prepare for three replies at once and you're properly prepared for none: split the time three ways and each guess stays so shallow that thinking deeply about a single move does better on average. It never took the field: born on paper, buried on paper.
 
 ---
 

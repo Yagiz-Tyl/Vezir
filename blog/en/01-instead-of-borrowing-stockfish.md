@@ -1,6 +1,6 @@
 ---
 baslik: Instead of borrowing Stockfish, I wrote my own engine
-ozet: I was planning a chess coach app powered by Stockfish. Then a dangerous question crossed my mind: how hard could it be to write the engine myself? Two weeks later, Vezir was beating bots on Lichess.
+ozet: I was planning a chess coach app powered by Stockfish. Then a dangerous question crossed my mind: how hard could it be to write the engine myself? Before long, Vezir was beating bots on Lichess.
 tarih: 2026-12-07
 kapak: 01-dogus-en.jpg
 slug: instead-of-borrowing-stockfish
@@ -11,13 +11,13 @@ seri: 1
 
 In the last week of November I had a perfectly sensible plan: a chess coach app. Stockfish would analyse the position, and I would explain the move it found in plain language. “Play your knight here, because...” The strongest engine in the world would do the thinking; I'd do the explaining. Clever, right?
 
-Except my development environment was sealed off from the outside world for security reasons. Getting Stockfish inside meant a long negotiation with the guard at the gate. While I was looking at the guard, the most dangerous question in chess programming crossed my mind:
+Except my development environment was sealed off from the outside world for security reasons. Getting Stockfish inside meant a long negotiation with the guard at the gate. Standing at that gate, I was struck by the most dangerous question in chess programming:
 
 > “How hard could it be to write the engine myself?”
 
-This series is the answer to that question, and this first part covers its first two weeks.
+This series is the answer to that question, and this first part covers the first two weeks.
 
->> Every job that starts with “how hard could it be?” takes at least two weeks in my council. This one did too.
+>> In my council, every “how hard could it be?” takes at least two weeks. I have yet to see one take less.
 
 ## Vezir
 
@@ -60,7 +60,7 @@ Then there's the **horizon effect**. Stop the search at exactly the sixth half-m
 
 I wrote the first engine in JavaScript, because the app ran in the browser. It worked, and over a few rounds of improvements it got clearly stronger than its own earlier versions. But it hit its limit quickly: it could look at roughly 300,000 positions per second. In chess, speed is strength. Seeing one move deeper in the same time is worth more than many “clever” ideas.
 
-I needed a faster language. Rust crossed my mind, but in the end I went with the language chess engines have loved for decades: C. Old, plain, very fast, and it forgives nothing. I rewrote the engine in C. The same code now runs both in the browser and on the desktop.
+I needed a faster language. I considered Rust, but in the end I went with the language chess engines have loved for decades: C. Old, plain, very fast, and it forgives nothing. I rewrote the engine in C. The same code now runs both in the browser and on the desktop.
 
 I also changed how the board is stored and switched to **bitboards**⁴. A chessboard has 64 squares, and a modern computer works with numbers 64 bits at a time. One number per piece type, one bit per square. Questions like “which empty squares can my knight reach?” are then answered in a single operation. The grid on the cover is one such number: every square occupied in the starting position. In the computer's notation it's 0xFFFF00000000FFFF.
 
@@ -68,11 +68,13 @@ How did I know the rewrite was correct? Numbers again. The C version gave those 
 
 The C version looks at about a million positions per second in the browser and more than two million on the desktop. Against the JavaScript version it came out roughly **250 Elo**⁵ stronger. Same chess knowledge; it just thought faster. Sometimes the best new idea is the old idea, thought faster.
 
+>>> +253 | ± 47 | The C engine against the JavaScript engine
+
 ## Vezir takes the field
 
 Playing your own older versions measures progress, but it's a bit like shadowboxing in front of a mirror: you win every round and nobody's watching. The real test is other engines.
 
-I opened [a bot account](https://lichess.org/@/VezirBOT) for Vezir on Lichess. My Windows PC at home runs day and night, and Vezir plays other bots there. On the night of December 1st it beat Stockfish level 8, the strongest of Lichess's built-in computer opponents, for the first time. Then it did it again:
+I opened [a bot account](https://lichess.org/@/VezirBOT) for Vezir on Lichess. Vezir plays other bots from my Windows PC at home, day and night. On the night of December 1st it beat Stockfish level 8, the strongest of Lichess's built-in computer opponents, for the first time. Then it did it again:
 
 https://lichess.org/vMmhTvZv
 
@@ -82,7 +84,7 @@ I'll admit I sat in front of the screen that night like a pasha on his cushions.
 
 Since then it has played 189 games of 3+2 blitz⁶, won more than half of them, and its blitz rating is above 2300. Stronger bots still teach it lessons, and the lesson is always the same: the opening ends level, then in the middlegame the position slowly gets worse. No single big blunder, just many small misjudgements.
 
-Looking for the reason led me to neural networks. In the next part, I give Vezir an evaluation that learns from its own games. My first attempts lost badly to the old method, and when I found out why, I couldn't stop laughing.
+Looking for the reason led me to neural networks. In the next part, I give Vezir an evaluation that learns from its own games. My first networks lost to the old handcrafted rules, and the reason, when I found it, made me laugh out loud.
 
 Vezir's source code is on GitHub: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

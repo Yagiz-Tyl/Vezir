@@ -18,7 +18,7 @@ const T = {
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
     heroCta: 'İlk yazıdan başla',
     listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı.',
-    read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
+    read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
   },
@@ -29,7 +29,7 @@ const T = {
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
     heroCta: 'Start with the first post',
     listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order.',
-    read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
+    read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
@@ -50,7 +50,7 @@ function inline(s) {
   return s;
 }
 // Paşa'nın küçük portresi (derkenar ve yürüyen vezir için).
-const head = () => `<svg class="pasha-face" viewBox="-74 -376 148 148" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
+const head = () => `<svg class="pasha-face" viewBox="-100 -424 200 200" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
 const mini = () => `<svg class="pasha-mini" viewBox="-110 -470 220 480" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
 function markdown(src, t) {
   const lines = src.replace(/\r/g, '').split('\n');
@@ -78,6 +78,16 @@ function markdown(src, t) {
       i++; continue;
     }
     if (/^---+$/.test(l.trim())) { flush(); out.push(ORN); i++; continue; }
+    if (/^>>> /.test(l)) {
+      // Ölçüm kartı: ">>> +178 | ± 53 | açıklama | karar" → kenarda sayı + sabit ölçekli hata çubuğu (−150…+300 Elo).
+      flush(); const [v, e, d, verdict] = l.slice(4).split('|').map((x) => x.trim());
+      const num = (x) => parseFloat(x.replace('−', '-').replace('±', '').replace(',', '.').replace(/\s/g, '')) || 0;
+      const val = num(v), err = num(e || '0'), X = (x) => Math.max(2, Math.min(218, ((x + 150) / 450) * 220)).toFixed(1);
+      const bad = val < 0 || /ret|reject/i.test(verdict || '');
+      const bar = `<svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/>${[-100, 0, 100, 200, 300].map((t) => `<line x1="${X(t)}" y1="${t ? 9 : 4}" x2="${X(t)}" y2="${t ? 15 : 20}" class="${t ? 'tk' : 'zero'}"/>`).join('')}<rect x="${X(val - err)}" y="9" width="${(X(val + err) - X(val - err)).toFixed(1)}" height="6" rx="3" class="${bad ? 'r neg' : 'r'}"/><circle cx="${X(val)}" cy="12" r="4.5" class="${bad ? 'd neg' : 'd'}"/></svg>`;
+      out.push({ dk: `<aside class="olc"><p class="olc-h">${t.measured}</p><p class="olc-n${bad ? ' neg' : ''}">${esc(v).replace(/^([+−-]|±)/, '<i class="sg">$1</i>')}${e ? `<span> ${esc(e)}</span>` : ''} <small>Elo</small></p>${bar}<p class="olc-d">${inline(d || '')}${verdict ? ` <b>${esc(verdict)}</b>` : ''}</p></aside>` });
+      i++; continue;
+    }
     if (/^>> /.test(l)) {
       flush(); const buf = [];
       while (i < lines.length && /^>> ?/.test(lines[i])) buf.push(lines[i++].replace(/^>> ?/, ''));
@@ -247,7 +257,7 @@ function post(t, p, posts) {
   const heads = [...html.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)];
   const rail = `<aside class="rail" aria-label="${t.inThis}"><div class="rail-in">
       <p class="rail-num">${t.levha} ${ROMAN[p.seri]}</p>
-      <p class="rail-h">${t.inThis}</p>
+      <p class="rail-h">${p.baslik}</p>
       <div class="toc-wrap"><ol class="toc">${heads.map(([, id, h]) => `<li><a href="#${id}">${h.replace(/<[^>]+>/g, '')}</a></li>`).join('')}</ol>
       <div class="walker">${mini()}</div></div>
       <p class="rail-left" data-min="${p.minutes}">${t.left(p.minutes)}</p>
@@ -313,7 +323,7 @@ ${tr ? 'KAPAK' : 'COVER'}: blog/kapaklar/${p.kapak}
 ${tr ? 'ETİKETLER' : 'TOPICS'}: Chess engine, Chess bot, Software Development
 ------------------------------------------------------------------ ${tr ? 'aşağıdan itibaren gövdeye yapıştır' : 'paste everything below into the body'}
 
-${p.body.trim().replace(/^# .*\n+/, '').replace(/^>> (.*)$/gm, `> *${t.pasha}:* $1`)}
+${p.body.trim().replace(/^# .*\n+/, '').replace(/^>>> .*\n\n?/gm, '').replace(/^>> (.*)$/gm, `> *${t.pasha}:* $1`)}
 `;
 }
 

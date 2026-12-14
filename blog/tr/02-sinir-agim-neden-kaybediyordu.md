@@ -1,6 +1,6 @@
 ---
 baslik: Sinir ağım neden kaybediyordu?
-ozet: Vezir'e kendi oyunlarından öğrenen bir beyin taktım. Beyin, eski el yapımı kurallara kaybetti. Suçlu, unutulan tek bir sayıydı: 2,6.
+ozet: Vezir'e kendi oyunlarından öğrenen bir beyin taktım. Beyin, eski el yapımı kurallara kaybetti. Suçlu, eksik kalan tek bir sayıydı: 2,6.
 tarih: 2026-12-07
 kapak: 02-terazi.jpg
 slug: sinir-agim-neden-kaybediyordu
@@ -33,7 +33,7 @@ Ama liste ne kadar uzarsa uzasın, bir yerde tıkanıyor. Satrançta “bu konum
 
 Bugün güçlü motorların neredeyse hepsi değerlendirmeyi küçük bir sinir ağıyla yapıyor. Bu ağlara **NNUE**² deniyor.
 
-İşin sırrı hız. Bir hamlede tahtada yalnızca bir iki taş yer değiştirir. Ağın en pahalı ilk katmanı her seferinde baştan hesaplanmaz; sadece yer değiştiren taşların katkısı çıkarılıp yenisi eklenir. Bu ara hesabın tutulduğu yere **akümülatör**³ deniyor. Kısayolun doğru çalıştığını, binlerce konumda kısayolla ve baştan hesaplanan sonuçların birebir aynı çıktığını görerek doğruladım.
+İşin sırrı hız. Bir hamlede tahtada yalnızca bir iki taş yer değiştirir. Ağın en pahalı ilk katmanı her seferinde baştan hesaplanmaz; sadece yer değiştiren taşların katkısı çıkarılıp yenisi eklenir. Bu ara hesabın tutulduğu yere **akümülatör**³ deniyor. Kısayolu binlerce konumda sınadım: kısayolla ve baştan hesaplanan sonuçlar birebir aynı çıktı.
 
 Vezir'in ağı küçük. Girişte tahtanın kendisi var: hangi karede hangi taş duruyor. Ortada, konuma iki tarafın gözünden ayrı ayrı bakan 256 nöronluk bir katman. Çıkışta tek bir sayı: konumun puanı.
 
@@ -53,7 +53,7 @@ Hiçbiri değildi. Cevap çok daha sıkıcıydı.
 
 Ağı eğitirken ona bir hedef veriyorsun: “Bu konum için şu sayıyı tahmin et.” Benim hedefim iki şeyin karışımıydı: motorun o konuma verdiği puan ve oyunun gerçek sonucu. Puanı önce bir kazanma ihtimaline çeviriyor, sonra sonuçla harmanlıyordum.
 
-Sorun o çeviri katsayısındaydı. Vezir “bir piyon öndeyim” dediğinde, gerçek oyunlarda bu yaklaşık yüzde 66 kazanma şansına denk geliyordu. Benim formülüm ise aynı konuma yüzde 56 diyordu. Aradaki farkı kapatan sayıyı aslında daha önce, ağırlıkları ayarlarken bulmuştum: **2,6**. Ama ağın hedefini hazırlarken onu kullanmayı unutmuştum.
+Sorun o çeviri katsayısındaydı. Vezir “bir piyon öndeyim” dediğinde, gerçek oyunlarda bu yaklaşık yüzde 66 kazanma şansına denk geliyordu. Benim formülüm ise aynı konuma yüzde 56 diyordu. Aradaki farkı kapatan sayıyı aslında daha önce, ağırlıkları ayarlarken bulmuştum: **2,6**. Ama ağın hedefini hazırlayan formülde o sayı yerine konmamıştı.
 
 Yani ağa biri kiloyla, öbürü okkayla tartılmış iki ağırlık verip “ikisinin ortalamasını öğren” diyordum. Ağ da elinden geleni yaptı ve ikisinin arasında, hiçbirine uymayan bir ölçü öğrendi.
 
@@ -63,7 +63,9 @@ Düzeltmek için o sayıyı iki yerde yerine koymak yetti. Aynı veriyle, aynı 
 
 > 70 ile 142 Elo arasında geride kalan ağ, **115 Elo öne** geçti.
 
-Hatayı bulduğumda yüksek sesle güldüm. Haftalardır ağın mimarisini sorguluyordum; suçlu bir çarpandı. Daha uzun bir maç da düzeltmeyi doğruladı. “Ağın yapısı mı yanlış?” diye uzun uzun düşündüğüm şey, unutulmuş bir katsayıydı.
+>>> +115 | ± 55 | Düzeltilmiş ağ, el yapımı kurallara karşı | kabul
+
+Hatayı bulduğumda yüksek sesle güldüm. Ağın mimarisini sorgulayıp dururken suçlu bir çarpan çıktı. Daha uzun bir maç da düzeltmeyi doğruladı.
 
 Kapaktaki terazi o anı anlatıyor. Bir kefede sinir ağı, öbüründe el yapımı kurallar. Ağın kefesindeki küçük pirinç ağırlığın üstünde ne yazdığına bakın.
 
@@ -73,17 +75,21 @@ O günden beri bir kuralım daha var: bir şey kazanması gerekirken kaybediyors
 
 Bir şey daha az kalsın beni kandırıyordu.
 
-Sonraki denemede ağın yapısını değiştirdim: şah tahtanın sağ yarısındaysa ağ tahtayı aynalıyor ve konuma hep sol yarıdan bakıyordu. Böylece aynı bilgiyi iki kez öğrenmek zorunda kalmayacaktı. Yeni ağın eğitimde ölçülen hatası daha düşük çıktı. Kâğıt üstünde herkesten iyiydi.
+Sonraki denemede ağın yapısını değiştirdim: şah tahtanın sağ yarısındaysa ağ tahtayı aynalıyor ve konuma hep sol yarıdan bakıyordu. Böylece aynı bilgiyi iki kez öğrenmek zorunda kalmayacaktı. Yeni ağın eğitimde ölçülen hatası daha düşük çıktı. Karnesi pekiyiydi.
 
 Oyunlarda ise eski ağa karşı **113 Elo** kaybetti. Kâğıt üstündeki birinci, sahada sonuncu.
 
->> Sınavda birinci olup maçta yenilmek bana da oldu. Bir kez.
+>>> −113 | ± 47 | Aynalı ağ, düz ağa karşı | ret
+
+>> Karnesi pekiyi, sahada sıfır. Mezarlıkta ona en süslü sarığı ayırdım.
 
 En olası sebep veri azlığıydı. Hatayı ölçtüğüm konumlar eğitimdeki konumlarla aynı oyunlardan geliyordu; o düşük hata bana olduğundan iyi bir tablo çizmişti. Eğitim grafiği bir ipucu verir, kararı oyunlar verir. Bu fikir de bir sonraki bölümdeki mezarlıkta yatıyor.
 
 ## İkinci ağ ve sonrası
 
 Bundan sonrası daha az dramatik, daha keyifli. Windows bilgisayarım geceleri Vezir'i kendine karşı oynatıp veri üretmeye devam etti. İkinci ağ yaklaşık iki kat veriyle eğitildi ve birinciyi 70 Elo civarı farkla geçti. Lichess'teki bot sonraki bir hafta bu ağla oynadı.
+
+>>> +68 | ± 29 | İkinci ağ, birinciye karşı | kabul
 
 Ağın nerede zayıf olduğunu görmek için Lichess'in herkese açık bulmaca arşivinden 5.000 bulmaca seçip Vezir'e çözdürdüm. Yüzde 93'ünü çözdü. Matlarda ve çatallarda neredeyse kusursuz. Ama zugzwang⁴ konumlarında ve vezirli oyun sonlarında belirgin şekilde zayıf. Yani Vezir saldırmayı biliyor ama beklemenin en iyi hamle olduğu anları henüz tanımıyor. Paşalara has bir sabırsızlık.
 

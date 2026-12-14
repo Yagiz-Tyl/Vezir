@@ -1,5 +1,5 @@
 TITLE: Kilograms in one pan, pounds in the other: why my neural network kept losing
-INTRO: I gave Vezir an evaluation that learns from its own games. It lost to the old handcrafted rules. The culprit was a single forgotten number: 2.6.
+INTRO: I gave Vezir an evaluation that learns from its own games. It lost to the old handcrafted rules. The culprit was a single missing number: 2.6.
 COVER: blog/kapaklar/02-terazi-en.jpg
 TOPICS: Chess engine, Chess bot, Software Development
 ------------------------------------------------------------------ paste everything below into the body
@@ -48,17 +48,17 @@ None of the above. The answer was far more boring.
 
 When you train a network, you give it a target: “for this position, predict this number.” My target was a mix of two things: the score the engine gave the position, and the actual result of the game. I first turned the score into a winning chance, then blended it with the result.
 
-The problem was in that conversion. When Vezir said “I'm a pawn up”, in real games that meant about a 66% chance of winning. My formula said 56% for the same position. I had actually found the number that closes that gap earlier, while tuning the weights: **2.6**. I had simply forgotten to use it when preparing the network's target.
+The problem was in that conversion. When Vezir said “I'm a pawn up”, in real games that meant about a 66% chance of winning. My formula said 56% for the same position. I had actually found the number that closes that gap earlier, while tuning the weights: **2.6**. It just never made it into the recipe for the network's target.
 
 So I was handing the network two numbers, one weighed in kilograms and the other in pounds, and asking it to learn the average. The network did its best and learned something in between that matched neither.
 
-> *The pasha says:* For the record, an Ottoman *okka* was 1,282 grams. The network didn't know either.
+> *The pasha says:* In my day we weighed things in *okka*, 1,282 grams apiece. Kilograms and pounds came later, to confuse networks.
 
 The fix was that one number, in two places. Same data, same network, same training program, and the result:
 
 > From 70–142 Elo behind to **115 Elo ahead**.
 
-When I found the bug, I laughed out loud. I'd spent weeks questioning the network's architecture; the culprit was a multiplier. A longer match confirmed the fix. All that soul-searching about the network's design, and it was a forgotten factor.
+When I found the bug, I laughed out loud. I'd spent days questioning the network's architecture; the culprit was a multiplier. A longer match confirmed the fix.
 
 The scale on the cover shows that moment: the neural network in one pan, the handcrafted rules in the other. Look at what's stamped on the little brass weight in the network's pan.
 
@@ -68,11 +68,11 @@ Since then I've had one more rule: when something should clearly win but loses, 
 
 One more thing nearly fooled me.
 
-Next I changed the network's structure: when the king was on the right half of the board, the network mirrored the board and always looked at it from the left half. That way it wouldn't have to learn the same thing twice. The new network's measured error came out lower. On paper it was the best of the lot.
+Next I changed the network's structure: when the king was on the right half of the board, the network mirrored the board and always looked at it from the left half. That way it wouldn't have to learn the same thing twice. The new network's measured error came out lower. Its report card was spotless.
 
 In games it lost by **113 Elo** to the old network. Top of the class on paper, bottom of the table on the board.
 
-> *The pasha says:* Top of the exam, beaten in the match. It happened to me too. Once.
+> *The pasha says:* Straight A's, zero on the board. In the graveyard I saved it the finest turban.
 
 The likely cause was too little data. The positions I measured the error on came from the same games as the training positions, so that lower error painted a rosier picture than reality. A training chart gives you a hint; games give you the verdict. That idea now lies in the next part's graveyard.
 

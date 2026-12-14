@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stockfish’i ödünç almak yerine kendi motorumu yazdım | Vezir’in Divanı</title>
-<meta name="description" content="Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? İki hafta sonra Vezir Lichess’te botları yeniyordu.">
+<meta name="description" content="Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? Çok geçmeden Vezir Lichess’te botları yeniyordu.">
 <meta property="og:title" content="Stockfish’i ödünç almak yerine kendi motorumu yazdım | Vezir’in Divanı">
-<meta property="og:description" content="Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? İki hafta sonra Vezir Lichess’te botları yeniyordu.">
+<meta property="og:description" content="Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? Çok geçmeden Vezir Lichess’te botları yeniyordu.">
 <meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/01-dogus.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="../assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,15 +29,15 @@
   <header class="post-head">
     <p class="num">Bölüm I</p>
     <h1>Stockfish’i ödünç almak yerine kendi motorumu yazdım</h1>
-    <p class="sum">Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? İki hafta sonra Vezir Lichess’te botları yeniyordu.</p>
-    <p class="meta">7 Aralık 2026, 5 dakikalık okuma</p>
+    <p class="sum">Stockfish’le çalışan bir satranç koçu uygulaması planlıyordum. Sonra aklıma tehlikeli bir soru geldi: motoru kendim yazsam ne kadar zor olabilir? Çok geçmeden Vezir Lichess’te botları yeniyordu.</p>
+    <p class="meta">7 Aralık 2026, 6 dakikalık okuma</p>
   </header>
   <figure class="cover"><img src="../assets/kapaklar/01-dogus.jpg" alt="" width="1600" height="900"></figure>
   <div class="progress" aria-hidden="true"><span></span></div>
   <div class="post-body">
   <aside class="rail" aria-label="Bu bölümde"><div class="rail-in">
       <p class="rail-num">Bölüm I</p>
-      <p class="rail-h">Bu bölümde</p>
+      <p class="rail-h">Stockfish’i ödünç almak yerine kendi motorumu yazdım</p>
       <div class="toc-wrap"><ol class="toc"><li><a href="#vezir">Vezir</a></li><li><a href="#bir-motor-neyden-oluşur">Bir motor neyden oluşur?</a></li><li><a href="#önce-sayılar-tutmalı">Önce sayılar tutmalı</a></li><li><a href="#vezir-nasıl-düşünür">Vezir nasıl düşünür?</a></li><li><a href="#javascript-ten-c-ye">JavaScript’ten C’ye</a></li><li><a href="#vezir-sahaya-çıkıyor">Vezir sahaya çıkıyor</a></li></ol>
       <div class="walker"><svg class="pasha-mini" viewBox="-110 -470 220 480" aria-hidden="true"><g transform="translate(0 0) scale(1)">
     <defs><pattern id="vz6p" width="58" height="52" patternUnits="userSpaceOnUse" patternTransform="translate(-29 -10)">
@@ -93,7 +93,7 @@
       <circle cx="15" cy="-281.4" r="3.9" fill="#1d1b29"/>
       <path d="M 4 -281.4 C 9 -289 21 -289 26 -281.4 C 21 -284.2 9 -284.2 4 -281.4 Z" fill="#1d1b29"/>
       <path d="M 9 -278.4 Q 15 -276.4 21 -278.4" stroke="#c49a74" stroke-width="1" fill="none"/><path d="M -5 -292 C -12 -297 -20 -298 -28 -293 C -20 -292 -12 -291.5 -5 -287 Z" fill="#1d1b29"/><path d="M 5 -292 C 12 -297 20 -298 28 -293 C 20 -292 12 -291.5 5 -287 Z" fill="#1d1b29"/><path d="M -2.5 -291 L -1.5 -285 M 2.5 -291 L 1.5 -285" stroke="#c49a74" stroke-width="1" stroke-linecap="round"/>
-    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz6k)"><path d="M -40.06 -337 Q 0 -331 40.06 -343" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -391 Q 0 -384 44.83 -395" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -422 Q 0 -412 47.35 -420" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz6k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
+    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz6k)"><path d="M -40.06 -337.5 Q 0 -331 40.06 -342.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -390.5 Q 0 -384 44.83 -395.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -423 Q 0 -412 47.35 -419" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz6k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
       <path d="M -60 -322 L 60 -412" stroke="#c4442f" stroke-width="2.6"/>
       <path d="M -60 -331 L 60 -421 M -60 -313 L 60 -403" stroke="#dcb468" stroke-width="1.2" stroke-dasharray="2 3"/>
       <path d="M 32 -310 C 36 -350 39 -400 40 -444 L 50 -440 L 50 -300 Z" fill="#d8cbb0" opacity=".55"/></g><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="none" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M -49 -300 C -54 -312 -50 -326 -36 -330 C -12 -336 12 -336 36 -330 C 50 -326 54 -312 49 -300 C 40 -290 -40 -290 -49 -300 Z" fill="#f8f1e1" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/>
@@ -101,13 +101,13 @@
     <path d="M -50 -313 C -16 -302 24 -305 50 -315" stroke="#d8cbb0" stroke-width="1.6" fill="none"/>
     <path d="M -42 -324 C -12 -316 14 -315 42 -325" stroke="#d8cbb0" stroke-width="1.3" fill="none"/></g>
   </g></svg></div></div>
-      <p class="rail-left" data-min="5">yaklaşık 5 dakika kaldı</p>
+      <p class="rail-left" data-min="6">yaklaşık 6 dakika kaldı</p>
     </div></aside>
   <article class="prose">
-<p>Kasımın son haftasında kafamda gayet makul bir plan vardı: bir satranç koçu uygulaması. Konumu Stockfish analiz edecek, ben de bulduğu hamleyi insan diliyle anlatacaktım. “Burada atını oynamalısın, çünkü...” gibi. Düşünme işi dünyanın en güçlü motoruna, anlatma işi bana. Akıllıca, değil mi?</p>
+<p>Kasımın son haftasında kafamda gayet makul bir plan vardı: bir satranç koçu uygulaması. Konumu Stockfish analiz edecek, ben de bulduğu hamleyi insan diliyle anlatacaktım. “Burada atını oynamalısın, çünkü…” gibi. Düşünme işi dünyanın en güçlü motoruna, anlatma işi bana. Akıllıca, değil mi?</p>
 <p>Yalnız çalıştığım geliştirme ortamı güvenlik gereği dış dünyaya kapalıydı. Stockfish’i içeri almak, kapıdaki nöbetçiyle uzun bir pazarlık demekti. Nöbetçiye bakarken aklıma satranç programcılığının belki de en tehlikeli sorusu geldi:</p>
 <blockquote><p>“Motoru kendim yazsam ne kadar zor olabilir ki?”</p></blockquote>
-<aside class="dk"><svg class="pasha-face" viewBox="-74 -376 148 148" aria-hidden="true"><g transform="translate(0 0) scale(1)">
+<aside class="dk"><svg class="pasha-face" viewBox="-100 -424 200 200" aria-hidden="true"><g transform="translate(0 0) scale(1)">
     <defs><pattern id="vz4p" width="58" height="52" patternUnits="userSpaceOnUse" patternTransform="translate(-29 -10)">
       <circle cx="14" cy="9" r="4.6" fill="#c39338"/><circle cx="24" cy="9" r="4.6" fill="#c39338"/><circle cx="19" cy="1" r="4.6" fill="#c39338"/>
       <path d="M 7 21 q 6 -5 12 0 t 12 0" stroke="#c39338" stroke-width="2.3" fill="none"/><path d="M 7 27 q 6 -5 12 0 t 12 0" stroke="#c39338" stroke-width="2.3" fill="none"/>
@@ -161,7 +161,7 @@
       <circle cx="15" cy="-281.4" r="3.9" fill="#1d1b29"/>
       <path d="M 4 -281.4 C 9 -289 21 -289 26 -281.4 C 21 -284.2 9 -284.2 4 -281.4 Z" fill="#1d1b29"/>
       <path d="M 9 -278.4 Q 15 -276.4 21 -278.4" stroke="#c49a74" stroke-width="1" fill="none"/><path d="M -5 -292 C -12 -297 -20 -298 -28 -293 C -20 -292 -12 -291.5 -5 -287 Z" fill="#1d1b29"/><path d="M 5 -292 C 12 -297 20 -298 28 -293 C 20 -292 12 -291.5 5 -287 Z" fill="#1d1b29"/><path d="M -2.5 -291 L -1.5 -285 M 2.5 -291 L 1.5 -285" stroke="#c49a74" stroke-width="1" stroke-linecap="round"/>
-    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz4k)"><path d="M -40.06 -337 Q 0 -331 40.06 -343" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -391 Q 0 -384 44.83 -395" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -422 Q 0 -412 47.35 -420" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz4k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
+    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz4k)"><path d="M -40.06 -337.5 Q 0 -331 40.06 -342.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -390.5 Q 0 -384 44.83 -395.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -423 Q 0 -412 47.35 -419" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz4k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
       <path d="M -60 -322 L 60 -412" stroke="#c4442f" stroke-width="2.6"/>
       <path d="M -60 -331 L 60 -421 M -60 -313 L 60 -403" stroke="#dcb468" stroke-width="1.2" stroke-dasharray="2 3"/>
       <path d="M 32 -310 C 36 -350 39 -400 40 -444 L 50 -440 L 50 -300 Z" fill="#d8cbb0" opacity=".55"/></g><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="none" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M -49 -300 C -54 -312 -50 -326 -36 -330 C -12 -336 12 -336 36 -330 C 50 -326 54 -312 49 -300 C 40 -290 -40 -290 -49 -300 Z" fill="#f8f1e1" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/>
@@ -169,7 +169,7 @@
     <path d="M -50 -313 C -16 -302 24 -305 50 -315" stroke="#d8cbb0" stroke-width="1.6" fill="none"/>
     <path d="M -42 -324 C -12 -316 14 -315 42 -325" stroke="#d8cbb0" stroke-width="1.3" fill="none"/></g>
   </g></svg><p><span class="dk-h">Paşa der ki:</span> “Ne kadar zor olabilir ki?” diye başlayan işler benim divanımda en az iki hafta sürer. Bu da sürdü.</p></aside>
-<p>Bu seri o sorunun cevabı. Bu ilk bölüm de ilk iki haftası.</p>
+<p>Bu seri o sorunun cevabı. Bu ilk bölüm de cevabın ilk iki haftası.</p>
 <h2 id="vezir">Vezir</h2>
 <p>Motorun adı <strong>Vezir</strong>.</p>
 <p>Satrançta vezir tahtadaki en güçlü taştır. Osmanlı’da ise vezir, divanda oturup devlet adına karar veren kişiydi. İkisi de bir satranç motoruna uyuyor. Motor da her hamlede küçük bir divan kurar: onlarca aday hamle masaya gelir, her biri tartılır, biri seçilir.</p>
@@ -186,7 +186,7 @@
 <h2 id="vezir-nasıl-düşünür">Vezir nasıl düşünür?</h2>
 <p>Aramanın temeli eski bir fikir: ben puanımı en yükseğe çıkaran hamleyi seçerim, rakibim de en düşüğe indireni. Yani rakibin her zaman en iyi cevabı vereceğini varsayarım.</p>
 <aside class="sn" id="sn-3"><span class="sn-n">3</span> <strong>Alfa-beta:</strong> Aramada, sonucu değiştiremeyeceği kanıtlanan dalları kesen yöntem. Doğru sırayla bakıldığında aynı sürede çok daha derine inmeyi sağlar.</aside>
-<aside class="dk"><svg class="pasha-face" viewBox="-74 -376 148 148" aria-hidden="true"><g transform="translate(0 0) scale(1)">
+<aside class="dk"><svg class="pasha-face" viewBox="-100 -424 200 200" aria-hidden="true"><g transform="translate(0 0) scale(1)">
     <defs><pattern id="vz5p" width="58" height="52" patternUnits="userSpaceOnUse" patternTransform="translate(-29 -10)">
       <circle cx="14" cy="9" r="4.6" fill="#c39338"/><circle cx="24" cy="9" r="4.6" fill="#c39338"/><circle cx="19" cy="1" r="4.6" fill="#c39338"/>
       <path d="M 7 21 q 6 -5 12 0 t 12 0" stroke="#c39338" stroke-width="2.3" fill="none"/><path d="M 7 27 q 6 -5 12 0 t 12 0" stroke="#c39338" stroke-width="2.3" fill="none"/>
@@ -240,7 +240,7 @@
       <circle cx="15" cy="-281.4" r="3.9" fill="#1d1b29"/>
       <path d="M 4 -281.4 C 9 -289 21 -289 26 -281.4 C 21 -284.2 9 -284.2 4 -281.4 Z" fill="#1d1b29"/>
       <path d="M 9 -278.4 Q 15 -276.4 21 -278.4" stroke="#c49a74" stroke-width="1" fill="none"/><path d="M -5 -292 C -12 -297 -20 -298 -28 -293 C -20 -292 -12 -291.5 -5 -287 Z" fill="#1d1b29"/><path d="M 5 -292 C 12 -297 20 -298 28 -293 C 20 -292 12 -291.5 5 -287 Z" fill="#1d1b29"/><path d="M -2.5 -291 L -1.5 -285 M 2.5 -291 L 1.5 -285" stroke="#c49a74" stroke-width="1" stroke-linecap="round"/>
-    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz5k)"><path d="M -40.06 -337 Q 0 -331 40.06 -343" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -391 Q 0 -384 44.83 -395" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -422 Q 0 -412 47.35 -420" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz5k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
+    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz5k)"><path d="M -40.06 -337.5 Q 0 -331 40.06 -342.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -390.5 Q 0 -384 44.83 -395.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -423 Q 0 -412 47.35 -419" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz5k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
       <path d="M -60 -322 L 60 -412" stroke="#c4442f" stroke-width="2.6"/>
       <path d="M -60 -331 L 60 -421 M -60 -313 L 60 -403" stroke="#dcb468" stroke-width="1.2" stroke-dasharray="2 3"/>
       <path d="M 32 -310 C 36 -350 39 -400 40 -444 L 50 -440 L 50 -300 Z" fill="#d8cbb0" opacity=".55"/></g><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="none" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M -49 -300 C -54 -312 -50 -326 -36 -330 C -12 -336 12 -336 36 -330 C 50 -326 54 -312 49 -300 C 40 -290 -40 -290 -49 -300 Z" fill="#f8f1e1" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/>
@@ -248,7 +248,7 @@
     <path d="M -50 -313 C -16 -302 24 -305 50 -315" stroke="#d8cbb0" stroke-width="1.6" fill="none"/>
     <path d="M -42 -324 C -12 -316 14 -315 42 -325" stroke="#d8cbb0" stroke-width="1.3" fill="none"/></g>
   </g></svg><p><span class="dk-h">Paşa der ki:</span> Ciğere haksızlık edildiği kanaatindeyim. Ama hesap doğru.</p></aside>
-<p>Sorun, satranç ağacının çok hızlı büyümesi. Ortalama bir konumda 30 civarı yasal hamle var; yalnızca altı yarım hamle derinlik bile yüz milyonlarca konum demek. Burada <strong>alfa-beta</strong><sup class="fn"><a href="#fn-3" id="ref-3">3</a></sup> devreye giriyor. Fikrini aslında hepimiz lokantada kullanırız. Menüdeki ilk yemeği zaten beğendin. İkinci yemeğin ilk malzemesi “haşlanmış ciğer”. Gerisini okumana gerek var mı? Yok; o yemek ilkinden iyi olamaz. Satrançta da öyle: bir hamleyi çürüten tek bir güçlü cevap bulduysan, rakibin öbür cevaplarına bakmazsın. Alfa-beta bir hamlenin elindeki seçenekten kötü olduğunu kanıtladığı anda o dala bakmayı bırakır.</p>
+<p>Sorun, satranç ağacının çok hızlı büyümesi. Ortalama bir konumda 30 civarı yasal hamle var; yalnızca altı yarım hamle derinlik bile yüz milyonlarca konum demek. Burada <strong>alfa-beta</strong><sup class="fn"><a href="#fn-3" id="ref-3">3</a></sup> devreye giriyor. Fikrini aslında hepimiz lokantada kullanırız. Menüdeki ilk yemeği zaten beğendin. İkinci yemeğin ilk malzemesi “haşlanmış ciğer”. Gerisini okumana gerek var mı? Yok; o yemek ilkinden iyi olamaz. Satrançta da öyle: bir hamleyi çürüten tek bir güçlü cevap bulduysan, rakibin öbür cevaplarına bakmazsın. Alfa-beta bir hamlenin elindeki en iyi seçenekten kötü olduğunu kanıtladığı anda o dala bakmayı bırakır.</p>
 <p>Bunun ne kadar işe yaradığı, hamlelere hangi sırayla bakıldığına bağlı. En iyi hamleye önce bakarsan ağacın büyük kısmı hiç açılmaz. Vezir’in divanında söz sırası bu yüzden bellidir: önce bir önceki aramadan hatırlanan hamle, sonra kârlı taş almalar, sonra başka dallarda işe yaramış hamleler, en son da geri kalanlar. Divanda da böyle değil midir? Önce kıdemliler konuşur.</p>
 <p>Bir de <strong>ufuk etkisi</strong> var. Aramayı tam altıncı yarım hamlede kesersen paşa rakibin vezirini alıp bayram eder; ufkun hemen ötesinde kendi vezirinin de gideceğini görmez. Çözümü, derinlik bitince yalnızca taş almalara bakarak konum sakinleşene kadar devam etmek.</p>
 <h2 id="javascript-ten-c-ye">JavaScript’ten C’ye</h2>
@@ -258,6 +258,7 @@
 <p>Tahtayı tutma biçimini de bu sırada değiştirdim ve <strong>bitboard</strong><sup class="fn"><a href="#fn-4" id="ref-4">4</a></sup> kullandım. Satranç tahtasında 64 kare var; bilgisayar da tek bir sayıyı 64 bitle tutar. Her taş türü için bir sayı, her bit bir kare. Böylece “atım hangi boş karelere gidebilir?” gibi sorular tek bir işlemle cevaplanıyor. Kapaktaki ızgara da böyle bir sayı: başlangıç konumunda taş bulunan bütün kareler. Bilgisayarın dilinde adı 0xFFFF00000000FFFF.</p>
 <p>C’ye geçişin doğru olduğunu nasıl bildim? Yine sayılarla. C sürümü o altı perft sayısını birebir verdi; üstüne iki motor 8.946 farklı konumda birebir aynı puanı hesapladı. Bir sayı ya tutar ya tutmaz.</p>
 <aside class="sn" id="sn-5"><span class="sn-n">5</span> <strong>Elo:</strong> Satrançta göreli gücü ölçen puan. Aralarında 100 Elo fark olan iki oyuncudan güçlü olan, puanların yaklaşık yüzde 64’ünü alır.</aside>
+<aside class="olc"><p class="olc-h">Ölçüm</p><p class="olc-n"><i class="sg">+</i>253<span> ± 47</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="174.0" y="9" width="44.0" height="6" rx="3" class="r"/><circle cx="197.0" cy="12" r="4.5" class="d"/></svg><p class="olc-d">C motoru, JavaScript motoruna karşı</p></aside>
 <p>C sürümü tarayıcıda saniyede 1 milyon civarı, bilgisayarda 2 milyonun üstünde konuma bakıyor. JavaScript sürümüne karşı oynattığımda aradaki fark yaklaşık <strong>250 Elo</strong><sup class="fn"><a href="#fn-5" id="ref-5">5</a></sup> çıktı. Satranç bilgisi aynı kaldı; Vezir sadece daha hızlı düşündü. Bazen en iyi yeni fikir, eski fikri daha hızlı düşünmektir.</p>
 <h2 id="vezir-sahaya-çıkıyor">Vezir sahaya çıkıyor</h2>
 <p>Kendi eski sürümüne karşı oynamak ilerlemeyi ölçer ama biraz aynanın karşısında boks yapmaya benzer: her raundu kazanırsın, kimse de seni izlemez. Asıl sınav başka motorlardır.</p>
@@ -266,8 +267,8 @@
 <figure class="game"><iframe src="https://lichess.org/embed/game/ypvsUA2T?theme=brown&amp;bg=light" title="Lichess ypvsUA2T" loading="lazy"></iframe><figcaption><a href="https://lichess.org/ypvsUA2T" rel="noopener">Oyunu Lichess’te aç</a></figcaption></figure>
 <p>O gece ekranın önünde bir paşa gibi kurulup oturduğumu itiraf etmeliyim.</p>
 <aside class="sn" id="sn-6"><span class="sn-n">6</span> <strong>3+2:</strong> Her oyuncuya 3 dakika verilen ve her hamleden sonra saate 2 saniye eklenen süre kontrolü.</aside>
-<p>O zamandan beri 3+2 blitz’de<sup class="fn"><a href="#fn-6" id="ref-6">6</a></sup> 189 oyun oynadı, yarıdan fazlasını kazandı; blitz puanı 2300’ün üstünde. Kendinden güçlü botlar ona hâlâ ders veriyor ve verdikleri ders hep aynı: açılış eşit bitiyor, sonra oyun ortasında konum yavaş yavaş kötüleşiyor. Tek bir büyük hata yok, bir sürü küçük yanlış değerlendirme var.</p>
-<p>Bunun sebebini aramak beni sinir ağlarına götürdü. Bir sonraki bölümde Vezir’e kendi oyunlarından öğrenen bir değerlendirmeyi nasıl taktığımı anlatacağım. İlk denemelerim eski yönteme açık ara kaybetti. Sebebi bulduğumda gülmekten kendimi alamadım.</p>
+<p>O zamandan beri 3+2 blitzde<sup class="fn"><a href="#fn-6" id="ref-6">6</a></sup> 189 oyun oynadı, yarıdan fazlasını kazandı; blitz puanı 2300’ün üstünde. Kendinden güçlü botlar ona hâlâ ders veriyor ve verdikleri ders hep aynı: açılış eşit bitiyor, sonra oyun ortasında konum yavaş yavaş kötüleşiyor. Tek bir büyük hata yok, bir sürü küçük yanlış değerlendirme var.</p>
+<p>Bunun sebebini aramak beni sinir ağlarına götürdü. Bir sonraki bölümde Vezir’e kendi oyunlarından öğrenen bir değerlendirmeyi nasıl taktığımı anlatacağım. İlk ağlar eski yönteme açık ara kaybetti. Sebebi bulduğumda gülmekten kendimi alamadım.</p>
 <p>Vezir’in kaynak kodu GitHub’da: <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">github.com/Yagiz-Tyl/vezir</a></p>
 <div class="orn notes-orn" role="separator"><span></span></div>
 <h2 class="notes-h" id="notlar">Notlar</h2>
@@ -360,7 +361,7 @@
       <circle cx="15" cy="-281.4" r="3.9" fill="#1d1b29"/>
       <path d="M 4 -281.4 C 9 -289 21 -289 26 -281.4 C 21 -284.2 9 -284.2 4 -281.4 Z" fill="#1d1b29"/>
       <path d="M 9 -278.4 Q 15 -276.4 21 -278.4" stroke="#c49a74" stroke-width="1" fill="none"/><path d="M -5 -292 C -12 -297 -20 -298 -28 -293 C -20 -292 -12 -291.5 -5 -287 Z" fill="#1d1b29"/><path d="M 5 -292 C 12 -297 20 -298 28 -293 C 20 -292 12 -291.5 5 -287 Z" fill="#1d1b29"/><path d="M -2.5 -291 L -1.5 -285 M 2.5 -291 L 1.5 -285" stroke="#c49a74" stroke-width="1" stroke-linecap="round"/>
-    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz7k)"><path d="M -40.06 -337 Q 0 -331 40.06 -343" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -391 Q 0 -384 44.83 -395" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -422 Q 0 -412 47.35 -420" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz7k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
+    <g transform="translate(0 -6)"><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="#f8f1e1"/><g clip-path="url(#vz7k)"><path d="M -40.06 -337.5 Q 0 -331 40.06 -342.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -42.22 -366 Q 0 -355 42.22 -362" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -44.83 -390.5 Q 0 -384 44.83 -395.5" stroke="#d8cbb0" stroke-width="1.7" fill="none"/><path d="M -47.35 -423 Q 0 -412 47.35 -419" stroke="#d8cbb0" stroke-width="1.7" fill="none"/></g><g clip-path="url(#vz7k)"><path d="M -60 -334 L 60 -424 L 60 -400 L -60 -310 Z" fill="#c39338"/>
       <path d="M -60 -322 L 60 -412" stroke="#c4442f" stroke-width="2.6"/>
       <path d="M -60 -331 L 60 -421 M -60 -313 L 60 -403" stroke="#dcb468" stroke-width="1.2" stroke-dasharray="2 3"/>
       <path d="M 32 -310 C 36 -350 39 -400 40 -444 L 50 -440 L 50 -300 Z" fill="#d8cbb0" opacity=".55"/></g><path d="M -36 -306 C -40 -360 -46 -410 -50 -436 C -50 -448 -30 -452 0 -452 C 30 -452 50 -448 50 -436 C 46 -410 40 -360 36 -306 Z" fill="none" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/><path d="M -49 -300 C -54 -312 -50 -326 -36 -330 C -12 -336 12 -336 36 -330 C 50 -326 54 -312 49 -300 C 40 -290 -40 -290 -49 -300 Z" fill="#f8f1e1" stroke="#1d1b29" stroke-width="2.2" stroke-linejoin="round"/>

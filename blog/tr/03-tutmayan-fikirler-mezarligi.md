@@ -40,11 +40,15 @@ Bazı konumlarda tek bir kurtaran hamle vardır, gerisi kaybettirir. İnsan böy
 
 Test ne dedi? **+0,4 ± 7,1.** Hiçbir fark yok. Ya Vezir o kritik hamleleri zaten yeterince derin görüyordu ya da fazladan düşünmenin maliyeti kazancını yiyordu. Taş bu sırrı kimseye söylemiyor.
 
+>>> +0,4 | ± 7,1 | Tekil uzatma | motora girmedi
+
 ### 2. Düzeltme geçmişi
 
 Bir yapıya hep “burada iyiyim” deyip o yapıda hep kaybediyorsan, bir süre sonra o yapıyı görünce kendine “dur, abartma” dersin. Fikir bu: motor bir konuma ilk bakışta “iyi” deyip derin düşününce aslında kötü olduğunu görürse, bu yanılgıyı not eder. Benzer bir konumla tekrar karşılaşınca ilk izlenimini buna göre düzeltir.
 
 Sonuç: **−5,6 ± 9,1.** Hafif eksi, ama belirsizliğin içinde. Büyük ihtimalle Vezir'in sinir ağı o düzeltmeleri zaten kendisi yapıyordu ve bu fazladan hesap yalnızca yavaşlatıyordu.
+
+>>> −5,6 | ± 9,1 | Düzeltme geçmişi | motora girmedi
 
 ### 3. Güçlü boş hamle
 
@@ -56,7 +60,7 @@ Test bunu **reddetti**. Vezir daha hızlı düşündü, evet; ama “tehlike yok
 
 Zamanın darken aklına gelen on hamleden ilk üçünü ciddi hesaplarsın, kalanlara bir göz atıp geçersin. Vezir de her konumda hamleleri en umut verenden en umutsuza doğru sıralar ve listenin sonundakilere daha kısa bakar. Buna **LMR**⁴ deniyor. O “kısa bakış”ın ne kadar kısa olacağını tek bir ayar belirliyor. Ben o ayarı 2,25'e çektim.
 
-Test bunu da **reddetti**. Ayarı öbür yöne çektiğimde de bir şey değişmedi. Başta seçtiğim değer zaten iyiymiş. Bazen en iyi ayar ilk ayardır ve bunu öğrenmenin tek yolu iki testi boşa harcamaktır.
+Test bunu da **reddetti**. Ayarı öbür yöne çektiğimde de bir şey değişmedi. Başta seçtiğim değer zaten iyiymiş. Bazen en iyi ayar ilk ayardır ve bunu öğrenmenin tek yolu iki test daha koşmaktır.
 
 >> İlk ayar benimdi. Söylemiş miydim?
 
@@ -65,6 +69,8 @@ Test bunu da **reddetti**. Ayarı öbür yöne çektiğimde de bir şey değişm
 Bir ürünün fiyatı için “kesin 100 ile 120 lira arası” dersen yalnızca o rafa bakarsın, iş çabuk biter. Fiyat 150 çıkarsa bütün dükkânı baştan gezersin. Vezir de her turda bir önceki turun sonucuna bakıp “puan herhalde buralarda” diye bir aralık seçer ve yalnızca o aralığa bakar. Bunu zaten yapıyordu; ben aralığı daha da daraltmayı denedim.
 
 Sonuç: **+1,8 ± 7,3.** Yine belirsizliğin içinde. Bu taşın üstüne “belki” yazmak lazım.
+
+>>> +1,8 | ± 7,3 | Dar pencere | motora girmedi
 
 ### 6. Aynalı ağ
 
@@ -78,11 +84,13 @@ Satrançta 50 hamle boyunca hiç taş alınmaz ve hiç piyon oynanmazsa oyun ber
 
 Sonuç ilginçti. Vezir öndeyken berabere kalma oranı gerçekten düştü. Ama bu toplam puana yansımadı: **−4 ± 18.** Bu fikri tamamen gömmedim; bir gün daha uzun oyunlarda yeniden deneyeceğim. Toprağı hâlâ taze.
 
+>>> −4 | ± 18 | 50 hamle ölçeği | motora girmedi
+
 ### 8. Çoklu ponder
 
 Rakip düşünürken Vezir boş durmaz. Rakibin en olası hamlesini tahmin eder ve o hamle oynanmış gibi düşünmeye başlar. Buna **ponder**⁶ denir. Tahmin tutarsa zaman kazanılmış olur. Ben “neden tek hamle? En olası üç hamleyi birden düşün” dedim.
 
-Bu fikir maça bile çıkamadı; taşında bu yüzden **MAÇSIZ** yazıyor. Önce oturup hesabını yaptım. Rakibin üç cevabına birden hazırlanmaya kalkarsan hiçbirine adamakıllı hazırlanamazsın: zaman üçe bölününce her tahmin o kadar sığ kalıyor ki, tek hamleyi derin düşünmek ortalamada daha iyi çıkıyor. Hesapla öldü; mezarlığa sedyeyle geldi.
+Bu fikir maça bile çıkamadı; taşında bu yüzden **MAÇSIZ** yazıyor. Önce oturup hesabını yaptım. Rakibin üç cevabına birden hazırlanmaya kalkarsan hiçbirine adamakıllı hazırlanamazsın: zaman üçe bölününce her tahmin o kadar sığ kalıyor ki, tek hamleyi derin düşünmek ortalamada daha iyi çıkıyor. Sahaya hiç çıkmadı; kâğıt üstünde doğdu, kâğıt üstünde gömüldü.
 
 ---
 

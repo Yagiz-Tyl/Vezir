@@ -8,7 +8,7 @@ Geçen bölümü, son beş kaybın hepsinde kritik hatanın saatte iki dakika va
 
 Oyunlara tekrar bakınca bir şey daha gözüme çarptı. Oyun bittiğinde Vezir'in saatinde hep süre kalıyordu. Kazandığı oyunlarda da, kaybettiklerinde de. Sanki oyundan sonra bir yere yetişecekmiş gibi.
 
-> *Paşa der ki:* Yetişecek bir yerim yoktu. Sadece saati izlemeyi seviyordum.
+> *Paşa der ki:* Saat benimdi; harcamaya kıyamıyordum.
 
 Bir satranç motoru için kullanılmayan süre, çöpe atılmış düşüncedir. Bu bölüm o süreyi geri almanın hikâyesi.
 
@@ -34,7 +34,7 @@ Yani Vezir neredeyse her hamlede süresinin bir kısmını bitiremeyeceği bir i
 
 **Yumuşak sınır** şunu der: “Bir kademe bittiğinde bu süre geçmişse yenisine başlama.” Bitiremeyeceğin işe girişme, elindeki en iyi hamleyi oyna.
 
-**Sert sınır** şunu der: “Ne olursa olsun bu süreyi aşma.” Ama sert sınır yumuşak sınırdan epey uzun, iki buçuk katı kadar. Böylece yumuşak sınırdan hemen önce başlamış bir kademe rahatça tamamlanabiliyor. Sert sınır da kalan sürenin dörtte birini hiçbir zaman geçemiyor; Vezir tek bir hamlede saatini tüketemez.
+**Sert sınır** şunu der: “Ne olursa olsun bu süreyi aşma.” Ama sert sınır yumuşak sınırdan epey uzun, iki buçuk katı kadar. Böylece yumuşak sınırdan hemen önce başlamış bir kademe rahatça tamamlanabiliyor. Sert sınır da kalan sürenin dörtte birini hiçbir zaman geçmiyor; Vezir tek bir hamlede saatini tüketemez.
 
 Aynı örneğe dönelim. Yumuşak sınır 1 saniye, sert sınır 2,5 saniye olsun. Vezir bir kademeyi 0,6 saniyede bitirdi. Yumuşak sınır henüz geçmediği için yenisine başlıyor. Yeni kademe 2,1 saniyede bitiyor ve bu kez çöpe gitmiyor: Vezir bir kademe daha derin düşünmüş olarak hamlesini oynuyor. İlk kademe 0,6 yerine 1,1 saniyede bitseydi yumuşak sınır geçmiş olurdu; Vezir yenisine hiç başlamaz, hamlesini hemen oynardı.
 

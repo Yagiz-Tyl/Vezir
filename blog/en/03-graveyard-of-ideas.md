@@ -9,9 +9,9 @@ seri: 3
 
 # Here lie good ideas: a graveyard of engine features that didn't work
 
-There's a side of engine writing nobody brags about. You read about an idea. It makes sense, it has a cool name, strong engines have used it for years. You sit down one evening and write it. All night the computer plays the new version against the old one. In the morning, before coffee, you check: nothing. A whole night, a sleepless council, and the result is zero. Or worse, the engine got weaker.
+There's a side of engine writing nobody brags about. You read about an idea. It makes sense, it has a cool name, strong engines have used it for years. You sit down one evening and write it. All night the computer plays the new version against the old one. In the morning, before coffee, you check: nothing. A whole night, a sleepless council, and the result is zero. Or worse: the engine is weaker.
 
-This part is dedicated to the memory of those ideas. The eight tombstones on the cover are the eight ideas in this post. Before the tour, let me explain what killed them.
+This part is dedicated to the memory of those ideas. The eight tombstones on the cover are the eight ideas in this post. In old Ottoman cemeteries a man's headstone wore a carved turban, and so do these. Before the tour, let me explain what killed them.
 
 ## How an idea dies
 
@@ -40,11 +40,15 @@ In some positions there's only one move that saves you, and everything else lose
 
 The verdict: **+0.4 ± 7.1.** No difference at all. Either Vezir already saw those critical moves deeply enough, or the cost of the extra thinking ate up the gain. The stone isn't telling.
 
+>>> +0.4 | ± 7.1 | Singular extension | not merged
+
 ### 2. Correction history
 
 If you keep telling yourself “I'm fine in this structure” and keep losing in it, sooner or later you'll see that structure and think “careful, don't overrate it.” That's the idea: when the engine's first impression says “good” and deeper thought shows the position is actually bad, it notes the mistake. Next time a similar position comes up, it corrects its first impression accordingly.
 
 The verdict: **−5.6 ± 9.1.** Slightly negative, but within the uncertainty. Most likely Vezir's neural network was already making those corrections on its own, and the extra bookkeeping only slowed things down.
+
+>>> −5.6 | ± 9.1 | Correction history | not merged
 
 ### 3. Aggressive null move
 
@@ -56,7 +60,7 @@ The test **rejected** it. Vezir did think faster, but in some of the places wher
 
 When time is short, you properly calculate the first three of the ten moves that come to mind and only glance at the rest. Vezir does the same: it sorts the moves from most to least promising and looks at the ones at the bottom more briefly. This is called **LMR**⁴. A single setting decides how brief that glance is. I pushed it to 2.25.
 
-The test **rejected** this one too. Pushing it the other way changed nothing either. The value I'd started with was already good. Sometimes the best setting is the first one, and the only way to find that out is to spend two tests on it.
+The test **rejected** this one too. Pushing it the other way changed nothing either. The value I'd started with was already good. Sometimes the best setting is the first one, and the only way to find that out is to run two more tests.
 
 >> The first setting was mine. Did I mention that?
 
@@ -65,6 +69,8 @@ The test **rejected** this one too. Pushing it the other way changed nothing eit
 If you're sure a product costs between 100 and 120, you only look on that shelf and you're done quickly. If it turns out to cost 150, you search the whole shop again. Each round, Vezir uses the previous round's result to pick a range, “the score will probably land around here”, and only looks inside it. It already did this; I tried narrowing the range further.
 
 The verdict: **+1.8 ± 7.3.** Within the uncertainty again. This stone should say “maybe”.
+
+>>> +1.8 | ± 7.3 | Narrow window | not merged
 
 ### 6. Mirrored network
 
@@ -78,11 +84,13 @@ In chess, if 50 moves go by with no capture and no pawn move, the game ends in a
 
 The result was interesting. When Vezir was ahead, its draw rate really did go down. But it didn't show up in the overall score: **−4 ± 18.** I haven't buried this idea for good; one day I'll try it again in longer games. The soil is still fresh.
 
+>>> −4 | ± 18 | Fifty-move scaling | not merged
+
 ### 8. Multi-move ponder
 
 Vezir doesn't sit idle while its opponent thinks. It guesses the opponent's most likely move and starts thinking as if that move had been played. This is called **pondering**⁶. If the guess is right, time is saved. I thought: why one move? Think about the three most likely moves at once.
 
-This idea never made it to a match, which is why its stone says **NO MATCH**. I worked it out on paper first. Prepare for three replies at once and you're properly prepared for none: split the time three ways and each guess stays so shallow that thinking deeply about a single move does better on average. It died on paper and was carried to the graveyard on a stretcher.
+This idea never made it to a match, which is why its stone says **NO MATCH**. I worked it out on paper first. Prepare for three replies at once and you're properly prepared for none: split the time three ways and each guess stays so shallow that thinking deeply about a single move does better on average. It never took the field: born on paper, buried on paper.
 
 ---
 

@@ -18,9 +18,9 @@ Program çökmemişti, pencere açıktı. Çalışıyordu da. Ama hiçbir şey y
 
 Suçlu, hiç beklemediğim bir yerden çıktı. Windows'ta programların yazı yazdığı siyah **konsol**¹ penceresinin **Hızlı Düzenleme** diye bir özelliği var. Pencerenin içine fareyle tıkladığın anda pencere metin seçme moduna geçiyor ve başlığın başına sessizce “Seç” kelimesi ekleniyor. O andan itibaren programın ekrana yazmak istediği her satır bekletiliyor. Program bir satır yazmak istiyor, pencere “dur, kullanıcı bir şey seçiyor” diyor ve program orada donup kalıyor. Biri bir tuşa basana kadar.
 
-Yani biri, büyük ihtimalle ben, bot penceresine bakarken bir yerine tıklamış, sonra başka işe dönmüştü. Vezir de hamlesi hazır, söylemesine izin verilmesini bekleye bekleye süreden kaybetmişti. Divanda söz istemiş, kimse söz vermemişti.
+Yani biri, büyük ihtimalle ben, bot penceresine bakarken bir yerine tıklamış, sonra başka işe dönmüştü. Vezir de hamlesi hazır, söylemesine izin verilmesini bekleye bekleye süreden kaybetmişti. Divanda söz istemiş, kimse söz vermemişti. Kapakta buz kesmiş paşayı görüyorsunuz.
 
-> *Paşa der ki:* Hamlem hazırdı. Söz sırası bir türlü gelmedi. Bir paşa için bundan ağır ceza yoktur. Kapakta buz kesmiş paşayı görüyorsunuz.
+> *Paşa der ki:* Hamlem hazırdı, söz sırası gelmedi. Kapaktaki buz o bekleyişten kalma.
 
 Botu başlatan dosyaya bu özelliği kapatan birkaç satır ekledim. O günden beri pencereye istediğim kadar tıklayabiliyorum.
 
@@ -68,7 +68,7 @@ Paşa için ağır bir gündü: mat elinin altındayken divanda üç tur attı v
 
 ### Üçüncüsü: Tabloyu dinlerken kaçan galibiyet
 
-Bu üçüncüsü henüz bir oyunda başıma gelmedi; kodu incelerken fark ettim. Ama gelseydi, kazanılmış bir oyunu, tabloyu harfiyen dinlediğim için berabere bitirecektim. Bence bu bölümdeki en önemli düzeltme bu.
+Bu üçüncüsü henüz bir oyunda başıma gelmedi; kodu incelerken fark ettim. Ama gelseydi Vezir, kazanılmış bir oyunu tabloyu harfiyen dinlediği için berabere bitirecekti. Bence bu bölümdeki en önemli düzeltme bu.
 
 Tablo bir konum için iki farklı mesafe söyleyebilir. Biri **mata kalan mesafe**: “Doğru oynarsan 30 hamlede mat edersin.” Öbürü **sıfırlamaya kalan mesafe**⁵: “Doğru oynarsan 6 hamle içinde ya bir taş alırsın ya da bir piyon sürersin.”
 
@@ -84,9 +84,9 @@ Koda dökünce birkaç satırlık bir koşul. Ama Vezir artık kazanılmış bir
 
 ## Küçük bir düzeltme daha
 
-Bir de küçük ama sevimli bir düzeltme var. Tahtada yalnızca iki şah ve bir at kaldığında Vezir hâlâ “bir at öndeyim” diye seviniyordu. Tek atla mat edilemeyeceğini ona da birinin söylemesi gerekiyordu.
+Bir de küçük ama sevimli bir düzeltme var. Tahtada yalnızca iki şah ve bir at kaldığında Vezir hâlâ “bir at öndeyim” diye seviniyordu. Tek atla mat edilemeyeceğini ona da birinin söylemesi gerekiyordu. Bu tür konumlar artık doğrudan beraberlik sayılıyor.
 
-> *Paşa der ki:* Bir at, bir attır. Gerisini divan düşünsün. Bu tür konumlar artık doğrudan beraberlik sayılıyor.
+> *Paşa der ki:* Tek atla mat aramak, kılıçsız sefere çıkmaktır. Yine de at attır.
 
 ## Bugüne kadar
 

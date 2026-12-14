@@ -64,7 +64,7 @@ exports.svg = () => {
     ${L.mono(gx, gy + gh + 36, L.tx('yanlış ölçek', 'wrong scale'), { size: 15, color: P.coral })}
     ${L.mono(gx, gy + gh + 62, L.tx('doğru ölçek: 2,6', 'right scale: 2.6'), { size: 15, color: P.cobalt })}
 
-    ${L.label(W - 160, 140, L.tx('Unutulan katsayı', 'The forgotten factor'), { size: 16, anchor: 'end', op: 0.8 })}
+    ${L.label(W - 160, 140, L.tx('Eksik katsayı', 'The missing factor'), { size: 16, anchor: 'end', op: 0.8 })}
     ${L.display(W - 160, 262, L.tx('2,6', '2.6'), { size: 132, anchor: 'end' })}
     <line x1="${W - 380}" y1="296" x2="${W - 160}" y2="296" stroke="${P.coral}" stroke-width="3"/>
     ${L.mono(W - 160, 336, '−142  →  +115', { size: 18, anchor: 'end', color: P.ink })}
