@@ -1,0 +1,63 @@
+# Büyük ağ + açık veri + GPU eğitimi planı (14 Ara 2026)
+
+Kısa cevap: önce **aynı 512 ağı** Leela verisiyle GPU'da eğitip ölçeceğiz (motor kodu hiç değişmez, sadece veri etkisini görürüz). Bu tutarsa ikinci adımda **1024 gizli + 8 çıkış kovası + SCReLU** ağına geçeceğiz. Şah kovaları üçüncü adım.
+
+## 1. Veri
+
+| Seçenek | Boyut | Konum | Lisans | Yorum |
+|---|---|---|---|---|
+| **Leela test80-2024, tek ay** (Stockfish'in ağlarını eğittiği set, [linrock/test80-2024](https://huggingface.co/datasets/linrock/test80-2024)) | 6,9–12,3 GB (.binpack.zst), açınca biraz daha büyük | kabaca 2–3 milyar, filtreden sonra 1,5–2 milyar (indirince sayacağız) | ODbL 1.0 / DbCL 1.0 | **Önerilen.** Bizim 234 M'nin 6–10 katı, Leela oyunları + Stockfish puanı. bullet bunu doğrudan okuyor. |
+| Lichess değerlendirme veritabanı | ? GB (.jsonl.zst) | 419 M | CC0 (hiç şart yok) | Yedek. Oyun sonucu yok, insan oyunlarından konumlar, JSON'dan çevirmek gerekir. |
+| Leela ham veri | yüzlerce GB | çok | ODbL | Bize gereksiz büyük. |
+
+- İlk dosya: **test80-2024-02-feb-2tb7p.min-v2.v6.binpack.zst (6,9 GB)**, en küçüğü.
+- **Disk: C'de 34 GB boş.** İndirme 6,9 GB + açılmış hali ~8–10 GB; açtıktan sonra .zst silinir. Sığar ama ikinci ay için yer açmak gerekir.
+- İndirme süresi: 100 Mbit/sn'de ~10 dk, 25 Mbit/sn'de ~40 dk (bağlantı hızını bilmiyoruz).
+- **Lisans şartı (ODbL):** ağı dağıtırsak (bot, uygulama) "Bu ağ, Open Database License (ODbL) ile yayımlanan Leela Chess Zero verisinden üretilmiştir" notu yazılmalı. Ağ bir veritabanı olmadığı için paylaşma zorunluluğu (share-alike) yok. Bu veri kod değil; uygulamaya Stockfish ya da GPL'li kod girmiyor.
+
+## 2. Eğitici: bullet (CUDA)
+
+- [bullet](https://github.com/jw1912/bullet) (MIT lisanslı) RTX 3060'ta çalışır, Stockfish binpack'i doğrudan okur.
+- Windows'ta şu an Rust da CUDA Toolkit de yok (sürücü 610.88, yeterli). Kurulum yükünü Yağız'a bırakmamak için eğiticiyi **GitHub Actions'ta Windows + CUDA ile derleyip** gereken CUDA DLL'leriyle birlikte tek klasör olarak vereceğim (~0,7–1 GB). Bu olmazsa yedek yol: CUDA Toolkit + Rust kurulumu (~5 GB, birkaç tık).
+- CPU yükü: veri okuma için 2 iş parçacığı; asıl iş GPU'da. Bot 11 iş parçacığıyla açıkken eğitim ikisini de biraz yavaşlatır; eğitim sırasında botu 4'lü modda tutmak daha temiz.
+- Eğitim süresi (tahmin, 3060'ta henüz ölçülmedi): 512 ağ için ~1–3 sa, 1024 + kovalı ağ için ~2–5 sa (6–8 milyar konum gösterimi). İlk denemede ilk birkaç dakikanın hızından kesin süreyi çıkarırım.
+
+## 3. Mimari ve motordaki değişiklik
+
+Hız ölçümü (bu bulut makinesinde, aynı değerlendirmeyi veren genişletilmiş ağlarla, tek iş parçacığı; ölçüm gürültülü):
+
+| Gizli katman | Yerel (AVX2, gcc) | WASM (botun şu an kullandığı) |
+|---|---|---|
+| 512 (şimdiki) | 1,51 M nps | 1,19 M nps |
+| 1024 | 1,36 M nps (**−%10**) | 0,88–1,03 M nps (**−%13…26**) |
+| 1536 | 1,17 M nps (**−%23**) | ölçülmedi |
+
+Kaba kural: %10 yavaşlama ≈ 7–10 Elo kayıp. 1536 ağ şimdilik pahalı; **1024 makul**. Bot yerel exe'ye geçerse (ayrı thread) maliyet daha da düşer.
+
+Adımlar:
+
+- **A. 512, kovasız, CReLU (şimdiki biçim, CVN1).** Motor kodu değişmez. Sadece bullet çıktısını `CVN1`'e çeviren küçük araç ve puan ölçeği ayarı (Stockfish puanları bizim santipiyon ölçeğinden farklı; `NNUE_SCALE`'i eski ağla aynı ortalama değerlendirmeyi verecek şekilde ayarlarım). Amaç: veri tek başına ne kazandırıyor, ölçmek ve hattı doğrulamak.
+- **B. 1024 gizli + 8 çıkış kovası (taş sayısına göre) + SCReLU (CVN3).** Motorda: ağ dosyasında kova sayısı ve aktivasyon türü; değerlendirmede taş sayısına göre çıkış satırı seçimi (maliyeti neredeyse sıfır); SCReLU için yerel ve WASM SIMD döngüleri. Eski ağlar çalışmaya devam eder.
+- **C. Şah kovaları (4–8, yatay aynalı)** + şah hamlesinde ucuz yenileme için akümülatör önbelleği. Daha çok kod, sonra.
+
+## 4. Ölçüm
+
+- Her adım ayrı **SPRT, 512 ağa karşı**: Windows'ta fastchess + yerel UCI exe (`uci-kuyruk` düzeni), UHO açılışları, artışlı süre, SPRT [0, 5]. Bot WASM'de kalacaksa kabul edilen ağa ayrıca kısa bir WASM kontrol maçı.
+- Kabul edilen ağ `cengine/nets/` altına girer, bot ve UCI varsayılanı olur.
+
+## 5. Beklenti (dürüst aralıklar)
+
+| Adım | Tahmini Elo | Belirsizlik |
+|---|---|---|
+| A (yalnız veri) | 0 … +60 | Yüksek. Puan ölçeği uyuşmazsa ilk denemede eksi bile çıkabilir; o zaman ölçek/λ ayarıyla tekrar. |
+| B (1024 + çıkış kovası + SCReLU) | A'nın üstüne +10 … +40 | Orta. Hız kaybı (~%10–20) bundan düşülmüş değil, SPRT net sonucu gösterir. |
+| C (şah kovaları) | +10 … +30 | Orta-yüksek. |
+
+Başka motorlarda bu adımlar genelde böyle tutuyor ama bizim motorda farklı çıkabilir. Hiçbiri ölçülmeden motora girmez.
+
+## 6. Onay gereken adımlar
+
+1. Windows'a ~7 GB veri indirmek (C'de 34 GB boş).
+2. Windows'ta GPU eğitimini (1–5 sa) ve sonra SPRT maçını başlatmak.
+
+Onay beklerken yapılanlar (Windows'a dokunmadan): bullet eğiticisinin derlenmesi, çevirici araç, B adımı için motor kodu (ayrı dalda, ölçülmeden main'e girmez).
