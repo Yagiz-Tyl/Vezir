@@ -2,7 +2,7 @@
 # Kaldığı yerden sürer: biten maçlar sonuclar\<ad>.bitti ile atlanır, yarım kalan maç sonuclar\<ad>.json'dan devam eder.
 # Alanlar: ad, yeni, eski ("wasm" = WASM köprüsü), tc (ya da taraf başına yeniTc/eskiTc), yeniSecenek/eskiSecenek
 # (UCI seçenekleri, ör. {"Contempt": 20}), sprt [elo0, elo1] (yoksa sabit oyun sayısı), enCok.
-# Özet: sonuclar\ozet.txt. Ayarlar: $env:UCI_ES (aynı anda oyun, varsayılan 10).
+# Özet: sonuclar\ozet.txt. Ayarlar: $env:UCI_ES (aynı anda oyun, varsayılan 10); test başına "es" alanı bunu ezer.
 $ErrorActionPreference = 'Continue'
 Set-Location -LiteralPath $PSScriptRoot
 $es = if ($env:UCI_ES) { [int]$env:UCI_ES } else { 10 }
@@ -15,6 +15,7 @@ function Secenek($o) { $r = @(); if ($o) { foreach ($p in $o.PSObject.Properties
 $q = Get-Content kuyruk.json -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($t in $q) {
   $ad = $t.ad
+  $esT = if ($t.es) { [int]$t.es } else { $es }
   if (Test-Path "sonuclar\$ad.bitti") { continue }
   $cfg = "sonuclar\$ad.json"
   $out = "sonuclar\$ad.txt"
@@ -36,7 +37,7 @@ foreach ($t in $q) {
     $a = $yeni + $eski + @(
       '-each', 'proto=uci', 'option.Threads=1', 'option.Move Overhead=20',
       '-openings', 'file=uho-50k.epd', 'format=epd', 'order=random',
-      '-rounds', "$rounds", '-games', '2', '-repeat', '-concurrency', "$es",
+      '-rounds', "$rounds", '-games', '2', '-repeat', '-concurrency', "$esT",
       '-resign', 'movecount=3', 'score=600', '-draw', 'movenumber=34', 'movecount=8', 'score=20',
       '-recover', '-ratinginterval', '50',
       '-pgnout', "file=sonuclar\$ad.pgn", '-config', "outname=$cfg") + $sprt
