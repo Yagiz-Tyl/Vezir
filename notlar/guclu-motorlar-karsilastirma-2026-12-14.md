@@ -135,6 +135,8 @@ Her madde ayrı SPRT ile ölçülür (Windows, fastchess, 10+0,1; kabul edilenle
 | 10 | Tekil uzatma ve düzeltme geçmişini **tam biçimiyle** yeniden dene (2–4 sonrası, ayarlarla) | Hepsinde var, bizde eksik biçimi tutmadı | 0…+20 her biri | Yüksek | 1–2 gün her biri |
 | 11 | SPSA ile parametre ayarı (yukarıdakiler oturduktan sonra) | Rakiplerin hepsi ayarlı | +5…30 | Yüksek; çok makine zamanı | Hafta sonu + geceler |
 
+Madde 5–6 (ağ ve veri) için ayrıntılı plan ayrı notta: `notlar/buyuk-ag-plani-2026-12-14.md` (Leela verisi + bullet/RTX 3060 + 1024 gizli ve 8 çıkış kovası). Buradaki ölçümler o planı destekliyor: açığın en büyük parçası ağda.
+
 **Beklemeyin:** AVX2 (+%7 hız) ve AVX-512 (+%1,5) derlemeleri; aynı veriyle daha uzun/daha büyük eğitim; tek başına "derinlik artsın" diye yapılan budamalar.
 
 **Gerçekçi beklenti:** 1–4 ve 7–9 (arama + hız) birkaç gecelik iş ve her biri tek basamaklı ya da düşük iki basamaklı Elo. pawn ve Weiawaga ile aradaki 1+1'de +400'lük fark bunlarla kapanmaz; asıl büyük kalem ağ (5–6) ve en belirsiz olan da o.
