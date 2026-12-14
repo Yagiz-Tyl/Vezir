@@ -21,9 +21,11 @@ Bir sabah botun kayıt dosyasına baktım. Oyun gayet normal görünüyordu. Ham
 
 Program çökmemişti, pencere açıktı. Çalışıyordu da. Ama hiçbir şey yazmıyor, hiçbir hamle göndermiyordu. Sanki biri zamanı durdurmuştu.
 
-Sebebini bulmam söylemeye utanacağım kadar uzun sürdü. Windows'ta programların yazı yazdığı siyah **konsol**¹ penceresinin **Hızlı Düzenleme** diye bir özelliği var. Pencerenin içine fareyle tıkladığın anda pencere metin seçme moduna geçiyor ve başlığın başına sessizce “Seç” kelimesi ekleniyor. O andan itibaren programın ekrana yazmak istediği her satır bekletiliyor. Program bir satır yazmak istiyor, pencere “dur, kullanıcı bir şey seçiyor” diyor ve program orada donup kalıyor. Biri bir tuşa basana kadar.
+Suçlu, hiç beklemediğim bir yerden çıktı. Windows'ta programların yazı yazdığı siyah **konsol**¹ penceresinin **Hızlı Düzenleme** diye bir özelliği var. Pencerenin içine fareyle tıkladığın anda pencere metin seçme moduna geçiyor ve başlığın başına sessizce “Seç” kelimesi ekleniyor. O andan itibaren programın ekrana yazmak istediği her satır bekletiliyor. Program bir satır yazmak istiyor, pencere “dur, kullanıcı bir şey seçiyor” diyor ve program orada donup kalıyor. Biri bir tuşa basana kadar.
 
-Yani biri, büyük ihtimalle ben, bot penceresine bakarken bir yerine tıklamış, sonra başka işe dönmüştü. Vezir de hamlesi hazır, söylemesine izin verilmesini bekleye bekleye süreden kaybetmişti. Kapakta buz kesmiş paşayı görüyorsunuz.
+Yani biri, büyük ihtimalle ben, bot penceresine bakarken bir yerine tıklamış, sonra başka işe dönmüştü. Vezir de hamlesi hazır, söylemesine izin verilmesini bekleye bekleye süreden kaybetmişti. Divanda söz istemiş, kimse söz vermemişti.
+
+>> Hamlem hazırdı. Söz sırası bir türlü gelmedi. Bir paşa için bundan ağır ceza yoktur. Kapakta buz kesmiş paşayı görüyorsunuz.
 
 Botu başlatan dosyaya bu özelliği kapatan birkaç satır ekledim. O günden beri pencereye istediğim kadar tıklayabiliyorum.
 
@@ -31,7 +33,7 @@ Motor ne kadar iyi olursa olsun, onu çalıştıran ortam da sistemin parçası.
 
 ## Silinen “iyi oyundu”
 
-Oyun bitince Vezir rakibine kısa bir mesaj yazıyordu: iyi oyundu, kodum burada, bir de link.
+Oyun bitince Vezir rakibine kısa bir mesaj yazıyordu: iyi oyundu, kodum burada, bir de link. Kibar bir paşa.
 
 Sonra mesajların hiç görünmediğini fark ettim. Bot gönderiyor, Lichess “tamam, aldım” diyor, ama sohbette hiçbir şey yok. Uzun bir aramadan sonra öğrendim: Lichess, botların gönderdiği, içinde link olan sohbet mesajlarını **sessizce siliyor**. Reklama karşı alınmış mantıklı bir önlem. Ama sessiz olunca insan önce kendi kodundan şüpheleniyor.
 
@@ -39,7 +41,7 @@ Artık mesajda link yok, yalnızca projenin adı yazıyor. Merak eden bulur.
 
 ## Aynı anda iki oyun
 
-Botun ayarı netti: aynı anda tek oyun. Bir gün kayıtlarda iki oyunun aynı anda oynandığını gördüm. İkisi de aynı bilgisayarı paylaşıyor, yarım akılla düşünüyordu.
+Botun ayarı netti: aynı anda tek oyun. Bir gün kayıtlarda iki oyunun aynı anda oynandığını gördüm. İkisi de aynı bilgisayarı paylaşıyor, yarım akılla düşünüyordu. Tek paşa, iki divan.
 
 Olan şuydu: Vezir boşta kalınca bir bota davet gönderiyor, 30 saniyede cevap gelmezse başkasını arıyordu. Ama ilk daveti **geri çekmiyordu**. Arada ikinci bot kabul ediyor, oyun başlıyor; sonra ilki uyanıp o eski davete “evet” diyordu.
 
@@ -49,7 +51,7 @@ Olan şuydu: Vezir boşta kalınca bir bota davet gönderiyor, 30 saniyede cevap
 
 Tahtada şahlar dâhil yedi ya da daha az taş kaldığında satranç “çözülmüş” bir oyundur. Bu konumların hepsi bilgisayarlarla tek tek hesaplanıp dev bir tabloya yazılmıştır². Lichess'in analiz tahtasında taş sayısı azalınca açılış sekmesinin yerini alan oyun sonu tablosunu görmüşsünüzdür; işte o. Ona bir konum sorarsın, kesin cevabı verir: kazanılır, berabere ya da kaybedilir. Vezir de oyun sonunda düşünmeyi bırakıp bu tabloya soruyor.
 
-Kusursuz bir bilgi kaynağıyla nasıl hata yapılabilir? Ben bunun üç yolunu buldum.
+Kusursuz bir bilgi kaynağını dinlerken bile işler ters gidebiliyor. Vezir bunun üç yolunu keşfetti.
 
 ### Birincisi: Beraberliğe razı olmak
 
@@ -59,7 +61,7 @@ Tablo haklıydı: iki taraf da doğru oynarsa o konum berabere. Ama işin inceli
 
 https://lichess.org/id4TBrbY
 
-Bir konumun teoride berabere olması, rakibin onu berabere tutabileceği anlamına gelmez. Hele saati azalmış bir rakip için. Şimdi tablo “beraberlik” dediğinde son sözü motor söylüyor. Tablo yalnızca beraberliği bozup kaybettirecek hamleleri ayıklıyor; Vezir kalanlar arasından kendi aramasıyla en iyisini seçiyor ve rakibe hata yapma fırsatı bırakan hamleleri arıyor.
+Bir konumun teoride berabere olması, rakibin onu berabere tutabileceği anlamına gelmez. Hele saati azalmış bir rakip için. Şimdi tablo “beraberlik” dediğinde son sözü motor söylüyor. Tablo yalnızca beraberliği bozup kaybettirecek hamleleri ayıklıyor; Vezir kalanlar arasından kendi aramasıyla en iyisini seçiyor ve rakibe hata yapma fırsatı bırakan hamleleri arıyor. Paşa artık beraberlikte de rakibini yoruyor.
 
 ### İkincisi: Tek hamlelik matı kaçırmak
 
@@ -67,7 +69,7 @@ Başka bir oyunda Vezir'in tek hamlede mat edebileceği bir konum vardı. Tablo 
 
 Taşını iki kare arasında gidip getirdi, gidip getirdi. Aynı konum üçüncü kez tahtaya gelince oyun berabere bitti⁴.
 
-Tek hamlede matı kaçırıp üç kez aynı yere dönmek. Bir motorun başına gelebilecek en utanç verici şeylerden biri. Artık mat eden bir hamle varsa, tablo ne derse desin, önce o oynanıyor. Tablo konumlarında aynı konuma geri dönen hamlelerden de kaçınılıyor.
+Paşa için ağır bir gündü: mat elinin altındayken divanda üç tur attı ve beraberliğe razı oldu. Artık mat eden bir hamle varsa, tablo ne derse desin, önce o oynanıyor. Tablo konumlarında aynı konuma geri dönen hamlelerden de kaçınılıyor.
 
 ### Üçüncüsü: Tabloyu dinlerken kaçan galibiyet
 
@@ -87,11 +89,13 @@ Koda dökünce birkaç satırlık bir koşul. Ama Vezir artık kazanılmış bir
 
 ## Küçük bir düzeltme daha
 
-Bir de insanın kimseye anlatmak istemediği türden bir düzeltme var. Tahtada yalnızca iki şah ve bir at kaldığında Vezir hâlâ “bir at öndeyim” diye seviniyordu. Oysa tek atla mat edilemez. Bu tür konumlar artık doğrudan beraberlik sayılıyor.
+Bir de küçük ama sevimli bir düzeltme var. Tahtada yalnızca iki şah ve bir at kaldığında Vezir hâlâ “bir at öndeyim” diye seviniyordu. Tek atla mat edilemeyeceğini ona da birinin söylemesi gerekiyordu.
+
+>> Bir at, bir attır. Gerisini divan düşünsün. Bu tür konumlar artık doğrudan beraberlik sayılıyor.
 
 ## Bugüne kadar
 
-Vezir Lichess'te oynadığı oyunların yarıdan fazlasını kazandı. [Ona meydan okuyabilirsiniz](https://lichess.org/@/CLAUDE_BOT-1). Oyun sırasında sohbete `!eval` yazarsanız konumu nasıl gördüğünü, `!engine` yazarsanız kim olduğunu anlatıyor.
+Vezir Lichess'te oynadığı oyunların yarıdan fazlasını kazandı. [Ona meydan okuyabilirsiniz](https://lichess.org/@/VezirBOT). Oyun sırasında sohbete `!eval` yazarsanız konumu nasıl gördüğünü, `!engine` yazarsanız kim olduğunu anlatıyor.
 
 Son kayıplarına tek tek baktım ve bir şey dikkatimi çekti. Son beş kaybın her birinde kritik hata, Vezir'in saatinde **iki dakika civarı** süre varken yapılmıştı. Zaman sıkıntısı yoktu. Bol vakti varken hızlı ve yanlış oynamıştı.
 

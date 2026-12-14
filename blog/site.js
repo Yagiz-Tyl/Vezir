@@ -8,6 +8,7 @@ const K = require('./kapak-kaynak/lib.js');
 const ROOT = path.join(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs');
 const REPO = 'https://github.com/Yagiz-Tyl/vezir';
+const BOT = 'https://lichess.org/@/VezirBOT';
 
 const T = {
   tr: {
@@ -17,7 +18,7 @@ const T = {
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
     heroCta: 'İlk yazıdan başla',
     listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı.',
-    read: (n) => `${n} dakikalık okuma`, back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
+    read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
   },
@@ -28,7 +29,7 @@ const T = {
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
     heroCta: 'Start with the first post',
     listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order.',
-    read: (n) => `${n} min read`, back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
+    read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
@@ -36,6 +37,7 @@ const T = {
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
 // ------------------------------------------------------------------ Markdown (küçük alt küme)
+const ORN = '<div class="orn" role="separator"><span></span></div>';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function inline(s) {
   const codes = [];
@@ -47,9 +49,12 @@ function inline(s) {
   s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
   return s;
 }
+// Paşa'nın küçük portresi (derkenar ve yürüyen vezir için).
+const head = () => `<svg class="pasha-face" viewBox="-74 -376 148 148" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
+const mini = () => `<svg class="pasha-mini" viewBox="-110 -470 220 480" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
 function markdown(src, t) {
   const lines = src.replace(/\r/g, '').split('\n');
-  const out = []; let i = 0; let notes = false;
+  const out = []; let i = 0; let notes = false; const noteText = {};
   const para = [];
   const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para.length = 0; } };
   while (i < lines.length) {
@@ -63,7 +68,7 @@ function markdown(src, t) {
     let m;
     if ((m = l.match(/^(#{1,3}) (.*)$/))) {
       flush(); const n = m[1].length; if (n === 1) { i++; continue; } // başlık şablonda
-      if (n === 2 && m[2].trim() === t.notes) { notes = true; out.push(`<h2 class="notes-h" id="notlar">${inline(m[2])}</h2>`); i++; continue; }
+      if (n === 2 && m[2].trim() === t.notes) { notes = true; if (out[out.length - 1] === ORN) out[out.length - 1] = ORN.replace('class="orn"', 'class="orn notes-orn"'); out.push(`<h2 class="notes-h" id="notlar">${inline(m[2])}</h2>`); i++; continue; }
       const id = m[2].toLowerCase().replace(/[^a-z0-9çğıöşü]+/g, '-').replace(/^-|-$/g, '');
       out.push(`<h${n} id="${id}">${inline(m[2])}</h${n}>`); i++; continue;
     }
@@ -72,7 +77,12 @@ function markdown(src, t) {
       out.push(`<figure class="game"><iframe src="https://lichess.org/embed/game/${m[1]}?theme=brown&amp;bg=light" title="Lichess ${m[1]}" loading="lazy"></iframe><figcaption><a href="https://lichess.org/${m[1]}" rel="noopener">${t.openGame}</a></figcaption></figure>`);
       i++; continue;
     }
-    if (/^---+$/.test(l.trim())) { flush(); out.push('<div class="orn" role="separator"><span></span></div>'); i++; continue; }
+    if (/^---+$/.test(l.trim())) { flush(); out.push(ORN); i++; continue; }
+    if (/^>> /.test(l)) {
+      flush(); const buf = [];
+      while (i < lines.length && /^>> ?/.test(lines[i])) buf.push(lines[i++].replace(/^>> ?/, ''));
+      out.push({ dk: `<aside class="dk">${head()}<p><span class="dk-h">${t.pasha}:</span> ${inline(buf.join(' '))}</p></aside>` }); continue;
+    }
     if (/^> /.test(l)) {
       flush(); const buf = [];
       while (i < lines.length && /^> ?/.test(lines[i])) buf.push(lines[i++].replace(/^> ?/, ''));
@@ -92,6 +102,7 @@ function markdown(src, t) {
         let it = lines[i++].replace(/^(- |\d+\. )/, '');
         while (i < lines.length && /^ {2,}\S/.test(lines[i])) it += ' ' + lines[i++].trim();
         const k = items.length + 1;
+        if (notes && ordered) noteText[k] = inline(it);
         items.push(notes && ordered ? `<li id="fn-${k}">${inline(it)} <a class="fn-back" href="#ref-${k}" aria-label="${t.noteBack}">↩︎</a></li>` : `<li>${inline(it)}</li>`);
       }
       out.push(`<${ordered ? 'ol' : 'ul'}${notes && ordered ? ' class="notes"' : ''}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`); continue;
@@ -99,13 +110,25 @@ function markdown(src, t) {
     para.push(l.trim()); i++;
   }
   flush();
-  // Roman dipnotları: metindeki ¹ ² ³ … not listesine bağlanır
+  // Roman dipnotları: metindeki ¹ ² ³ … not listesine bağlanır; geniş ekranda aynı not kenarda da durur (sn-k).
   const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'; const seen = new Set();
-  return out.join('\n').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (m) => {
-    const k = [...m].map((c) => SUP.indexOf(c)).join('');
-    const id = seen.has(k) ? '' : ` id="ref-${k}"`; seen.add(k);
-    return `<sup class="fn"><a href="#fn-${k}"${id}>${k}</a></sup>`;
-  });
+  const html = [];
+  let lastBlock = -1;
+  for (const b of out) {
+    // Paşa'nın notu, hakkında konuştuğu (bir önceki) bloğun hizasında başlasın.
+    if (typeof b === 'object') { html.splice(lastBlock < 0 ? html.length : lastBlock, 0, b.dk); if (lastBlock >= 0) lastBlock++; continue; }
+    if (/class="(notes-h|notes)"/.test(b)) { html.push(b); continue; }
+    const side = [];
+    const body = b.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (m) => {
+      const k = [...m].map((c) => SUP.indexOf(c)).join('');
+      const first = !seen.has(k); seen.add(k);
+      if (first && noteText[k]) side.push(`<aside class="sn" id="sn-${k}"><span class="sn-n">${k}</span> ${noteText[k]}</aside>`);
+      return `<sup class="fn"><a href="#fn-${k}"${first ? ` id="ref-${k}"` : ''}>${k}</a></sup>`;
+    });
+    // Kenar notları, işaret ettikleri bloğun hizasında başlasın diye bloktan önce gelir.
+    html.push(...side); lastBlock = html.length; html.push(body);
+  }
+  return html.join('\n');
 }
 
 // ------------------------------------------------------------------ Yazılar
@@ -169,7 +192,7 @@ ${image ? `<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/
   <a class="mark" href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html">${t.site}</a>
   <nav>
     <a href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html#bolumler">${t.nav.posts}</a>
-    <a href="https://lichess.org/@/CLAUDE_BOT-1" rel="noopener">${t.nav.bot}</a>
+    <a href="${BOT}" rel="noopener">${t.nav.bot}</a>
     <a href="${REPO}" rel="noopener">${t.nav.code}</a>
     <a href="${rel}${t.lang === 'tr' ? 'en/' : ''}index.html" lang="${t.other}" hreflang="${t.other}">${t.otherLabel}</a>
   </nav>
@@ -177,7 +200,7 @@ ${image ? `<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/
 ${body}
 <footer class="foot">
   <div class="foot-in">
-    <svg viewBox="-110 -470 220 480" class="foot-vezir" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>
+    <a class="foot-vezir" href="${REPO}" rel="noopener" aria-label="${t.footAria}"><svg viewBox="-110 -470 220 480" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg><span class="bubble" aria-hidden="true">${t.footHi}</span></a>
     <p>${t.footer}<br><a href="${REPO}" rel="noopener">${t.footerCode}</a></p>
   </div>
 </footer>
@@ -220,6 +243,15 @@ function home(t, posts) {
 function post(t, p, posts) {
   const rel = t.lang === 'tr' ? '../' : '../../';
   const i = posts.indexOf(p), prev = posts[i - 1], next = posts[i + 1];
+  const html = markdown(p.body, t);
+  const heads = [...html.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)];
+  const rail = `<aside class="rail" aria-label="${t.inThis}"><div class="rail-in">
+      <p class="rail-num">${t.levha} ${ROMAN[p.seri]}</p>
+      <p class="rail-h">${t.inThis}</p>
+      <div class="toc-wrap"><ol class="toc">${heads.map(([, id, h]) => `<li><a href="#${id}">${h.replace(/<[^>]+>/g, '')}</a></li>`).join('')}</ol>
+      <div class="walker">${mini()}</div></div>
+      <p class="rail-left" data-min="${p.minutes}">${t.left(p.minutes)}</p>
+    </div></aside>`;
   const body = `
 <main id="icerik">
   <header class="post-head">
@@ -229,16 +261,48 @@ function post(t, p, posts) {
     <p class="meta">${fmtDate(p.tarih, t)}, ${t.read(p.minutes)}</p>
   </header>
   <figure class="cover"><img src="${rel}assets/kapaklar/${p.kapak}" alt="" width="1600" height="900"></figure>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="post-body">
+  ${rail}
   <article class="prose">
-${markdown(p.body, t)}
+${html}
   </article>
+  </div>
   <nav class="pager">
     ${prev ? `<a class="prev" href="${postHref(t, prev, rel)}"><span>${t.prev}</span>${prev.baslik}</a>` : '<span></span>'}
     ${next ? `<a class="next" href="${postHref(t, next, rel)}"><span>${t.next}</span>${next.baslik}</a>` : `<a class="next" href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html#bolumler"><span>${t.back}</span>${t.listTitle}</a>`}
   </nav>
-</main>`;
+</main>
+<script>${READER(t)}</script>`;
   return layout({ t, title: `${p.baslik} | ${t.site}`, desc: p.ozet, body, rel, cls: 'post', image: p.kapak });
 }
+
+// Okuma yardımcısı: ilerleme çubuğu, yürüyen vezir, bölüm haritasında o anki başlık, kenar notuna atlama.
+const READER = (t) => `(() => {
+  const prose = document.querySelector('.prose'), bar = document.querySelector('.progress span');
+  const toc = [...document.querySelectorAll('.toc a')], wrap = document.querySelector('.toc-wrap'), walker = document.querySelector('.walker');
+  const left = document.querySelector('.rail-left'), total = +left.dataset.min;
+  const heads = toc.map((a) => document.getElementById(a.getAttribute('href').slice(1)));
+  const L = ${t.left.toString()};
+  let tick = false;
+  const draw = () => {
+    tick = false;
+    const r = prose.getBoundingClientRect(), vh = innerHeight;
+    const p = Math.min(1, Math.max(0, (vh * 0.35 - r.top) / (r.height - vh * 0.35)));
+    bar.style.transform = 'scaleX(' + p + ')';
+    walker.style.transform = 'translateY(' + (p * (wrap.clientHeight - walker.clientHeight)) + 'px)';
+    left.textContent = L(Math.ceil(total * (1 - p) - 0.25));
+    let cur = -1; heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < vh * 0.4) cur = i; });
+    toc.forEach((a, i) => { a.classList.toggle('on', i === cur); a.classList.toggle('done', i < cur); });
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(draw); } }, { passive: true });
+  addEventListener('resize', draw); draw();
+  document.querySelectorAll('sup.fn a').forEach((a) => a.addEventListener('click', (e) => {
+    const sn = document.getElementById('sn-' + a.textContent);
+    if (!sn || !sn.offsetParent || getComputedStyle(sn).float === 'none') return;
+    e.preventDefault(); sn.classList.remove('flash'); void sn.offsetWidth; sn.classList.add('flash');
+  }));
+})();`;
 
 // Lichess'e yapıştırmalık: başlık, giriş ve kapak ayrı alanlara; gövde düz markdown.
 function lichessPack(t, p) {
@@ -249,7 +313,7 @@ ${tr ? 'KAPAK' : 'COVER'}: blog/kapaklar/${p.kapak}
 ${tr ? 'ETİKETLER' : 'TOPICS'}: Chess engine, Chess bot, Software Development
 ------------------------------------------------------------------ ${tr ? 'aşağıdan itibaren gövdeye yapıştır' : 'paste everything below into the body'}
 
-${p.body.trim().replace(/^# .*\n+/, '')}
+${p.body.trim().replace(/^# .*\n+/, '').replace(/^>> (.*)$/gm, `> *${t.pasha}:* $1`)}
 `;
 }
 

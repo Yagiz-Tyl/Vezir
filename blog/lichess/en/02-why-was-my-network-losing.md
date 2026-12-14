@@ -18,6 +18,8 @@ Until then, Vezir's evaluation was handcrafted. Think of it as a list of rules i
 - The king should hide in the middlegame and march to the centre in the endgame.
 - Doubled pawns are bad, passed pawns are good. And dozens more.
 
+The pasha knows every one of these rules by heart. Ask him why they're true and he'll tell you that's how it has always been done.
+
 I didn't tune the weights of these rules by hand; I let the computer do it¹. You take a million positions from games whose results you know. Then you adjust the weights so that when the evaluation says “White is better”, White did in fact mostly win. The tuning lowered the error a little.
 
 But however long the list gets, it hits a ceiling. In chess the answer to “why is this position good?” rarely fits into a single rule.
@@ -40,7 +42,7 @@ I trained it again several times with different settings. It lost every time: at
 
 ## When it should win and doesn't
 
-This is where I started arguing with myself. This method had carried every strong engine forward, and mine was losing to a list of rules. I questioned everything I could think of. Is the network too small? Too little data? Is the training set up wrong?
+This is where I held a small council with myself. This method had carried every strong engine forward, and mine was losing to a list of rules. I questioned everything I could think of. Is the network too small? Too little data? Is the training set up wrong?
 
 None of the above. The answer was far more boring.
 
@@ -50,11 +52,13 @@ The problem was in that conversion. When Vezir said “I'm a pawn up”, in real
 
 So I was handing the network two numbers, one weighed in kilograms and the other in pounds, and asking it to learn the average. The network did its best and learned something in between that matched neither.
 
+> *The pasha says:* For the record, an Ottoman *okka* was 1,282 grams. The network didn't know either.
+
 The fix was that one number, in two places. Same data, same network, same training program, and the result:
 
 > From 70–142 Elo behind to **115 Elo ahead**.
 
-When I found the bug, I laughed out loud. A longer match confirmed the fix. All that soul-searching about the network's design, and it was a forgotten factor.
+When I found the bug, I laughed out loud. I'd spent weeks questioning the network's architecture; the culprit was a multiplier. A longer match confirmed the fix. All that soul-searching about the network's design, and it was a forgotten factor.
 
 The scale on the cover shows that moment: the neural network in one pan, the handcrafted rules in the other. Look at what's stamped on the little brass weight in the network's pan.
 
@@ -64,19 +68,21 @@ Since then I've had one more rule: when something should clearly win but loses, 
 
 One more thing nearly fooled me.
 
-Next I changed the network's structure: when the king was on the right half of the board, the network mirrored the board and always looked at it from the left half. That way it wouldn't have to learn the same thing twice. The new network's measured error came out lower.
+Next I changed the network's structure: when the king was on the right half of the board, the network mirrored the board and always looked at it from the left half. That way it wouldn't have to learn the same thing twice. The new network's measured error came out lower. On paper it was the best of the lot.
 
-In games it lost by **113 Elo** to the old network.
+In games it lost by **113 Elo** to the old network. Top of the class on paper, bottom of the table on the board.
+
+> *The pasha says:* Top of the exam, beaten in the match. It happened to me too. Once.
 
 The likely cause was too little data. The positions I measured the error on came from the same games as the training positions, so that lower error painted a rosier picture than reality. A training chart gives you a hint; games give you the verdict. That idea now lies in the next part's graveyard.
 
 ## The second network and beyond
 
-What came next was less dramatic and more fun. My Windows PC kept playing Vezir against itself at night to generate data. The second network was trained on about twice as much data and beat the first by around 70 Elo. The bot on Lichess plays with this network today.
+What came next was less dramatic and more fun. My Windows PC kept playing Vezir against itself at night to generate data. The second network was trained on about twice as much data and beat the first by around 70 Elo. The bot on Lichess played with this network for the following week.
 
-To see where the network was weak, I picked 5,000 puzzles from Lichess's public puzzle database and had Vezir solve them. It solved 93% of them. Nearly flawless on mates and forks. But noticeably weaker in zugzwang⁴ positions and queen endgames. Vezir knows how to attack; it doesn't yet know how to wait, or when doing nothing is the best move.
+To see where the network was weak, I picked 5,000 puzzles from Lichess's public puzzle database and had Vezir solve them. It solved 93% of them. Nearly flawless on mates and forks. But noticeably weaker in zugzwang⁴ positions and queen endgames. Vezir knows how to attack; it doesn't yet know how to wait, or when doing nothing is the best move. A very pasha-like impatience.
 
-The data for the third network is already collected: more than 140 million positions, a third of them endgames with ten pieces or fewer. It will be trained and, like everything else, measured in a match first. Whatever the result, you'll read about it here.
+I collected the third network's data with that weakness in mind: more than 140 million positions, a third of them endgames with ten pieces or fewer. Part VI tells what happened. A small spoiler: the pasha's turban grew quite a bit.
 
 ## What's next?
 

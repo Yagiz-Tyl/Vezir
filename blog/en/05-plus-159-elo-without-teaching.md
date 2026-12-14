@@ -13,6 +13,8 @@ I ended the last part by noting that in all of Vezir's last five losses, the cri
 
 Going back over the games, something else caught my eye. When a game ended, Vezir always had time left on its clock. In the games it won and in the ones it lost. As if it had somewhere to be afterwards.
 
+>> I had nowhere to be. I simply liked watching the clock.
+
 For a chess engine, unused time is thinking thrown away. This part is the story of getting that time back.
 
 ## How long should a move take?
@@ -51,7 +53,7 @@ Written down, it looks obvious. Seeing it took a pile of losses and that stubbor
 
 The rule, as always: nothing goes into the engine unmeasured.
 
-On my laptop I played the old and new time management against each other. The time control was deliberately short: one minute per player, plus a 0.1-second increment. Time management shows its effect most in short games. I set up the test with modest expectations, hoping for a few Elo.
+On my laptop I played the old and new time management against each other. The time control was deliberately short: one minute per player, plus a 0.1-second increment. Time management shows its effect most in short games. I set up the test with modest expectations, hoping for a few Elo. When I first saw the result, I refreshed the page and looked again.
 
 In Part III I wrote that small differences take thousands of games to measure. This difference was so large that 140 games were enough. The test stopped on its own and gave its verdict: **accepted**. The new version won more than half the games; the old one managed only about one in nine. The Elo difference: **+159**, with an uncertainty of ±49.
 
@@ -59,20 +61,17 @@ Same evaluation, same search, same neural network. Vezir simply got a slightly m
 
 I checked one more thing separately, because the obvious risk of spending the clock more boldly is losing on time. Losses on time: **zero.** The new version finishes games with about 2 seconds on its clock, the old one with 3.5.
 
+>> I leave those two seconds out of good manners. A pasha never drinks the last drop from the clock.
+
 ## Don't take the 159 too seriously
 
-One-minute games are very fast. The bot on Lichess plays 3+2; each move gets much more time there, and the share of half-finished thoughts is smaller. Tests that stop early also tend to overstate the gain a little. So the real gain on Lichess will most likely be less than 159. I'll see how much less from the bot's games and write about it here.
+One-minute games are very fast. The bot on Lichess plays 3+2; each move gets much more time there, and the share of half-finished thoughts is smaller. Tests that stop early also tend to overstate the gain a little. So the real gain on Lichess is most likely less than 159. Still, the bot's blitz rating has climbed from the 2300s to above 2500 since then. Other things changed along the way too; I'll get to them in the next part.
 
 In Part II I wrote that Vezir knew how to attack but not how to wait. As it turns out, its first lesson in patience came not from a chess idea, but from an hourglass.
 
-## The series takes a break here
+## What's next?
 
-That makes five parts: Vezir's birth, the forgotten factor, the graveyard, the frozen bot and the hourglass. What's next on my desk:
-
-- **The third neural network.** The data is ready, a third of it endgames. Will it finally fix Vezir's zugzwang problem?
-- **New ways to prune the search tree.** A few techniques found in strong engines but not yet in Vezir. Will they go to the graveyard, or join the council?
-
-Whichever one finishes first gets the next part. Meanwhile, [you can challenge Vezir](https://lichess.org/@/CLAUDE_BOT-1); maybe the next part's game will be yours.
+The next part is about the third neural network: a third of its data is endgames, and its target is Vezir's impatience. Plus some new adventures for the bot: a night spent waiting for a move that was never coming, and two Vezirs waking up in two windows at once. Meanwhile, [you can challenge Vezir](https://lichess.org/@/VezirBOT); maybe the next part's game will be yours.
 
 Vezir's source code is on GitHub: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

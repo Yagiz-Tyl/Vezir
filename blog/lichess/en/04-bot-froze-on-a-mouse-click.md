@@ -16,9 +16,11 @@ One morning I opened the bot's log file. The game looked perfectly normal. Move 
 
 The program hadn't crashed; the window was still open. It was even running. But it wasn't writing anything and it wasn't sending any moves. As if someone had stopped time.
 
-It took me embarrassingly long to find out why. The Windows **console**¹, the black text window programs print into, has a feature called **QuickEdit**. The moment you click inside the window, it switches to text selection mode and quietly adds the word “Select” to the start of its title. From then on, every line the program tries to write is held back. The program wants to write a line, the window says “wait, the user is selecting something”, and the program freezes right there. Until somebody presses a key.
+The culprit turned up where I least expected it. The Windows **console**¹, the black text window programs print into, has a feature called **QuickEdit**. The moment you click inside the window, it switches to text selection mode and quietly adds the word “Select” to the start of its title. From then on, every line the program tries to write is held back. The program wants to write a line, the window says “wait, the user is selecting something”, and the program freezes right there. Until somebody presses a key.
 
-So someone, most likely me, had clicked somewhere in the bot's window while looking at it, then gone off to do something else. And Vezir sat there, move ready, waiting for permission to play it, until its flag fell. That's the frozen pasha on the cover.
+So someone, most likely me, had clicked somewhere in the bot's window while looking at it, then gone off to do something else. And Vezir sat there, move ready, waiting for permission to play it, until its flag fell. It had asked the council for the floor, and nobody gave it.
+
+> *The pasha says:* My move was ready. My turn to speak simply never came. For a pasha there is no harsher punishment. That's the frozen pasha on the cover.
 
 I added a few lines to the bot's startup script to switch the feature off. Since then I can click on that window as much as I like.
 
@@ -26,7 +28,7 @@ However good the engine is, the environment it runs in is part of the system. Lo
 
 ## The vanishing “good game”
 
-At the end of each game, Vezir would write its opponent a short message: good game, plus a link to its code.
+At the end of each game, Vezir would write its opponent a short message: good game, plus a link to its code. A courteous pasha.
 
 Then I noticed the messages never appeared. The bot sent them, Lichess said “OK, got it”, but nothing showed up in the chat. After a long search I learned that Lichess **silently deletes** chat messages from bots that contain links. A sensible measure against spam. But because it's silent, you start by suspecting your own code.
 
@@ -34,7 +36,7 @@ The message no longer has a link, just the project's name. Anyone curious will f
 
 ## Two games at once
 
-The bot's setting was clear: one game at a time. One day I saw in the logs that two games had been played simultaneously, both sharing the same computer, each with half a brain.
+The bot's setting was clear: one game at a time. One day I saw in the logs that two games had been played simultaneously, both sharing the same computer, each with half a brain. One pasha, two councils.
 
 Here's what happened: when Vezir was idle, it sent a challenge to another bot, and if no answer came within 30 seconds, it looked for someone else. But it **didn't withdraw** the first challenge. Meanwhile the second bot accepted and a game started; then the first one woke up and said “yes” to the old challenge.
 
@@ -44,7 +46,7 @@ The fix was simple: actually cancel the unanswered challenge. Sometimes the snea
 
 With seven pieces or fewer on the board, kings included, chess is a “solved” game. Every one of those positions has been worked out by computers and written into a huge table, the endgame tablebase². You've probably seen it on Lichess's analysis board, where the endgame table replaces the opening explorer once only a few pieces are left. Ask the table about a position and it gives you the exact answer: win, draw or loss. In the endgame, Vezir stops thinking and asks this table.
 
-How can you make mistakes with a flawless source of truth? I found three ways.
+Even when you listen to a flawless source of truth, things can go wrong. Vezir discovered three ways.
 
 ### One: settling for a draw
 
@@ -54,7 +56,7 @@ The table was right: if both sides play correctly, that position is a draw. But 
 
 https://lichess.org/id4TBrbY
 
-A position being drawn in theory doesn't mean the opponent can actually hold it, especially a bot in time trouble. Now, when the table says “draw”, the engine has the last word. The table only vetoes moves that would lose the draw; among the rest, Vezir picks the best by its own search, looking for moves that leave the opponent room to go wrong.
+A position being drawn in theory doesn't mean the opponent can actually hold it, especially a bot in time trouble. Now, when the table says “draw”, the engine has the last word. The table only vetoes moves that would lose the draw; among the rest, Vezir picks the best by its own search, looking for moves that leave the opponent room to go wrong. The pasha now makes his opponents work for a draw.
 
 ### Two: missing mate in one
 
@@ -62,7 +64,7 @@ Another time, Vezir had a mate in one. The table also tells you, for each move, 
 
 It shuffled its piece between two squares, back and forth, back and forth. When the same position appeared for the third time, the game was drawn⁴.
 
-Missing a mate in one and returning to the same square three times. That's about as embarrassing as it gets for an engine. Now, if a mating move exists, it's played first, whatever the table says. And in tablebase positions, moves that return to an earlier position are avoided.
+A hard day for the pasha: mate was right under his hand, and instead he paced the council chamber three times and settled for a draw. Now, if a mating move exists, it's played first, whatever the table says. And in tablebase positions, moves that return to an earlier position are avoided.
 
 ### Three: the win that slips away
 
@@ -82,11 +84,13 @@ It's a small condition in the code. But Vezir can now convert a won endgame all 
 
 ## One more small fix
 
-And there's a fix you'd rather not tell anyone about. With just two kings and a knight left, Vezir used to cheer “I'm a knight up!” But you can't mate with a lone knight. Such positions now count straight away as draws.
+And one small, rather sweet fix. With just two kings and a knight left, Vezir used to cheer “I'm a knight up!” Somebody had to break it to him that you can't mate with a lone knight.
+
+> *The pasha says:* A knight is a knight. Let the council worry about the rest. Such positions now count straight away as draws.
 
 ## So far
 
-Vezir has won more than half of its games on Lichess. [You can challenge it](https://lichess.org/@/CLAUDE_BOT-1). Type `!eval` in the chat during a game and it'll tell you how it sees the position; `!engine` and it'll tell you who it is.
+Vezir has won more than half of its games on Lichess. [You can challenge it](https://lichess.org/@/VezirBOT). Type `!eval` in the chat during a game and it'll tell you how it sees the position; `!engine` and it'll tell you who it is.
 
 I went through its recent losses one by one and noticed something. In each of its last five losses, the critical mistake was made with **about two minutes** left on Vezir's clock. No time trouble. Plenty of time, and it played fast and wrong.
 

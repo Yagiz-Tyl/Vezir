@@ -23,6 +23,8 @@ O güne kadar Vezir'in değerlendirmesi el yapımıydı. Bir paşanın kafasınd
 - Şah oyun ortasında saklanmalı, oyun sonunda merkeze yürümeli.
 - Çift piyon kötü, geçer piyon iyi. Ve daha onlarca kural.
 
+Paşa bu kuralların hepsini ezbere bilir. Neden doğru olduklarını sorarsanız “öyle gelmiş, öyle gider” der.
+
 Bu kuralların ağırlıklarını tek tek elle ayarlamadım; bilgisayara ayarlattım¹. Bir milyon konum alıyorsun, her birinin geldiği oyunun nasıl bittiğini biliyorsun. Sonra ağırlıkları öyle değiştiriyorsun ki değerlendirme “beyaz önde” dediğinde gerçekten çoğunlukla beyaz kazanmış olsun. Bu ayar hatayı biraz düşürdü.
 
 Ama liste ne kadar uzarsa uzasın, bir yerde tıkanıyor. Satrançta “bu konum neden iyi?” sorusunun cevabı çoğu zaman tek bir kurala sığmıyor.
@@ -45,7 +47,7 @@ Farklı ayarlarla birkaç kez daha eğittim. Her seferinde kaybetti: en iyi hâl
 
 ## Kazanması gerekirken kaybediyorsa
 
-Burada kendimle tartışmaya başladım. Bu yöntem bütün güçlü motorları ileri taşımıştı; benimki ise bir kural listesine yeniliyordu. Akla gelen her şeyi sorguladım. Ağ çok mu küçük? Veri mi az? Eğitim mi yanlış ayarlı?
+Burada kendi kendime küçük bir divan kurdum. Bu yöntem bütün güçlü motorları ileri taşımıştı; benimki ise bir kural listesine yeniliyordu. Akla gelen her şeyi sorguladım. Ağ çok mu küçük? Veri mi az? Eğitim mi yanlış ayarlı?
 
 Hiçbiri değildi. Cevap çok daha sıkıcıydı.
 
@@ -55,11 +57,13 @@ Sorun o çeviri katsayısındaydı. Vezir “bir piyon öndeyim” dediğinde, g
 
 Yani ağa biri kiloyla, öbürü okkayla tartılmış iki ağırlık verip “ikisinin ortalamasını öğren” diyordum. Ağ da elinden geleni yaptı ve ikisinin arasında, hiçbirine uymayan bir ölçü öğrendi.
 
+>> Okkayı bilmeyenler için: bir okka 1.282 gram eder. Ağ da bilmiyordu.
+
 Düzeltmek için o sayıyı iki yerde yerine koymak yetti. Aynı veriyle, aynı ağla, aynı eğitim programıyla sonuç şu oldu:
 
 > 70 ile 142 Elo arasında geride kalan ağ, **115 Elo öne** geçti.
 
-Hatayı bulduğumda yüksek sesle güldüm. Daha uzun bir maç da düzeltmeyi doğruladı. “Ağın yapısı mı yanlış?” diye uzun uzun düşündüğüm şey, unutulmuş bir katsayıydı.
+Hatayı bulduğumda yüksek sesle güldüm. Haftalardır ağın mimarisini sorguluyordum; suçlu bir çarpandı. Daha uzun bir maç da düzeltmeyi doğruladı. “Ağın yapısı mı yanlış?” diye uzun uzun düşündüğüm şey, unutulmuş bir katsayıydı.
 
 Kapaktaki terazi o anı anlatıyor. Bir kefede sinir ağı, öbüründe el yapımı kurallar. Ağın kefesindeki küçük pirinç ağırlığın üstünde ne yazdığına bakın.
 
@@ -69,19 +73,21 @@ O günden beri bir kuralım daha var: bir şey kazanması gerekirken kaybediyors
 
 Bir şey daha az kalsın beni kandırıyordu.
 
-Sonraki denemede ağın yapısını değiştirdim: şah tahtanın sağ yarısındaysa ağ tahtayı aynalıyor ve konuma hep sol yarıdan bakıyordu. Böylece aynı bilgiyi iki kez öğrenmek zorunda kalmayacaktı. Yeni ağın eğitimde ölçülen hatası daha düşük çıktı.
+Sonraki denemede ağın yapısını değiştirdim: şah tahtanın sağ yarısındaysa ağ tahtayı aynalıyor ve konuma hep sol yarıdan bakıyordu. Böylece aynı bilgiyi iki kez öğrenmek zorunda kalmayacaktı. Yeni ağın eğitimde ölçülen hatası daha düşük çıktı. Kâğıt üstünde herkesten iyiydi.
 
-Oyunlarda ise eski ağa karşı **113 Elo** kaybetti.
+Oyunlarda ise eski ağa karşı **113 Elo** kaybetti. Kâğıt üstündeki birinci, sahada sonuncu.
+
+>> Sınavda birinci olup maçta yenilmek bana da oldu. Bir kez.
 
 En olası sebep veri azlığıydı. Hatayı ölçtüğüm konumlar eğitimdeki konumlarla aynı oyunlardan geliyordu; o düşük hata bana olduğundan iyi bir tablo çizmişti. Eğitim grafiği bir ipucu verir, kararı oyunlar verir. Bu fikir de bir sonraki bölümdeki mezarlıkta yatıyor.
 
 ## İkinci ağ ve sonrası
 
-Bundan sonrası daha az dramatik, daha keyifli. Windows bilgisayarım geceleri Vezir'i kendine karşı oynatıp veri üretmeye devam etti. İkinci ağ yaklaşık iki kat veriyle eğitildi ve birinciyi 70 Elo civarı farkla geçti. Lichess'teki bot şu an bu ağla oynuyor.
+Bundan sonrası daha az dramatik, daha keyifli. Windows bilgisayarım geceleri Vezir'i kendine karşı oynatıp veri üretmeye devam etti. İkinci ağ yaklaşık iki kat veriyle eğitildi ve birinciyi 70 Elo civarı farkla geçti. Lichess'teki bot sonraki bir hafta bu ağla oynadı.
 
-Ağın nerede zayıf olduğunu görmek için Lichess'in herkese açık bulmaca arşivinden 5.000 bulmaca seçip Vezir'e çözdürdüm. Yüzde 93'ünü çözdü. Matlarda ve çatallarda neredeyse kusursuz. Ama zugzwang⁴ konumlarında ve vezirli oyun sonlarında belirgin şekilde zayıf. Yani Vezir saldırmayı biliyor ama beklemenin en iyi hamle olduğu anları henüz tanımıyor.
+Ağın nerede zayıf olduğunu görmek için Lichess'in herkese açık bulmaca arşivinden 5.000 bulmaca seçip Vezir'e çözdürdüm. Yüzde 93'ünü çözdü. Matlarda ve çatallarda neredeyse kusursuz. Ama zugzwang⁴ konumlarında ve vezirli oyun sonlarında belirgin şekilde zayıf. Yani Vezir saldırmayı biliyor ama beklemenin en iyi hamle olduğu anları henüz tanımıyor. Paşalara has bir sabırsızlık.
 
-Üçüncü ağın verisi şimdiden toplandı: 140 milyonu aşkın konum, üçte biri on ya da daha az taşın kaldığı oyun sonları. Eğitilecek ve her şey gibi o da önce maçla ölçülecek. Sonucu ne olursa olsun burada okuyacaksınız.
+Üçüncü ağın verisini bu zaafa göre topladım: 140 milyonu aşkın konum, üçte biri on ya da daha az taşın kaldığı oyun sonları. Ne olduğunu altıncı bölümde anlatıyorum. Şimdiden söyleyeyim: paşanın sarığı epey büyüdü.
 
 ## Sırada ne var?
 

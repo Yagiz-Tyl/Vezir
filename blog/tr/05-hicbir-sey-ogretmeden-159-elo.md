@@ -13,6 +13,8 @@ Geçen bölümü, son beş kaybın hepsinde kritik hatanın saatte iki dakika va
 
 Oyunlara tekrar bakınca bir şey daha gözüme çarptı. Oyun bittiğinde Vezir'in saatinde hep süre kalıyordu. Kazandığı oyunlarda da, kaybettiklerinde de. Sanki oyundan sonra bir yere yetişecekmiş gibi.
 
+>> Yetişecek bir yerim yoktu. Sadece saati izlemeyi seviyordum.
+
 Bir satranç motoru için kullanılmayan süre, çöpe atılmış düşüncedir. Bu bölüm o süreyi geri almanın hikâyesi.
 
 ## Bir hamleye ne kadar düşünülür?
@@ -51,7 +53,7 @@ Kapaktaki kum saatinin camında bu iki çizgi var. Kum yumuşak çizgiyi geçti�
 
 Kural her zamanki gibi: ölçülmeyen motora girmez.
 
-Dizüstü bilgisayarımda eski ve yeni süre yönetimini birbirine karşı oynattım. Süre kasten kısa tutuldu: oyuncu başına 1 dakika, her hamlede 0,1 saniye artış. Süre yönetiminin etkisi en çok kısa oyunlarda görünür. Testi mütevazı bir beklentiyle, birkaç Elo'luk bir kazanç umarak kurmuştum.
+Dizüstü bilgisayarımda eski ve yeni süre yönetimini birbirine karşı oynattım. Süre kasten kısa tutuldu: oyuncu başına 1 dakika, her hamlede 0,1 saniye artış. Süre yönetiminin etkisi en çok kısa oyunlarda görünür. Testi mütevazı bir beklentiyle, birkaç Elo'luk bir kazanç umarak kurmuştum. Sonucu ilk gördüğümde ekranı yenileyip bir kez daha baktım.
 
 Üçüncü bölümde, küçük farkları ölçmek için binlerce oyun gerektiğini yazmıştım. Bu sefer fark o kadar büyüktü ki 140 oyun yetti. Test kendiliğinden durdu ve kararını verdi: **kabul**. Yeni sürüm oyunların yarıdan fazlasını kazanmış, eskisi ancak dokuzda birini alabilmişti. Elo farkı **+159**, belirsizliği artı eksi 49.
 
@@ -59,20 +61,17 @@ Değerlendirme aynı, arama aynı, sinir ağı aynı. Vezir yalnızca biraz daha
 
 Bir şeyi ayrıca kontrol ettim, çünkü saati daha cesur kullanmanın ilk akla gelen riski süreden kaybetmektir. Süreden kayıp: **sıfır.** Yeni sürüm oyunları saatinde yaklaşık 2 saniye kalarak bitiriyor, eskisi 3,5 saniye kalarak.
 
+>> O iki saniyeyi görgü kuralı olarak bırakıyorum. Paşa, saatin son damlasını içmez.
+
 ## 159'u fazla ciddiye almayın
 
-Bir dakikalık oyunlar çok hızlı. Lichess'teki bot 3+2 oynuyor; orada her hamleye çok daha fazla süre düşüyor ve yarıda kalan düşüncelerin payı daha küçük. Erken duran testler de kazancı olduğundan biraz büyük gösterme eğilimindedir. Yani Lichess'teki gerçek kazanç büyük ihtimalle 159'dan az olacak. Ne kadar az olduğunu botun oyunlarından göreceğim ve burada yazacağım.
+Bir dakikalık oyunlar çok hızlı. Lichess'teki bot 3+2 oynuyor; orada her hamleye çok daha fazla süre düşüyor ve yarıda kalan düşüncelerin payı daha küçük. Erken duran testler de kazancı olduğundan biraz büyük gösterme eğilimindedir. Yani Lichess'teki gerçek kazanç büyük ihtimalle 159'dan az. Yine de botun blitz puanı o günden bu yana 2300'lerden 2500'lerin üstüne çıktı. Arada başka şeyler de değişti; onları bir sonraki bölümde anlatıyorum.
 
 İkinci bölümde Vezir'in saldırmayı bildiğini ama beklemeyi henüz bilmediğini yazmıştım. Meğer ona ilk sabrı bir satranç fikri değil, bir kum saati öğretecekmiş.
 
-## Seri burada bir mola veriyor
+## Sırada ne var?
 
-Beş bölüm oldu: Vezir'in doğuşu, unutulan katsayı, mezarlık, donan bot ve kum saati. Sırada bekleyenler:
-
-- **Üçüncü sinir ağı.** Veri hazır, üçte biri oyun sonu. Vezir'in zugzwang zaafı düzelecek mi?
-- **Aramada gereksiz dalları kesen yeni fikirler.** Güçlü motorlarda olup Vezir'de olmayan birkaç teknik. Mezarlığa mı gidecekler, divana mı?
-
-Hangisi önce sonuçlanırsa bir sonraki bölüm onun olacak. Bu arada [Vezir'e meydan okuyabilirsiniz](https://lichess.org/@/CLAUDE_BOT-1); belki bir sonraki bölümün oyunu sizinki olur.
+Bir sonraki bölümde üçüncü sinir ağı var: verisinin üçte biri oyun sonu, hedefi de Vezir'in sabırsızlığı. Bir de botun başına gelen yeni maceralar: hiç gelmeyecek bir hamleyi bekleyen bir gece ve aynı anda iki pencerede uyanan iki Vezir. Bu arada [Vezir'e meydan okuyabilirsiniz](https://lichess.org/@/VezirBOT); belki bir sonraki bölümün oyunu sizinki olur.
 
 Vezir'in kaynak kodu GitHub'da: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

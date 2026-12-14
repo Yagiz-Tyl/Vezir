@@ -9,7 +9,7 @@ seri: 3
 
 # Here lie good ideas: a graveyard of engine features that didn't work
 
-There's a side of engine writing nobody brags about. You read about an idea. It makes sense, it has a cool name, strong engines have used it for years. You sit down one evening and write it. All night the computer plays the new version against the old one. In the morning you check: nothing. Or worse, the engine got weaker.
+There's a side of engine writing nobody brags about. You read about an idea. It makes sense, it has a cool name, strong engines have used it for years. You sit down one evening and write it. All night the computer plays the new version against the old one. In the morning, before coffee, you check: nothing. A whole night, a sleepless council, and the result is zero. Or worse, the engine got weaker.
 
 This part is dedicated to the memory of those ideas. The eight tombstones on the cover are the eight ideas in this post. Before the tour, let me explain what killed them.
 
@@ -19,7 +19,7 @@ The only honest way to know whether a change made the engine stronger is to play
 
 For this I use a test called **SPRT**¹. After every game, it weighs the evidence. The moment the evidence leans far enough one way, it stops and gives its verdict: accept or reject. Sometimes it decides in a few hundred games, sometimes it takes a few thousand.
 
-My rule is simple: **no change goes into the engine without being measured.** However good it looks.
+My rule is simple: **no change goes into the engine without being measured.** However good it looks. Some mornings a new idea joins the council; some mornings a new stone goes up in the graveyard.
 
 To read the tombstones, you only need two things:
 
@@ -27,6 +27,8 @@ To read the tombstones, you only need two things:
 - **REJECTED** means the test stopped and concluded “this change doesn't make the engine stronger.” Its effect is most likely zero or negative.
 
 One more note: some of these stones date from the engine's earlier JavaScript days. Those ideas were measured on that version, and died there.
+
+>> I placed a turban on every stone with my own hands. The finest one went to the idea I loved most.
 
 Let's take the tour. Left to right.
 
@@ -36,7 +38,7 @@ Let's take the tour. Left to right.
 
 In some positions there's only one move that saves you, and everything else loses. When you find a move like that, you double-check it. That's the idea: think about the one good move a little deeper than usual, because the game probably hinges on it.
 
-The verdict: **+0.4 ± 7.1.** No difference at all. Either Vezir already saw those critical moves deeply enough, or the cost of the extra thinking ate up the gain. I still don't know which.
+The verdict: **+0.4 ± 7.1.** No difference at all. Either Vezir already saw those critical moves deeply enough, or the cost of the extra thinking ate up the gain. The stone isn't telling.
 
 ### 2. Correction history
 
@@ -48,13 +50,15 @@ The verdict: **−5.6 ± 9.1.** Slightly negative, but within the uncertainty. M
 
 Vezir has a shortcut that works very well: “Even if I give my opponent a free extra move, they can't hurt me, so this position is good and there's no need to think further.” It's called the **null move**³. I tried using this shortcut more aggressively, reaching the “they can't hurt me” verdict with less checking.
 
-The test **rejected** it. Vezir did think faster, but in some of the places where it declared “no danger” and moved on, there was danger. Remember that Vezir's weak spot was zugzwang: positions where you'd love to pass but can't. A shortcut built on “what if I pass?” goes wrong exactly there.
+The test **rejected** it. Vezir did think faster, but in some of the places where it declared “no danger” and moved on, there was danger. Remember that Vezir's weak spot was zugzwang: positions where you'd love to pass but can't. A shortcut built on “what if I pass?” goes wrong exactly there. The overconfident pasha had silenced the one advisor he should have listened to.
 
 ### 4. LMR 2.25
 
 When time is short, you properly calculate the first three of the ten moves that come to mind and only glance at the rest. Vezir does the same: it sorts the moves from most to least promising and looks at the ones at the bottom more briefly. This is called **LMR**⁴. A single setting decides how brief that glance is. I pushed it to 2.25.
 
 The test **rejected** this one too. Pushing it the other way changed nothing either. The value I'd started with was already good. Sometimes the best setting is the first one, and the only way to find that out is to spend two tests on it.
+
+>> The first setting was mine. Did I mention that?
 
 ### 5. Narrow window
 
@@ -78,7 +82,7 @@ The result was interesting. When Vezir was ahead, its draw rate really did go do
 
 Vezir doesn't sit idle while its opponent thinks. It guesses the opponent's most likely move and starts thinking as if that move had been played. This is called **pondering**⁶. If the guess is right, time is saved. I thought: why one move? Think about the three most likely moves at once.
 
-This idea never made it to a match, which is why its stone says **NO MATCH**. I worked it out on paper first. Prepare for three replies at once and you're properly prepared for none: split the time three ways and each guess stays so shallow that thinking deeply about a single move does better on average. It died on paper.
+This idea never made it to a match, which is why its stone says **NO MATCH**. I worked it out on paper first. Prepare for three replies at once and you're properly prepared for none: split the time three ways and each guess stays so shallow that thinking deeply about a single move does better on average. It died on paper and was carried to the graveyard on a stretcher.
 
 ---
 

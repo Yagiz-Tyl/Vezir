@@ -4,7 +4,7 @@ KAPAK: blog/kapaklar/03-mezarlik.jpg
 ETİKETLER: Chess engine, Chess bot, Software Development
 ------------------------------------------------------------------ aşağıdan itibaren gövdeye yapıştır
 
-Satranç motoru yazmanın kimsenin övünmediği bir yüzü var. Bir fikir okursun. Mantıklıdır, adı havalıdır, güçlü motorlarda yıllardır kullanılıyordur. Akşam oturup yazarsın. Bilgisayar bütün gece yeni sürümle eski sürümü birbirine karşı oynatır. Sabah kalkıp bakarsın: hiçbir şey. Ya da daha kötüsü, motor zayıflamıştır.
+Satranç motoru yazmanın kimsenin övünmediği bir yüzü var. Bir fikir okursun. Mantıklıdır, adı havalıdır, güçlü motorlarda yıllardır kullanılıyordur. Akşam oturup yazarsın. Bilgisayar bütün gece yeni sürümle eski sürümü birbirine karşı oynatır. Sabah kahveden önce sonuca bakarsın: hiçbir şey. Bütün bir gece, uykusuz bir divan ve sonuç sıfır. Ya da daha kötüsü, motor zayıflamıştır.
 
 Bu bölüm o fikirlerin hatırasına. Kapaktaki sekiz mezar taşı, bu yazıdaki sekiz fikir. Gezmeden önce onları neyin öldürdüğünü anlatayım.
 
@@ -14,7 +14,7 @@ Bir değişikliğin motoru güçlendirip güçlendirmediğini anlamanın tek dü
 
 Bunun için **SPRT**¹ denen bir test kullanıyorum. Test her oyundan sonra kanıtları tartar. Kanıt bir tarafa yeterince ağır bastığı anda durur ve kararını verir: kabul ya da ret. Bazen birkaç yüz oyunda karar verir, bazen birkaç bin oyun sürer.
 
-Kuralım basit: **ölçülmeyen hiçbir değişiklik motora girmez.** Ne kadar güzel görünürse görünsün.
+Kuralım basit: **ölçülmeyen hiçbir değişiklik motora girmez.** Ne kadar güzel görünürse görünsün. Bazı sabahlar divana yeni bir fikir girer, bazı sabahlar mezarlığa yeni bir taş dikilir.
 
 Mezar taşlarındaki yazıları okumak için iki şey yeter:
 
@@ -22,6 +22,8 @@ Mezar taşlarındaki yazıları okumak için iki şey yeter:
 - **RET**, testin “bu değişiklik motoru güçlendirmiyor” diye kararını verip durduğu anlamına gelir. Etkisi büyük ihtimalle sıfır ya da eksidir.
 
 Bir not daha: bu taşların bir kısmı, motorun daha önceki JavaScript sürümü döneminden. Fikirler o sürümde ölçüldü ve orada öldü.
+
+> *Paşa der ki:* Her taşın başına kendi elimle bir sarık koydum. En süslüsünü en çok sevdiğime.
 
 Hadi gezelim. Soldan sağa.
 
@@ -31,7 +33,7 @@ Hadi gezelim. Soldan sağa.
 
 Bazı konumlarda tek bir kurtaran hamle vardır, gerisi kaybettirir. İnsan böyle bir hamleyi bulunca onu bir kez daha kontrol eder. Fikir de bu: tek iyi hamleyi normalden biraz daha derin düşün, çünkü oyun muhtemelen ona bağlıdır.
 
-Test ne dedi? **+0,4 ± 7,1.** Hiçbir fark yok. Ya Vezir o kritik hamleleri zaten yeterince derin görüyordu ya da fazladan düşünmenin maliyeti kazancını yiyordu. Hangisi olduğunu hâlâ bilmiyorum.
+Test ne dedi? **+0,4 ± 7,1.** Hiçbir fark yok. Ya Vezir o kritik hamleleri zaten yeterince derin görüyordu ya da fazladan düşünmenin maliyeti kazancını yiyordu. Taş bu sırrı kimseye söylemiyor.
 
 ### 2. Düzeltme geçmişi
 
@@ -43,13 +45,15 @@ Sonuç: **−5,6 ± 9,1.** Hafif eksi, ama belirsizliğin içinde. Büyük ihtim
 
 Vezir'in çok işe yarayan bir kısayolu var: “Sırayı rakibe bedavaya versem bile bana bir şey yapamıyorsa, bu konum zaten iyidir, daha fazla düşünmeye gerek yok.” Buna **boş hamle**³ deniyor. Ben bu kısayolu daha cesur kullanmayı, yani “bana bir şey yapamaz” kararını daha az kontrolle vermeyi denedim.
 
-Test bunu **reddetti**. Vezir daha hızlı düşündü, evet; ama “tehlike yok” deyip erken kalktığı bazı yerlerde tehlike vardı. Hatırlarsanız Vezir'in zaten zayıf olduğu yer zugzwang'dı, yani pas geçebilmeyi isteyeceğin ama geçemediğin konumlar. Bu kısayol tam da “pas geçsem ne olur?” diye sorduğu için orada yanılır.
+Test bunu **reddetti**. Vezir daha hızlı düşündü, evet; ama “tehlike yok” deyip erken kalktığı bazı yerlerde tehlike vardı. Hatırlarsanız Vezir'in zaten zayıf olduğu yer zugzwang'dı, yani pas geçebilmeyi isteyeceğin ama geçemediğin konumlar. Bu kısayol tam da “pas geçsem ne olur?” diye sorduğu için orada yanılır. Fazla kendine güvenen paşa, divanda dinlemesi gereken kişiyi susturmuştu.
 
 ### 4. LMR 2,25
 
 Zamanın darken aklına gelen on hamleden ilk üçünü ciddi hesaplarsın, kalanlara bir göz atıp geçersin. Vezir de her konumda hamleleri en umut verenden en umutsuza doğru sıralar ve listenin sonundakilere daha kısa bakar. Buna **LMR**⁴ deniyor. O “kısa bakış”ın ne kadar kısa olacağını tek bir ayar belirliyor. Ben o ayarı 2,25'e çektim.
 
 Test bunu da **reddetti**. Ayarı öbür yöne çektiğimde de bir şey değişmedi. Başta seçtiğim değer zaten iyiymiş. Bazen en iyi ayar ilk ayardır ve bunu öğrenmenin tek yolu iki testi boşa harcamaktır.
+
+> *Paşa der ki:* İlk ayar benimdi. Söylemiş miydim?
 
 ### 5. Dar pencere
 
@@ -73,7 +77,7 @@ Sonuç ilginçti. Vezir öndeyken berabere kalma oranı gerçekten düştü. Ama
 
 Rakip düşünürken Vezir boş durmaz. Rakibin en olası hamlesini tahmin eder ve o hamle oynanmış gibi düşünmeye başlar. Buna **ponder**⁶ denir. Tahmin tutarsa zaman kazanılmış olur. Ben “neden tek hamle? En olası üç hamleyi birden düşün” dedim.
 
-Bu fikir maça bile çıkamadı; taşında bu yüzden **MAÇSIZ** yazıyor. Önce oturup hesabını yaptım. Rakibin üç cevabına birden hazırlanmaya kalkarsan hiçbirine adamakıllı hazırlanamazsın: zaman üçe bölününce her tahmin o kadar sığ kalıyor ki, tek hamleyi derin düşünmek ortalamada daha iyi çıkıyor. Hesapla öldü.
+Bu fikir maça bile çıkamadı; taşında bu yüzden **MAÇSIZ** yazıyor. Önce oturup hesabını yaptım. Rakibin üç cevabına birden hazırlanmaya kalkarsan hiçbirine adamakıllı hazırlanamazsın: zaman üçe bölününce her tahmin o kadar sığ kalıyor ki, tek hamleyi derin düşünmek ortalamada daha iyi çıkıyor. Hesapla öldü; mezarlığa sedyeyle geldi.
 
 ---
 
