@@ -17,7 +17,7 @@ const T = {
     heroTitle: ['Vezir’in', 'Divanı'],
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
     heroCta: 'İlk yazıdan başla',
-    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı.',
+    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. İlk seri altı bölümde tamamlandı; yenisi yolda.',
     read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
@@ -28,7 +28,7 @@ const T = {
     heroTitle: ['The Vizier’s', 'Divan'],
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
     heroCta: 'Start with the first post',
-    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order.',
+    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. The first series is complete in six parts; the next one is on its way.',
     read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -202,7 +202,6 @@ ${image ? `<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/
   <a class="mark" href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html">${t.site}</a>
   <nav>
     <a href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html#bolumler">${t.nav.posts}</a>
-    <a href="${BOT}" rel="noopener">${t.nav.bot}</a>
     <a href="${REPO}" rel="noopener">${t.nav.code}</a>
     <a href="${rel}${t.lang === 'tr' ? 'en/' : ''}index.html" lang="${t.other}" hreflang="${t.other}">${t.otherLabel}</a>
   </nav>

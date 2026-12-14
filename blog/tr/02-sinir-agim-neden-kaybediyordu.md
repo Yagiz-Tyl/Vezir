@@ -87,7 +87,7 @@ En olası sebep veri azlığıydı. Hatayı ölçtüğüm konumlar eğitimdeki k
 
 ## İkinci ağ ve sonrası
 
-Bundan sonrası daha az dramatik, daha keyifli. Windows bilgisayarım geceleri Vezir'i kendine karşı oynatıp veri üretmeye devam etti. İkinci ağ yaklaşık iki kat veriyle eğitildi ve birinciyi 70 Elo civarı farkla geçti. Lichess'teki bot sonraki bir hafta bu ağla oynadı.
+Bundan sonrası daha az dramatik, daha keyifli. Masaüstü bilgisayarım geceleri Vezir'i kendine karşı oynatıp veri üretmeye devam etti. İkinci ağ yaklaşık iki kat veriyle eğitildi ve birinciyi 70 Elo civarı farkla geçti. Lichess'teki bot sonraki bir hafta bu ağla oynadı.
 
 >>> +68 | ± 29 | İkinci ağ, birinciye karşı | kabul
 

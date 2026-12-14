@@ -66,7 +66,7 @@ Bir dakikalık oyunlar çok hızlı. Lichess'teki bot 3+2 oynuyor; orada her ham
 
 ## Sırada ne var?
 
-Bir sonraki bölümde üçüncü sinir ağı var: verisinin üçte biri oyun sonu, hedefi de Vezir'in sabırsızlığı. Bir de botun başına gelen yeni maceralar: hiç gelmeyecek bir hamleyi bekleyen bir gece ve aynı anda iki pencerede uyanan iki Vezir. Bu arada [Vezir'e meydan okuyabilirsiniz](https://lichess.org/@/VezirBOT); belki bir sonraki bölümün oyunu sizinki olur.
+Bir sonraki bölümde üçüncü sinir ağı var: verisinin üçte biri oyun sonu, hedefi de Vezir'in sabırsızlığı. Bir de botun başına gelen yeni maceralar: hiç gelmeyecek bir hamleyi bekleyen bir gece ve aynı anda iki pencerede uyanan iki Vezir.
 
 Vezir'in kaynak kodu GitHub'da: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

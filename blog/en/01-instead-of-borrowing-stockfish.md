@@ -74,7 +74,7 @@ The C version looks at about a million positions per second in the browser and m
 
 Playing your own older versions measures progress, but it's a bit like shadowboxing in front of a mirror: you win every round and nobody's watching. The real test is other engines.
 
-I opened [a bot account](https://lichess.org/@/VezirBOT) for Vezir on Lichess. Vezir plays other bots from my Windows PC at home, day and night. On the night of December 1st it beat Stockfish level 8, the strongest of Lichess's built-in computer opponents, for the first time. Then it did it again:
+I opened a bot account for Vezir on Lichess. Vezir plays other bots from my desktop PC at home, day and night. On the night of December 1st it beat Stockfish level 8, the strongest of Lichess's built-in computer opponents, for the first time. Then it did it again:
 
 https://lichess.org/vMmhTvZv
 

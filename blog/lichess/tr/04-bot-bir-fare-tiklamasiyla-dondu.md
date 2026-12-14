@@ -90,7 +90,7 @@ Bir de küçük ama sevimli bir düzeltme var. Tahtada yalnızca iki şah ve bir
 
 ## Bugüne kadar
 
-Vezir Lichess'te oynadığı oyunların yarıdan fazlasını kazandı. [Ona meydan okuyabilirsiniz](https://lichess.org/@/VezirBOT). Oyun sırasında sohbete `!eval` yazarsanız konumu nasıl gördüğünü, `!engine` yazarsanız kim olduğunu anlatıyor.
+Vezir Lichess'te oynadığı oyunların yarıdan fazlasını kazandı. Oyun sırasında sohbete `!eval` yazarsanız konumu nasıl gördüğünü, `!engine` yazarsanız kim olduğunu anlatıyor.
 
 Son kayıplarına tek tek baktım ve bir şey dikkatimi çekti. Son beş kaybın her birinde kritik hata, Vezir'in saatinde **iki dakika civarı** süre varken yapılmıştı. Zaman sıkıntısı yoktu. Bol vakti varken hızlı ve yanlış oynamıştı.
 

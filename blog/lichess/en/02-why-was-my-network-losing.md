@@ -78,7 +78,7 @@ The likely cause was too little data. The positions I measured the error on came
 
 ## The second network and beyond
 
-What came next was less dramatic and more fun. My Windows PC kept playing Vezir against itself at night to generate data. The second network was trained on about twice as much data and beat the first by around 70 Elo. The bot on Lichess played with this network for the following week.
+What came next was less dramatic and more fun. My desktop PC kept playing Vezir against itself at night to generate data. The second network was trained on about twice as much data and beat the first by around 70 Elo. The bot on Lichess played with this network for the following week.
 
 To see where the network was weak, I picked 5,000 puzzles from Lichess's public puzzle database and had Vezir solve them. It solved 93% of them. Nearly flawless on mates and forks. But noticeably weaker in zugzwang⁴ positions and queen endgames. Vezir knows how to attack; it doesn't yet know how to wait, or when doing nothing is the best move. A very pasha-like impatience.
 

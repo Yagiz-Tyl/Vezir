@@ -68,9 +68,13 @@ Chess has a name for this: **contempt**². Strong players do it too; against a w
 
 ## Today
 
-Vezir now plays on Lichess as [VezirBOT](https://lichess.org/@/VezirBOT). At the start of every game it greets its opponent in Turkish and English, “Merhaba, good luck”, and says it was made in Turkey. Its blitz rating has climbed from the 2300s in Part I to above 2500.
+Everything in this series happened on Vezir's first bot account. There, its blitz rating climbed from the 2300s in Part I to above 2500. Now Vezir is moving to a new account, **VezirBOT**. At the start of every game it will greet its opponent in Turkish and English, “Merhaba, good luck”, and say it was made in Turkey. Its rating starts from zero: the pasha enters the new council with no seniority, but he brings his turban.
 
-What's next? Long matches against stronger engines made one thing very clear: in the same time, they search 27 to 30 half-moves deep, while Vezir stops at 22. The pasha's head has grown. Now it's his eyes' turn: he needs to see further. The next part will be about the search, that is, how far ahead Vezir can see.
+What's next? Long matches against stronger engines made one thing very clear: in the same time, they search 27 to 30 half-moves deep, while Vezir stops at 22. The pasha's head has grown. Now it's his eyes' turn: he needs to see further.
+
+This series ends here. In six parts, Vezir went from a very self-confident random-move machine to a 2500 bot. A new series starts with the new account: how Vezir learns to see further, the climb from zero on the new account, and the 2800 goal. The council isn't breaking up; we're just opening a new ledger.
+
+> *The pasha says:* The new ledger's first page is blank. I've already mixed the ink.
 
 Vezir's source code is on GitHub: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

@@ -67,7 +67,7 @@ C sürümü tarayıcıda saniyede 1 milyon civarı, bilgisayarda 2 milyonun üst
 
 Kendi eski sürümüne karşı oynamak ilerlemeyi ölçer ama biraz aynanın karşısında boks yapmaya benzer: her raundu kazanırsın, kimse de seni izlemez. Asıl sınav başka motorlardır.
 
-Vezir için Lichess'te [bir bot hesabı](https://lichess.org/@/VezirBOT) açtım. Evdeki Windows bilgisayarım gece gündüz açık; Vezir orada başka botlarla oynuyor. 1 Aralık gecesi, Lichess'teki yapay zekânın en üst seviyesi olan Stockfish seviye 8'e karşı ilk galibiyetini aldı. Ardından bir tane daha:
+Vezir için Lichess'te bir bot hesabı açtım. Evdeki masaüstü bilgisayarım gece gündüz açık; Vezir orada başka botlarla oynuyor. 1 Aralık gecesi, Lichess'teki yapay zekânın en üst seviyesi olan Stockfish seviye 8'e karşı ilk galibiyetini aldı. Ardından bir tane daha:
 
 https://lichess.org/vMmhTvZv
 
