@@ -5,10 +5,12 @@
 //!               b  = (768 → H) × 2 → SCReLU → 8 çıkış kovası (CVN3; H varsayılan 1024)
 //!       Ortam değişkenleri: H, WDL (sonucun ağırlığı, varsayılan 0.25), LR (0.001), EVAL_SCALE (400),
 //!       OLCEK (çıkış katmanını çarpar, puan ölçeğini motora uydurmak için; varsayılan 1.0),
-//!       IS (veri okuma iş parçacığı, varsayılan 2), KAYIT (kaç superbatch'te bir kayıt, varsayılan 10).
+//!       IS (veri okuma iş parçacığı, varsayılan 2), KAYIT (kaç superbatch'te bir kayıt, varsayılan 10),
+//!       DEVAM=N (checkpoints/<ad>-N kaydından sürdür, N+1. superbatch'ten devam; aynı ayarlarla).
 //!       Bir superbatch = 6104 × 16384 ≈ 100 M konum.
 //!   vezir-egit ornek <veri.binpack> <adet> [atla]   → "FEN;puan;sonuç" satırları (filtreden geçenler, sıradaki taraf açısından)
 //!   vezir-egit say <veri.binpack> [en_cok]          → toplam ve filtreden geçen konum sayısı
+//!   vezir-egit cevir <a|b> <kayit_dizini> <cikis.nnue>  → bir kontrol noktasını motorun ağ dosyasına çevirir (H ortamdan)
 //!
 //! Ağ dosyası biçimleri motorun cengine/nnue.h dosyasındakiyle aynıdır.
 
@@ -95,6 +97,7 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
     let olcek: f32 = sayi("OLCEK", 1.0);
     let is: usize = sayi("IS", 2);
     let kayit: usize = sayi("KAYIT", 10);
+    let devam: usize = sayi("DEVAM", 0);
     eprintln!(
         "mimari {mimari}, H={h}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}"
     );
@@ -105,7 +108,7 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
         steps: TrainingSteps {
             batch_size: 16_384,
             batches_per_superbatch: 6104,
-            start_superbatch: 1,
+            start_superbatch: devam + 1,
             end_superbatch: superbatch,
         },
         wdl_scheduler: wdl::ConstantWDL { value: wdl_orani },
@@ -140,6 +143,9 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
                 let them = l0.forward(ntm).crelu();
                 l1.forward(us.concat(them))
             });
+        if devam > 0 {
+            trainer.load_from_checkpoint(&format!("checkpoints/{ad}-{devam}"));
+        }
         trainer.run(&schedule, &settings, &loader);
     } else {
         let mut trainer = ValueTrainerBuilder::default()
@@ -162,11 +168,18 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
                 let them = l0.forward(ntm).screlu();
                 l1.forward(us.concat(them)).select(kova)
             });
+        if devam > 0 {
+            trainer.load_from_checkpoint(&format!("checkpoints/{ad}-{devam}"));
+        }
         trainer.run(&schedule, &settings, &loader);
     }
 
     // Son kaydı motorun ağ dosyasına çevir
-    let kayit_dizini = format!("checkpoints/{ad}-{superbatch}");
+    cevir(b, h, &format!("checkpoints/{ad}-{superbatch}"), &format!("{ad}.nnue"));
+}
+
+/// bullet kontrol noktasındaki quantised.bin'i motorun ağ dosyasına ("CVN1" ya da "CVN3") çevirir.
+fn cevir(b: bool, h: usize, kayit_dizini: &str, cikis: &str) {
     let q = std::fs::read(format!("{kayit_dizini}/quantised.bin")).expect("quantised.bin bulunamadı");
     let govde = if b { 2 * (768 * h + h + 2 * h * CIKIS_KOVA) + 4 * CIKIS_KOVA } else { 2 * (768 * h + h + 2 * h) + 4 };
     assert!(q.len() >= govde, "quantised.bin beklenenden kısa ({} < {govde})", q.len());
@@ -182,8 +195,7 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
         dosya.extend_from_slice(&(h as i32).to_le_bytes());
     }
     dosya.extend_from_slice(&q[..govde]);
-    let cikis = format!("{ad}.nnue");
-    std::fs::write(&cikis, &dosya).unwrap();
+    std::fs::write(cikis, &dosya).unwrap();
     eprintln!("yazıldı: {cikis} ({} bayt)", dosya.len());
 }
 
@@ -192,9 +204,13 @@ fn main() {
     match a.get(1).map(|s| s.as_str()) {
         Some("egit") if a.len() >= 6 => egit(&a[2], &a[3], a[4].parse().expect("superbatch sayı olmalı"), &a[5..]),
         Some("ornek") if a.len() >= 4 => ornek(&a[2], a[3].parse().unwrap(), a.get(4).and_then(|s| s.parse().ok()).unwrap_or(1)),
+        Some("cevir") if a.len() >= 5 => {
+            let b = a[2] == "b";
+            cevir(b, sayi("H", if b { 1024 } else { 512 }), &a[3], &a[4])
+        }
         Some("say") if a.len() >= 3 => say(&a[2], a.get(3).and_then(|s| s.parse().ok()).unwrap_or(u64::MAX)),
         _ => {
-            eprintln!("kullanım:\n  vezir-egit egit <a|b> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]");
+            eprintln!("kullanım:\n  vezir-egit egit <a|b> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]\n  vezir-egit cevir <a|b> <kayit_dizini> <cikis.nnue>");
             std::process::exit(2);
         }
     }
