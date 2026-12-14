@@ -1,5 +1,7 @@
 # Devir notu (6 Aralık 2026)
 
+> **14 Ara 2026: güçlü motorlarla ölçümlü karşılaştırma** `notlar/guclu-motorlar-karsilastirma-2026-12-14.md`. Özet: hızımız rakiplerle aynı düzeyde; ağacımız 2,3–8 kat büyük (tutucu budama) ama kayıpları derinlik açıklamıyor (pawn aynı derinlikte bizi eziyor); en zayıf halka ağ. Öncelikli liste notta; uygulama Yağız onayından sonra, her madde SPRT ile.
+
 > **13 Ara 2026: repo ikiye ayrıldı.** Bu açık repo (`Yagiz-Tyl/Vezir`) yalnız motor, Lichess botu, test araçları, motor notları ve blogu içerir; lisansı "tüm hakları saklıdır" (açık kaynak değil, bkz. LICENSE). Açık kaynak lisansı (GPL, MIT vb.) ekleme, "açık kaynak" deme. Uygulama gizli `Yagiz-Tyl/Vezir-app` reposunda; uygulama kodu, iş planı ve satış notları buraya girmez. Motor değişince uygulama motoru o repoya kopyalayarak alır.
 
 Bu dosya, Vezir'i eski Claude projesinden (bilgisayara bağlanamayan, yükseltilmiş proje) **Mac'teki Claude masaüstü uygulamasında açılan yeni projeye** taşımak için yazıldı. Yeni projedeki Claude: önce bunu baştan sona oku, sonra `notlar/` klasörüne bak. Eski uzun sohbetleri yeniden okumaya gerek yok.
