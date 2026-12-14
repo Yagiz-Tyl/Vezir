@@ -1,6 +1,6 @@
 ﻿# Gece UCI kuyruğu: kuyruk.json'daki maçları sırayla fastchess ile oynatır (yerel exe'ler).
 # Kaldığı yerden sürer: biten maçlar sonuclar\<ad>.bitti ile atlanır, yarım kalan maç sonuclar\<ad>.json'dan devam eder.
-# Alanlar: ad, yeni, eski ("wasm" = WASM köprüsü), tc (ya da taraf başına yeniTc/eskiTc), yeniSecenek/eskiSecenek
+# Alanlar: ad, yeni, eski, bekle (önce oluşması beklenen dosya), bekleDk, es (eşzamanlı oyun) ("wasm" = WASM köprüsü), tc (ya da taraf başına yeniTc/eskiTc), yeniSecenek/eskiSecenek
 # (UCI seçenekleri, ör. {"Contempt": 20}), sprt [elo0, elo1] (yoksa sabit oyun sayısı), enCok.
 # Özet: sonuclar\ozet.txt. Ayarlar: $env:UCI_ES (aynı anda oyun, varsayılan 10); test başına "es" alanı bunu ezer.
 $ErrorActionPreference = 'Continue'
@@ -17,6 +17,13 @@ foreach ($t in $q) {
   $ad = $t.ad
   $esT = if ($t.es) { [int]$t.es } else { $es }
   if (Test-Path "sonuclar\$ad.bitti") { continue }
+  if ($t.bekle) {
+    # Dosya (ör. eğitilen ağ) hazır olana kadar bekle; en çok bekleDk dakika (varsayılan 180), yoksa atla (sonraki gece yeniden denenir)
+    $dk = if ($t.bekleDk) { [int]$t.bekleDk } else { 180 }
+    for ($w = 0; -not (Test-Path -LiteralPath $t.bekle) -and $w -lt $dk; $w++) { Start-Sleep 60 }
+    if (-not (Test-Path -LiteralPath $t.bekle)) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm') $ad atlandı: $($t.bekle) yok" | Add-Content -Path 'sonuclar\ozet.txt' -Encoding UTF8; continue }
+    Start-Sleep 60
+  }
   $cfg = "sonuclar\$ad.json"
   $out = "sonuclar\$ad.txt"
   $yeniTc = if ($t.yeniTc) { $t.yeniTc } else { $t.tc }

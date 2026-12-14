@@ -1,5 +1,6 @@
 [
  {"ad": "rfp14", "yeni": "motorlar/vezir-rfp.exe", "eski": "motorlar/vezir-base.exe", "tc": "8+0.08", "sprt": [0, 5], "enCok": 6000},
+ {"ad": "a512-leela", "yeni": "../egitim-gpu/sprt/motorlar/vezir-uci.exe", "eski": "../egitim-gpu/sprt/motorlar/vezir-uci.exe", "yeniSecenek": {"EvalFile": "C:\\Users\\tuylu\\Desktop\\vezir-windows\\egitim-gpu\\a512-leela.nnue"}, "tc": "5+0.05", "sprt": [0, 5], "enCok": 8000, "bekle": "C:\\Users\\tuylu\\Desktop\\vezir-windows\\egitim-gpu\\a512-leela.nnue", "bekleDk": 240},
  {"ad": "nmp14", "yeni": "motorlar/vezir-nmp.exe", "eski": "motorlar/vezir-base.exe", "tc": "8+0.08", "sprt": [0, 5], "enCok": 6000},
  {"ad": "hiz14", "yeni": "motorlar/vezir-base.exe", "eski": "motorlar/vezir-eski.exe", "tc": "5+0.05", "sprt": [-3, 1], "enCok": 3000},
  {"ad": "chk14", "yeni": "motorlar/vezir-chk.exe", "eski": "motorlar/vezir-base.exe", "tc": "8+0.08", "sprt": [0, 5], "enCok": 6000},
