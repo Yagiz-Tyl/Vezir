@@ -2,13 +2,13 @@
 # Gece UCI kuyruğunun motorlarını derler (Windows .exe, mingw-w64; ağ gömülü).
 #   tools/uci-kuyruk/derle.sh <çıktı-klasörü> [aday-kaynak-klasörü]
 # Çıktı: <çıktı>/motorlar/vezir-<ad>.exe (test, 1 iş parçacığı, TT 2^21 = 32 MB) ve <çıktı>/vezir-uci.exe (bot, TT 2^25 = 512 MB).
-# Aday kaynak klasörü (ör. CONT2/CUTNODE dalının çalışma ağacı) verilirse o dalın bayraklı adayları da derlenir.
+# İkinci klasör verilirse (ör. değişiklikten önceki commit'in çalışma ağacı) oradan motorlar/vezir-eski.exe derlenir (hız karşılaştırması).
 set -e
 OUT=$(realpath -m "$1"); CAND=${2:+$(realpath "$2")}
 ROOT=$(realpath "$(dirname "$0")/../..")
 NET=${NET:-$ROOT/cengine/nets/cv-nnue-512.nnue}
 H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
-CC=${CC:-x86_64-w64-mingw32-gcc}
+CC=${CC:-$(command -v x86_64-w64-mingw32-gcc-posix || echo x86_64-w64-mingw32-gcc)}
 ARCH=${ARCH:-x86-64-v3}
 mkdir -p "$OUT/motorlar"
 net_header() { # $1 = cengine klasörü
@@ -25,10 +25,11 @@ net_header "$ROOT/cengine"
 build "$ROOT/cengine" "$OUT/vezir-uci.exe" 25
 build "$ROOT/cengine" "$OUT/motorlar/vezir-base.exe" 21
 build "$ROOT/cengine" "$OUT/motorlar/vezir-tmnodes.exe" 21 -DTMNODES=1
+# 14 Ara adayları (notlar/guclu-motorlar-karsilastirma-2026-12-14.md)
+build "$ROOT/cengine" "$OUT/motorlar/vezir-rfp.exe" 21 -DRFP_WIDE=1
+build "$ROOT/cengine" "$OUT/motorlar/vezir-nmp.exe" 21 -DNMP_BIG=1
+build "$ROOT/cengine" "$OUT/motorlar/vezir-chk.exe" 21 -DCHK_EXT_D=6
 if [ -n "$CAND" ]; then
   net_header "$CAND/cengine"
-  build "$CAND/cengine" "$OUT/motorlar/vezir-cont2.exe" 21 -DCONT2=1
-  build "$CAND/cengine" "$OUT/motorlar/vezir-cut.exe" 21 -DCUTNODE=1
-  build "$CAND/cengine" "$OUT/motorlar/vezir-tteval.exe" 21 -DTTEVAL=1
-  build "$CAND/cengine" "$OUT/motorlar/vezir-nmptt.exe" 21 -DNMP_TT=1
+  build "$CAND/cengine" "$OUT/motorlar/vezir-eski.exe" 21
 fi

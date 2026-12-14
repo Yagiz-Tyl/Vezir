@@ -52,6 +52,25 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef TMNODES
 #define TMNODES 0
 #endif
+// 14 Ara adayları (varsayılan KAPALI; kapalıyken main ile birebir aynı arama). Kaynak: notlar/guclu-motorlar-karsilastirma-2026-12-14.md
+// RFP_WIDE: ters futility derinlik <= RFP_WIDE_D, pay RFP_WIDE_M·(derinlik − iyileşme), dönüş (eval + beta) / 2
+#ifndef RFP_WIDE
+#define RFP_WIDE 0
+#endif
+#ifndef RFP_WIDE_D
+#define RFP_WIDE_D 10
+#endif
+#ifndef RFP_WIDE_M
+#define RFP_WIDE_M 85
+#endif
+// NMP_BIG: boş hamle çocuğu derinlik − (4 + derinlik/5 + min(3, (eval − beta)/175)) ile aranır (şimdi R 2..6 + 1)
+#ifndef NMP_BIG
+#define NMP_BIG 0
+#endif
+// CHK_EXT_D: şah uzatması yalnız kalan derinlik <= CHK_EXT_D iken (varsayılan: her zaman)
+#ifndef CHK_EXT_D
+#define CHK_EXT_D 1000
+#endif
 #ifndef LMR_HIST_DIV
 #define LMR_HIST_DIV 6000
 #endif
@@ -157,7 +176,7 @@ static void search_clear(void) {
 }
 
 static inline int evaluate(Pos *p) {
-  if (nnue_on) return nnue_eval_acc(p->acc.v, p->side);
+  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v, p->side); }
   return hce_eval(p);
 }
 // Deneme (varsayılan kapalı). 6 Aralık kendi kendine maç, 60 ms/hamle, tam geçmiş, gerçek kurallar:
@@ -347,8 +366,8 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
       if (!promo && victim < (b[M_FROM(m)] & 7) && see(pos, m) < 0) continue;
     }
     int qfl = M_FLAGS(m), qfrom = M_FROM(m);
-    if (inCheck || (b[qfrom] & 7) == KING || (qfl & F_EP) || (qpinned & BIT(qfrom))) { if (!make_move(pos, &stk[ply + 1], m)) continue; }
-    else make_move_x(pos, &stk[ply + 1], m, 0);
+    if (inCheck || (b[qfrom] & 7) == KING || (qfl & F_EP) || (qpinned & BIT(qfrom))) { if (!make_move_lx(pos, &stk[ply + 1], m, 1)) continue; }
+    else make_move_lx(pos, &stk[ply + 1], m, 0);
     legal++;
     push_key(pos);
     int gk = qd + 1 < 6 ? in_check(&stk[ply + 1]) : -1;
@@ -389,7 +408,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (alpha >= beta) return alpha;
   }
   int inCheck = knownCheck >= 0 ? knownCheck : in_check(pos);
-  if (inCheck) depth++;
+  if (inCheck && depth <= CHK_EXT_D) depth++;
   if (depth <= 0 || ply >= MAX_PLY - 8) return quiesce(alpha, beta, ply, 0, inCheck);
 
   int pvNode = beta - alpha > 1;
@@ -429,11 +448,21 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       if (s_stopped) return 0;
       if (q <= alpha) return q;
     }
+#if RFP_WIDE
+    if (depth <= RFP_WIDE_D && staticEval - RFP_WIDE_M * (depth - improving) >= beta && iabs(beta) < MATE - 200)
+      return (staticEval + beta) / 2;
+#else
     if (depth <= 6 && staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth >= beta && iabs(beta) < MATE - 200)
       return staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth;
+#endif
     if (allowNull && depth >= 3 && staticEval >= beta && has_npm(pos, pos->side)) {
+#if NMP_BIG
+      int ex = (staticEval - beta) / 175; if (ex > 3) ex = 3;
+      int R = 3 + depth / 5 + ex;
+#else
       int ex = (staticEval - beta) / 200; if (ex > 2) ex = 2;
       int R = 2 + (depth >= 6) + (depth >= 10) + ex;
+#endif
       make_null(pos, &stk[ply + 1]);
       push_key(pos);
       mv_pc[ply + 1] = 0;
@@ -511,18 +540,18 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     // Yasallık: şahta değilsek, şah hamlesi / geçerken alma / açmazlı taş dışındaki hamleler kesin yasal
     int made = 0;
     if (inCheck || (pos->board[M_FROM(m)] & 7) == KING || (fl & F_EP) || (pinned & BIT(M_FROM(m)))) {
-      if (!make_move(pos, child, m)) continue;
+      if (!make_move_lx(pos, child, m, 1)) continue;
       made = 1;
     }
     legal++;
     int givesCheck = made ? in_check(child) : gives_check(pos, m);
-    if (givesCheck < 0) { make_move_x(pos, child, m, 0); made = 1; givesCheck = in_check(child); }
+    if (givesCheck < 0) { make_move_lx(pos, child, m, 0); made = 1; givesCheck = in_check(child); }
     if (badSee && !givesCheck) continue;
     if (quiet && !pvNode && !inCheck && !givesCheck && depth <= 4 && legal > 1 && bestScore > -MATE + MAX_PLY &&
         legal > ((3 + depth * depth) >> (improving ? 0 : 1))) continue;
     if (quiet && !pvNode && !inCheck && !givesCheck && depth <= FUT_DEPTH && legal > 1 &&
         bestScore > -MATE + MAX_PLY && staticEval + FUT_BASE + FUT_MUL * depth <= alpha) continue;
-    if (!made) make_move_x(pos, child, m, 0);
+    if (!made) make_move_lx(pos, child, m, 0);
 
     mv_pc[ply + 1] = (uint8_t)mPc;
     mv_to[ply + 1] = (uint8_t)mTo;

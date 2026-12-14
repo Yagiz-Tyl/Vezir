@@ -175,8 +175,42 @@ typedef struct {
   int side, castle, ep, half, full;
   int ksq[2];
   U64 key, pkey;   // tam anahtar, piyon anahtarı
-  Acc acc;         // NNUE akümülatörü (nnue.h)
+  // Tembel akümülatör: acc_dirty ise acc henüz hesaplanmadı; gerektiğinde acc_par'ın akümülatörüne acc_d farkı
+  // eklenerek hesaplanır (acc_materialize). Yalnız aramada (ebeveyn stk[] içinde yaşarken) kullanılır.
+  const void *acc_par;
+  NnueDelta acc_d;
+  int acc_dirty;
+  Acc acc;         // NNUE akümülatörü (nnue.h); POS_COPY için son alan olmalı
 } Pos;
+
+// Çocuğun akümülatörü = ebeveynin akümülatörü + fark (tek geçişte; kopyalayıp sonra güncellemek yerine)
+static void nnue_build_persp(i16 *dst, const i16 *src, const NnueDelta *d, int persp, int kc) {
+  if (d->n_add == 1 && d->n_sub == 1) {
+    const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
+    const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
+    for (int i = 0; i < NNUE_H; i++) dst[i] = src[i] + wa[i] - ws[i];
+  } else if (d->n_add == 1 && d->n_sub == 2) {
+    const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
+    const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
+    const i16 *ws2 = NN_W1 + nn_feat(persp, d->sub_pc[1], d->sub_sq[1], kc) * NNUE_H;
+    for (int i = 0; i < NNUE_H; i++) dst[i] = src[i] + wa[i] - ws[i] - ws2[i];
+  } else {
+    MEMCPY(dst, src, NNUE_H * sizeof(i16));
+    for (int k = 0; k < d->n_add; k++) acc_add(dst, nn_feat(persp, d->add_pc[k], d->add_sq[k], kc));
+    for (int k = 0; k < d->n_sub; k++) acc_sub(dst, nn_feat(persp, d->sub_pc[k], d->sub_sq[k], kc));
+  }
+}
+static void acc_materialize(Pos *q);
+static void nnue_build(Pos *q, const Pos *p, const NnueDelta *d) {
+  if (p->acc_dirty) acc_materialize((Pos *)p);
+  for (int persp = 0; persp < 2; persp++) {
+    int kcn = nn_kctx(persp, q->ksq[persp]);
+    if (kcn != nn_kctx(persp, p->ksq[persp])) nnue_refresh_persp(q->acc.v[persp], q->board, persp, kcn);
+    else nnue_build_persp(q->acc.v[persp], p->acc.v[persp], d, persp, kcn);
+  }
+  q->acc_dirty = 0;
+}
+static void acc_materialize(Pos *q) { if (q->acc_dirty) nnue_build(q, (const Pos *)q->acc_par, &q->acc_d); }
 
 static int CASTLE_MASK[64];
 
@@ -265,8 +299,9 @@ static int parse_fen(Pos *p, const char *fen) {
 }
 
 // Hamle yapar (kopyala-yap): q = p + hamle. Yasadışıysa 0.
-#define POS_COPY(q, p) MEMCPY((q), (p), nnue_on ? sizeof(Pos) : __builtin_offsetof(Pos, acc))
-static int make_move_x(const Pos *p, Pos *q, int m, int checkLegal) {
+// Akümülatör kopyalanmaz: çocukta ya hemen ebeveyn + farktan kurulur ya da (lazy) gerektiğinde.
+#define POS_COPY(q, p) MEMCPY((q), (p), __builtin_offsetof(Pos, acc))
+static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, int lazy) {
   POS_COPY(q, p);
   int from = M_FROM(m), to = M_TO(m), promo = M_PROMO(m), fl = M_FLAGS(m);
   int us = p->side, them = us ^ 1;
@@ -305,11 +340,16 @@ static int make_move_x(const Pos *p, Pos *q, int m, int checkLegal) {
   if (us == BLACK) q->full++;
   q->side = them;
   q->key ^= Z_SIDE;
-  nnue_update(p, q, &nd, (pc & 7) == KING);
+  if (nnue_on) {
+    if (lazy) { q->acc_par = p; q->acc_d = nd; q->acc_dirty = 1; }
+    else nnue_build(q, p, &nd);
+  }
   return 1;
 }
-
+static int make_move_x(const Pos *p, Pos *q, int m, int checkLegal) { return make_move_core(p, q, m, checkLegal, 0); }
 static inline int make_move(const Pos *p, Pos *q, int m) { return make_move_x(p, q, m, 1); }
+// Arama içi (ebeveyn stk[] içinde kalır): akümülatör değerlendirme gerekince hesaplanır
+static int make_move_lx(const Pos *p, Pos *q, int m, int checkLegal) { return make_move_core(p, q, m, checkLegal, 1); }
 
 // Kendi şahına açmazlı taşlar
 static U64 pinned_mask(const Pos *p) {
@@ -346,6 +386,7 @@ static int gives_check(const Pos *p, int m) {
 
 static void make_null(const Pos *p, Pos *q) {
   POS_COPY(q, p);
+  if (nnue_on) { q->acc_par = p; q->acc_d.n_add = q->acc_d.n_sub = 0; q->acc_dirty = 1; }
   if (q->ep >= 0) { q->key ^= Z_EP[q->ep & 7]; q->ep = -1; }
   q->side ^= 1; q->key ^= Z_SIDE; q->half++;
 }
