@@ -68,7 +68,7 @@ Satrançta bunun bir adı var: **contempt**², yani rakibi biraz küçümsemek. 
 
 ## Bugün
 
-Bu serideki her şey Vezir'in ilk bot hesabında yaşandı. O hesapta blitz puanı, ilk bölümdeki 2300'lerden 2500'lerin üstüne çıktı. Şimdi Vezir yeni bir hesaba, **VezirBOT**'a taşınıyor. Oyunun başında rakibine Türkçe ve İngilizce “Merhaba, iyi oyunlar” diyecek ve kendini “Türkiye'de yapıldı” diye tanıtacak. Puanı sıfırdan başlıyor; paşa yeni divana sıfır kıdemle giriyor, ama sarığını yanında getiriyor.
+Bu serideki her şey Vezir'in ilk bot hesabında yaşandı. O hesapta blitz puanı, ilk bölümdeki 2300'lerden 2500'lerin üstüne çıktı. Şimdi Vezir yeni bir hesaba, [VezirBOT](https://lichess.org/@/VezirBOT)'a taşınıyor. Oyunun başında rakibine Türkçe ve İngilizce “Merhaba, iyi oyunlar” diyecek ve kendini “Türkiye'de yapıldı” diye tanıtacak. Puanı sıfırdan başlıyor; paşa yeni divana sıfır kıdemle giriyor, ama sarığını yanında getiriyor.
 
 Sırada ne var? Kendinden güçlü motorlarla yaptığım uzun maçlarda bir şey çok net göründü: aynı sürede onlar 27 ile 30 yarım hamle derine iniyor, Vezir 22'de kalıyor. Paşanın kafası büyüdü. Şimdi sıra gözünde: daha uzağı görmesi lazım.
 

@@ -66,7 +66,7 @@ In Part II I wrote that Vezir knew how to attack but not how to wait. As it turn
 
 ## What's next?
 
-The next part is about the third neural network: a third of its data is endgames, and it was built to cure Vezir's impatience. Plus some new adventures for the bot: a night spent waiting for a move that was never coming, and two Vezirs waking up in two windows at once.
+The next part is about the third neural network: a third of its data is endgames, and it was built to cure Vezir's impatience. Plus some new adventures for the bot: a night spent waiting for a move that was never coming, and two Vezirs waking up in two windows at once. Meanwhile, [you can challenge Vezir](https://lichess.org/@/VezirBOT); maybe the next part's game will be yours.
 
 Vezir's source code is on GitHub: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

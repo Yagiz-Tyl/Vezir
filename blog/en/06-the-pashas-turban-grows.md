@@ -79,7 +79,7 @@ Chess has a name for this: **contempt**². Strong players do it too; against a w
 
 ## Today
 
-Everything in this series happened on Vezir's first bot account. There, its blitz rating climbed from the 2300s in Part I to above 2500. Now Vezir is moving to a new account, **VezirBOT**. At the start of every game it will greet its opponent in Turkish and English, “Merhaba, good luck”, and say it was made in Turkey. Its rating starts from zero: the pasha enters the new council with no seniority, but he brings his turban.
+Everything in this series happened on Vezir's first bot account. There, its blitz rating climbed from the 2300s in Part I to above 2500. Now Vezir is moving to a new account, [VezirBOT](https://lichess.org/@/VezirBOT). At the start of every game it will greet its opponent in Turkish and English, “Merhaba, good luck”, and say it was made in Turkey. Its rating starts from zero: the pasha enters the new council with no seniority, but he brings his turban.
 
 What's next? Long matches against stronger engines made one thing very clear: in the same time, they search 27 to 30 half-moves deep, while Vezir stops at 22. The pasha's head has grown. Now it's his eyes' turn: he needs to see further.
 

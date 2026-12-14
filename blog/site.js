@@ -19,7 +19,7 @@ const T = {
     heroCta: 'İlk yazıdan başla',
     listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. İlk seri altı bölümde tamamlandı; yenisi yolda.',
     read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
-    openGame: 'Oyunu Lichess’te aç', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
+    openGame: 'Oyunu Lichess’te aç', gameH: 'Bu oyun Lichess’te', gameP: 'Hamle hamle izlemek için tahtaya dokunun.', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
   },
   en: {
@@ -30,7 +30,7 @@ const T = {
     heroCta: 'Start with the first post',
     listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. The first series is complete in six parts; the next one is on its way.',
     read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
-    openGame: 'Open the game on Lichess', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
+    openGame: 'Open the game on Lichess', gameH: 'This game is on Lichess', gameP: 'Tap the board to replay it move by move.', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
 };
@@ -74,7 +74,7 @@ function markdown(src, t) {
     }
     if ((m = l.trim().match(/^https:\/\/lichess\.org\/([A-Za-z0-9]{8})$/))) {
       flush();
-      out.push(`<figure class="game"><iframe src="https://lichess.org/embed/game/${m[1]}?theme=brown&amp;bg=light" title="Lichess ${m[1]}" loading="lazy"></iframe><figcaption><a href="https://lichess.org/${m[1]}" rel="noopener">${t.openGame}</a></figcaption></figure>`);
+      out.push(gameCard(t, m[1]));
       i++; continue;
     }
     if (/^---+$/.test(l.trim())) { flush(); out.push(ORN); i++; continue; }
@@ -157,6 +157,19 @@ function load(lang) {
 const fmtDate = (d, t) => { const [y, mo, da] = d.split('-').map(Number); return t.lang === 'tr' ? `${da} ${t.months[mo - 1]} ${y}` : `${t.months[mo - 1]} ${da}, ${y}`; };
 
 // ------------------------------------------------------------------ Şablonlar
+// Lichess oyunu: önce elle çizilmiş bir tahta kartı; sayfa kendi başına açıldıysa (GitHub Pages) yerine canlı tahta gelir.
+function gameBoard() {
+  let sq = '';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) sq += `<rect x="${c * 30}" y="${r * 30}" width="30" height="30"/>`;
+  return `<svg class="gc-board" viewBox="-6 -6 252 252" aria-hidden="true"><rect x="-6" y="-6" width="252" height="252" fill="#10224d"/><rect x="0" y="0" width="240" height="240" fill="#efe5cf"/><g fill="#d6c49c">${sq}</g>
+    <g transform="translate(105 0)"><rect width="30" height="240" fill="#dcb468" opacity=".28"/></g>
+    <g transform="translate(120 222) scale(.36)">${K.vezir(0, 0, 1, { mood: 'calm' })}</g></svg>`;
+}
+function gameCard(t, id) {
+  const url = `https://lichess.org/${id}`;
+  return `<figure class="game" data-game="${id}"><a class="gc" href="${url}" rel="noopener" target="_blank">${gameBoard()}<span class="gc-t"><span class="gc-h">${t.gameH}</span><span class="gc-p">${t.gameP}</span><span class="gc-b">${t.openGame}</span></span></a><figcaption><a href="${url}" rel="noopener">${t.openGame}</a></figcaption></figure>`;
+}
+
 function heroArt() {
   const w = 560, h = 720, cx = w / 2, by = h - 10;
   const arch = K.archPath(cx, by, 460, 660, 400);
@@ -202,6 +215,7 @@ ${image ? `<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/
   <a class="mark" href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html">${t.site}</a>
   <nav>
     <a href="${rel}${t.lang === 'tr' ? '' : 'en/'}index.html#bolumler">${t.nav.posts}</a>
+    <a href="${BOT}" rel="noopener">${t.nav.bot}</a>
     <a href="${REPO}" rel="noopener">${t.nav.code}</a>
     <a href="${rel}${t.lang === 'tr' ? 'en/' : ''}index.html" lang="${t.other}" hreflang="${t.other}">${t.otherLabel}</a>
   </nav>
@@ -306,6 +320,11 @@ const READER = (t) => `(() => {
   };
   addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(draw); } }, { passive: true });
   addEventListener('resize', draw); draw();
+  if (window.self === window.top) document.querySelectorAll('figure.game').forEach((f) => {
+    const id = f.dataset.game, fr = document.createElement('iframe');
+    fr.src = 'https://lichess.org/embed/game/' + id + '?theme=brown&bg=light'; fr.title = 'Lichess ' + id; fr.loading = 'lazy';
+    f.querySelector('.gc').replaceWith(fr);
+  });
   document.querySelectorAll('sup.fn a').forEach((a) => a.addEventListener('click', (e) => {
     const sn = document.getElementById('sn-' + a.textContent);
     if (!sn || !sn.offsetParent || getComputedStyle(sn).float === 'none') return;

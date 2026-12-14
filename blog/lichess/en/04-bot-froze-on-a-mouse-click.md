@@ -90,7 +90,7 @@ This one is rather sweet. With just two kings and a knight left, Vezir used to c
 
 ## So far
 
-Vezir has won more than half of its games on Lichess. Type `!eval` in the chat during a game and it'll tell you how it sees the position; `!engine` and it'll tell you who it is.
+Vezir has won more than half of its games on Lichess. [You can challenge it](https://lichess.org/@/VezirBOT). Type `!eval` in the chat during a game and it'll tell you how it sees the position; `!engine` and it'll tell you who it is.
 
 I went through its recent losses one by one and noticed something. In each of its last five losses, the critical mistake was made with **about two minutes** left on Vezir's clock. No time trouble. Plenty of time, and it played fast and wrong.
 
