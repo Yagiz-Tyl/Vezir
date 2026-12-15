@@ -148,3 +148,16 @@ Madde 5–6 (ağ ve veri) için ayrıntılı plan ayrı notta: `notlar/buyuk-ag-
 - Ağaç boyu Elo değildir; budama değişiklikleri ancak maçla değerlendirilebilir.
 - Weiawaga ve Lynx çalıştırılamadı (ağ indirilemedi, dotnet yok); onlarla ilgili derinlik sayıları 7 Ara Mac maçının kayıtlarından.
 - Ölçümler bulutta; Windows'ta (i5-11400F) hız oranları benzer olmalı ama birebir değil.
+
+## 8. SPRT sonuçları (14–15 Ara, Windows i5-11400F, fastchess, UHO açılışları, eski 512 ağla eşleşmeli)
+
+| Test | Süre | Sınır | Sonuç | Elo | Oyun |
+|---|---|---|---|---|---|
+| Tembel akümülatör (hiz14) | 5+0.05 | [-3, 1] | KABUL | +11,5 ± 8,0 | 2642 |
+| NMP_BIG (nmp14) | 8+0.08 | [0, 5] | KABUL | +7,6 ± 5,7 | 5186 |
+| RFP_WIDE (rfp14) | 8+0.08 | [0, 5] | karar yok | +2,1 ± 5,3 | 6000 |
+| CHK_EXT_D=6 (chk14) | 8+0.08 | [0, 5] | RED | −2,8 ± 5,8 | 4856 |
+| AVX2 exe ile WASM (avx2-wasm) | 10+0.1 | [0, 10] | KABUL | +34,6 ± 19,3 | 454 |
+| Leela verili 512 ağ (a512-leela) | 5+0.05 | [0, 5] | KABUL | +64,0 ± 18,8 | 686 |
+
+Main'e giren: tembel akümülatör ve NMP_BIG (varsayılan açık). Leela ağı ile birlikte (e437d37 üstüne) bulutta 40 konum d12 kontrolü: NMP_BIG=0 derlemesi önceki main ile düğüm düğüm ve en iyi hamle olarak aynı; NMP_BIG açıkken düğümler %7 daha az. RFP_WIDE ve CHK_EXT_D bayrakları kapalı kaldı (RFP başka pay/derinlikle yeniden denenebilir).

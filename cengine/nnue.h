@@ -62,7 +62,7 @@ static void nnue_refresh_persp(i16 *a, const uint8_t *board, int persp, int kc) 
 static void nnue_refresh_impl(i16 acc[2][NNUE_H], const uint8_t *board, const int *ksq) {
   for (int persp = 0; persp < 2; persp++) nnue_refresh_persp(acc[persp], board, persp, nn_kctx(persp, ksq[persp]));
 }
-#define nnue_refresh(p) do { if (nnue_on) nnue_refresh_impl((p)->acc.v, (p)->board, (p)->ksq); } while (0)
+#define nnue_refresh(p) do { (p)->acc_dirty = 0; if (nnue_on) nnue_refresh_impl((p)->acc.v, (p)->board, (p)->ksq); } while (0)
 
 static inline void nnue_apply_persp(i16 *a, const NnueDelta *d, int persp, int kc) {
   if (d->n_add == 1 && d->n_sub == 1) {
