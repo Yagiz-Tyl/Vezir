@@ -19,7 +19,9 @@ fi
 FLAGS="$BASE -march=${ARCH:-x86-64-v3}"
 gcc $FLAGS uci.c -o dist/vezir-uci -lpthread -lm
 echo "dist/vezir-uci"
+# Windows: clang (mingw hedefi) tercih edilir; mingw GCC _Thread_local'ı yazılımla taklit ettiği için yavaştır (emutls).
 if command -v x86_64-w64-mingw32-gcc >/dev/null; then
-  x86_64-w64-mingw32-gcc $FLAGS -static -Wl,--stack,16777216 uci.c -o dist/vezir-uci.exe -lpthread -lm
-  echo "dist/vezir-uci.exe"
+  if [ -z "$WIN_CC" ] && command -v clang >/dev/null && command -v ld.lld >/dev/null; then WIN_CC="clang --target=x86_64-w64-mingw32 -fuse-ld=lld"; fi
+  ${WIN_CC:-x86_64-w64-mingw32-gcc} $FLAGS -static -Wl,--stack,16777216 uci.c -o dist/vezir-uci.exe -lpthread -lm
+  echo "dist/vezir-uci.exe (${WIN_CC:-x86_64-w64-mingw32-gcc})"
 fi

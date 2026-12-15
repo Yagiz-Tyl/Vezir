@@ -63,6 +63,8 @@ Kullanıcı bunları özellikle hatırlatmamı istedi:
 5. Sonra: geçer piyon hamlelerinde LMR yok SPRT'si, 50 hamle değerlendirme ölçeklemesi SPRT'si, 512 gizli + SCReLU denemesi (WASM hızı kontrol edilmeli).
 6. CCRL'ye başvuru daha sonra, motor güçlenince. Kullanıcının önceliği: önce UCI / yerel maçlar.
 
+**14 Ara: Windows exe hızı.** mingw GCC ile derlenen exe'ler `_Thread_local` değişkenleri yazılımla taklit ediyor (her erişimde `__emutls_get_address`, 136–155 çağrı yeri); bu yüzden Windows'ta yerel exe WASM'den ancak %0–9 hızlıydı (exe-vs-wasm +1,4 ± 9,4). Artık Windows exe'leri clang (`--target=x86_64-w64-mingw32 -fuse-ld=lld`, Windows'un kendi TLS'i) + x86-64-v3 ile derleniyor, NNUE'de elle AVX2 yolu var (`nnue.h`, `NN_AVX2`; arama skaler yolla bit bit aynı). Windows'ta kısa ölçüm (bot arka planda çalışırken, gürültülü): eski exe ~0,85 M nps, yeni ~1,18 M nps. exe-vs-wasm testi yeni exe ile tekrarlanmalı.
+
 Fikirler (yapılmadı): botun WASM yerine yerel exe ile oynaması (yerel 2,27 M nps, WASM 1,5 M); Lichess bot takımlarına katılmak (jetonda `team:write` yok, web sitesinden katılınabilir: lichess-bots, lichess-bot-championships, darkonbot); bot için süre rotasyonu (2+1 / 3+2 / 10+5).
 
 Gece testlerinde **işe yaramayanlar** (tekrar denemeye gerek yok): düzeltme geçmişi (corr-history, −5,6 ± 9,1), geçmiş budaması, tekil uzatma, aspirasyon 15, LMR 1,75 / 2,25, güçlü NMP, aynalı (HM) ağ 4,3 M veriyle (−113), çoklu hamle ponder (hesapta tek hamleden kötü).

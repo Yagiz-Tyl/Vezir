@@ -52,8 +52,26 @@ static inline int nn_feat(int persp, int pc, int sq, int kc) {
   return (kc & 0xFFFF) + ((c == persp ? 0 : 1) * 6 + (t - 1)) * 64 + s;
 }
 
+// AVX2 (yerel x86-64-v3 derlemeleri): akümülatör güncellemesi ve çıkış katmanı 16'şar int16 ile. Tamsayı
+// aritmetiği aynı (int16 taşması da sarmalar), yani değerlendirme ve arama skaler yolla bit bit aynıdır.
+#if defined(__AVX2__) && !defined(__wasm__) && NNUE_H % 16 == 0
+#include <immintrin.h>
+#define NN_AVX2 1
+#define NN_LD(p) _mm256_loadu_si256((const __m256i *)(p))
+#define NN_ST(p, v) _mm256_storeu_si256((__m256i *)(p), (v))
+static inline void acc_add(i16 *a, int f) {
+  const i16 *w = NN_W1 + f * NNUE_H;
+  for (int i = 0; i < NNUE_H; i += 16) NN_ST(a + i, _mm256_add_epi16(NN_LD(a + i), NN_LD(w + i)));
+}
+static inline void acc_sub(i16 *a, int f) {
+  const i16 *w = NN_W1 + f * NNUE_H;
+  for (int i = 0; i < NNUE_H; i += 16) NN_ST(a + i, _mm256_sub_epi16(NN_LD(a + i), NN_LD(w + i)));
+}
+#else
+#define NN_AVX2 0
 static inline void acc_add(i16 *a, int f) { const i16 *w = NN_W1 + f * NNUE_H; for (int i = 0; i < NNUE_H; i++) a[i] += w[i]; }
 static inline void acc_sub(i16 *a, int f) { const i16 *w = NN_W1 + f * NNUE_H; for (int i = 0; i < NNUE_H; i++) a[i] -= w[i]; }
+#endif
 
 static void nnue_refresh_persp(i16 *a, const uint8_t *board, int persp, int kc) {
   for (int i = 0; i < NNUE_H; i++) a[i] = NN_B1[i];
@@ -68,12 +86,21 @@ static inline void nnue_apply_persp(i16 *a, const NnueDelta *d, int persp, int k
   if (d->n_add == 1 && d->n_sub == 1) {
     const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
     const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
+#if NN_AVX2
+    for (int i = 0; i < NNUE_H; i += 16) NN_ST(a + i, _mm256_sub_epi16(_mm256_add_epi16(NN_LD(a + i), NN_LD(wa + i)), NN_LD(ws + i)));
+#else
     for (int i = 0; i < NNUE_H; i++) a[i] += wa[i] - ws[i];
+#endif
   } else if (d->n_add == 1 && d->n_sub == 2) {
     const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
     const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
     const i16 *ws2 = NN_W1 + nn_feat(persp, d->sub_pc[1], d->sub_sq[1], kc) * NNUE_H;
+#if NN_AVX2
+    for (int i = 0; i < NNUE_H; i += 16)
+      NN_ST(a + i, _mm256_sub_epi16(_mm256_sub_epi16(_mm256_add_epi16(NN_LD(a + i), NN_LD(wa + i)), NN_LD(ws + i)), NN_LD(ws2 + i)));
+#else
     for (int i = 0; i < NNUE_H; i++) a[i] += wa[i] - ws[i] - ws2[i];
+#endif
   } else {
     for (int k = 0; k < d->n_add; k++) acc_add(a, nn_feat(persp, d->add_pc[k], d->add_sq[k], kc));
     for (int k = 0; k < d->n_sub; k++) acc_sub(a, nn_feat(persp, d->sub_pc[k], d->sub_sq[k], kc));
@@ -103,6 +130,24 @@ static int nnue_eval_acc(i16 acc[2][NNUE_H], int side) {
   v128_t s = wasm_i32x4_add(s0, s1);
   int32_t sum = wasm_i32x4_extract_lane(s, 0) + wasm_i32x4_extract_lane(s, 1) + wasm_i32x4_extract_lane(s, 2) + wasm_i32x4_extract_lane(s, 3);
   int64_t out = (int64_t)sum + NN_B2;
+  return (int)(out * NNUE_SCALE / (NNUE_QA * NNUE_QB));
+}
+#elif NN_AVX2
+static int nnue_eval_acc(i16 acc[2][NNUE_H], int side) {
+  const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi16(NNUE_QA);
+  __m256i s0 = _mm256_setzero_si256(), s1 = _mm256_setzero_si256();
+  const i16 *us = acc[side], *them = acc[side ^ 1];
+  for (int i = 0; i < NNUE_H; i += 16) {
+    __m256i a = _mm256_min_epi16(_mm256_max_epi16(NN_LD(us + i), zero), qa);
+    __m256i b = _mm256_min_epi16(_mm256_max_epi16(NN_LD(them + i), zero), qa);
+    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(a, NN_LD(NN_W2 + i)));
+    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(b, NN_LD(NN_W2 + NNUE_H + i)));
+  }
+  __m256i s = _mm256_add_epi32(s0, s1);
+  __m128i h = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
+  h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
+  h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
+  int64_t out = (int64_t)_mm_cvtsi128_si32(h) + NN_B2;
   return (int)(out * NNUE_SCALE / (NNUE_QA * NNUE_QB));
 }
 #else

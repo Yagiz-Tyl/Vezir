@@ -1,14 +1,20 @@
 #!/bin/bash
 # Gece UCI kuyruğunun motorlarını derler (Windows .exe, mingw-w64; ağ gömülü).
 #   tools/uci-kuyruk/derle.sh <çıktı-klasörü> [aday-kaynak-klasörü]
+# ARCH varsayılanı x86-64-v3 (AVX2/BMI2/FMA/POPCNT; NNUE elle AVX2 yolunu kullanır).
 # Çıktı: <çıktı>/motorlar/vezir-<ad>.exe (test, 1 iş parçacığı, TT 2^21 = 32 MB) ve <çıktı>/vezir-uci.exe (bot, TT 2^25 = 512 MB).
 # İkinci klasör verilirse (ör. değişiklikten önceki commit'in çalışma ağacı) oradan motorlar/vezir-eski.exe derlenir (hız karşılaştırması).
 set -e
 OUT=$(realpath -m "$1"); CAND=${2:+$(realpath "$2")}
 ROOT=$(realpath "$(dirname "$0")/../..")
-NET=${NET:-$ROOT/cengine/nets/cv-nnue-512.nnue}
+NET=${NET:-$ROOT/cengine/nets/cv-nnue-512-leela.nnue}
 H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
-CC=${CC:-$(command -v x86_64-w64-mingw32-gcc-posix || echo x86_64-w64-mingw32-gcc)}
+# Derleyici: clang (mingw hedefi, lld) varsa o. mingw GCC iş parçacığına özel değişkenleri (_Thread_local) yazılımla taklit
+# eder (her erişimde __emutls_get_address çağrısı); clang Windows'un kendi TLS'ini kullanır. Arama ikisinde aynıdır.
+# GCC ile derlemek için: CC=x86_64-w64-mingw32-gcc
+if [ -z "$CC" ]; then
+  if command -v clang >/dev/null && command -v ld.lld >/dev/null; then CC="clang --target=x86_64-w64-mingw32 -fuse-ld=lld"; else CC=$(command -v x86_64-w64-mingw32-gcc-posix || echo x86_64-w64-mingw32-gcc); fi
+fi
 ARCH=${ARCH:-x86-64-v3}
 mkdir -p "$OUT/motorlar"
 net_header() { # $1 = cengine klasörü
