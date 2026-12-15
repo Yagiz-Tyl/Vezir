@@ -203,6 +203,12 @@ static void setoption(const char *s) {
   else if (!strcmp(name, "clear hash")) cv_clear();
   else if (!strcmp(name, "timemanager")) opt_tm_new = !strcmp(val, "new");
   else if (!strcmp(name, "contempt")) opt_contempt = atoi(val);
+  else if (!strcmp(name, "evalfile")) { // ağı dosyadan yükle (gizli katman boyu derlemeyle aynı olmalı); boş/<gomulu> = gömülü ağ
+    int n = 0; FILE *f = (*val && strcmp(val, "<gomulu>")) ? fopen(val, "rb") : 0;
+    if (f) { n = (int)fread(net_buf, 1, sizeof net_buf, f); fclose(f); } else { memcpy(net_buf, uci_net, uci_net_len); n = (int)uci_net_len; }
+    if (!cv_net_load(n)) { memcpy(net_buf, uci_net, uci_net_len); cv_net_load((int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
+    else out("info string ag yuklendi: %s", f ? val : "<gomulu>");
+  }
   // Hash: tablo boyutu derlemede sabit (TT_BITS); arayüzler gönderdiği için kabul edilir ve yok sayılır
 }
 
@@ -227,6 +233,7 @@ int main(void) {
       out("option name Clear Hash type button");
       out("option name TimeManager type combo default new var old var new");
       out("option name Contempt type spin default 0 min -200 max 200");
+      out("option name EvalFile type string default <gomulu>");
       out("uciok");
     } else if (starts(s, "isready")) out("readyok");
     else if (starts(s, "ucinewgame")) cv_clear();

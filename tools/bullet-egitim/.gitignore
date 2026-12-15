@@ -1,0 +1,6 @@
+target/
+paket/
+checkpoints/
+*.nnue
+*.binpack
+*.zst
