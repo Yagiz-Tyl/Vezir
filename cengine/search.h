@@ -47,6 +47,10 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef RFP_MARGIN_IMP
 #define RFP_MARGIN_IMP 85
 #endif
+// Ters futility en çok bu kalan derinlikte (15 Ara adayı: 8)
+#ifndef RFP_DEPTH
+#define RFP_DEPTH 6
+#endif
 // 14 Ara adayları. NMP_BIG SPRT KABUL (+7,6 ± 5,7, 15 Ara) → varsayılan AÇIK; RFP_WIDE karar yok, CHK_EXT_D=6 RED → kapalı. Kaynak: notlar/guclu-motorlar-karsilastirma-2026-12-14.md
 // RFP_WIDE: ters futility derinlik <= RFP_WIDE_D, pay RFP_WIDE_M·(derinlik − iyileşme), dönüş (eval + beta) / 2
 #ifndef RFP_WIDE
@@ -444,7 +448,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (depth <= RFP_WIDE_D && staticEval - RFP_WIDE_M * (depth - improving) >= beta && iabs(beta) < MATE - 200)
       return (staticEval + beta) / 2;
 #else
-    if (depth <= 6 && staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth >= beta && iabs(beta) < MATE - 200)
+    if (depth <= RFP_DEPTH && staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth >= beta && iabs(beta) < MATE - 200)
       return staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth;
 #endif
     if (allowNull && depth >= 3 && staticEval >= beta && has_npm(pos, pos->side)) {
