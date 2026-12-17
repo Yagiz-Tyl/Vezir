@@ -42,12 +42,12 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define FUT_MUL 90
 #endif
 #ifndef RFP_MARGIN
-#define RFP_MARGIN 110
+#define RFP_MARGIN 80
 #endif
 #ifndef RFP_MARGIN_IMP
-#define RFP_MARGIN_IMP 85
+#define RFP_MARGIN_IMP 60
 #endif
-// Ters futility en çok bu kalan derinlikte (15 Ara adayı: 8)
+// Ters futility: pay 80/60 SPRT KABUL (+11,9 ± 7,8, 16 Ara; eski 110/85). Derinlik 8 + pay 90/70 karar yok (+6,4).
 #ifndef RFP_DEPTH
 #define RFP_DEPTH 6
 #endif

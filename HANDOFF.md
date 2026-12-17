@@ -1,5 +1,7 @@
 # Devir notu (6 Aralık 2026)
 
+> **16 Ara 2026: RFP payı 80/60 (+11,9 KABUL) main'de.** VezirBOT (yeni bot hesabı) Windows'ta vezir-windows\VezirBOT\ klasöründen açılıyor (Botu-Baslat-11.bat; bot kodu PR #5 + PR #7, dal claude/project-thread-mi9nmh).
+
 > **15 Ara 2026: arama SPRT'leri bitti.** Main'de: tembel akümülatör (+11,5) ve NMP_BIG (+7,6) varsayılan; şah uzatması sınırı RED, RFP genişletme karar yok; AVX2 exe WASM'a karşı +34,6 KABUL (bot exe ile oynamalı); Leela ağı +64 KABUL. Tablo: karşılaştırma notunun 8. bölümü.
 
 > **14 Ara 2026: güçlü motorlarla ölçümlü karşılaştırma** `notlar/guclu-motorlar-karsilastirma-2026-12-14.md`. Özet: hızımız rakiplerle aynı düzeyde; ağacımız 2,3–8 kat büyük (tutucu budama) ama kayıpları derinlik açıklamıyor (pawn aynı derinlikte bizi eziyor); en zayıf halka ağ. Öncelikli liste notta; uygulama Yağız onayından sonra, her madde SPRT ile.
