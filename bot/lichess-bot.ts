@@ -957,7 +957,11 @@ function cancelPending(why: string): void {
   if (p.id) void api('POST', `/api/challenge/${encodeURIComponent(p.id)}/cancel`, undefined, { essential: false }).catch(() => {});
   log(`${p.target} daveti geri çekildi (${why})`);
 }
+// BOT_UNTIL (ör. 2026-12-18T15:10:00+03:00): bu saatten sonra yeni oyun yok; süren oyun bitince bot kapanır.
+const UNTIL_MS = process.env.BOT_UNTIL ? Date.parse(process.env.BOT_UNTIL) : NaN;
+const pastUntil = (now = Date.now()): boolean => Number.isFinite(UNTIL_MS) && now >= UNTIL_MS;
 function declineReason(c: Record<string, any>): string | null {
+  if (pastUntil()) return 'later';
   if (c.variant?.key !== 'standard') return 'standard';
   if (!SPEEDS.has(c.speed)) return c.speed === 'correspondence' ? 'timeControl' : 'tooFast';
   if (slotsUsed() >= MAX_GAMES) return 'later';
@@ -1067,6 +1071,7 @@ async function autoTick(): Promise<void> {
 
 async function autoTickInner(): Promise<void> {
   const now = Date.now();
+  if (pastUntil(now)) { if (pending) cancelPending('bitiş saati geldi'); return; }
   if (now < autoPausedUntil || now < pausedUntil) return;
   if (slotsUsed(now) >= MAX_GAMES) { if (pending) cancelPending('yer doldu'); return; }
   if (pending && now - pending.at < PENDING_MS) return;
