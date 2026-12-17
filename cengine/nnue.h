@@ -1,6 +1,8 @@
 // NNUE: (768 → H) × 2 bakış açısı → CReLU → 1. Akümülatör hamle yapılırken artımlı güncellenir.
 // Ağ dosyası biçimi (küçük uçlu): "CVN1", int32 H, int16 W1[768*H], int16 B1[H], int16 W2[2H], int32 B2.
 // Nicemleme: QA = 255 (ilk katman), QB = 64 (çıkış); değerlendirme = çıkış * 400 / (QA * QB) santipiyon.
+// "CVN3": int32 H, int32 şah kovası, int32 ayna, int32 çıkış kovası, int32 aktivasyon (0 CReLU, 1 SCReLU);
+//   sonra W1, B1, W2[kova][2H], B2[kova] (int32). Çıkış kovası = (taş sayısı − 2) / (32 / kova) (bullet MaterialCount).
 #ifndef NNUE_H
 #define NNUE_H 256
 #endif
@@ -9,6 +11,12 @@
 #endif
 #ifndef NNUE_HM
 #define NNUE_HM 0        // yatay ayna: kendi şahı e-h dosyalarındaysa tahta aynalanır
+#endif
+#ifndef NNUE_OUT
+#define NNUE_OUT 1       // çıkış kovası sayısı (taş sayısına göre)
+#endif
+#ifndef NNUE_ACT
+#define NNUE_ACT 0       // 0 = CReLU, 1 = SCReLU (kare kırpılmış ReLU)
 #endif
 #define NNUE_IN (768 * NNUE_BUCKETS)
 #define NNUE_QA 255
@@ -25,8 +33,16 @@ typedef struct { int n_add, n_sub; int add_pc[2], add_sq[2], sub_pc[2], sub_sq[2
 static int nnue_on = 0;
 static i16 NN_W1[NNUE_IN * NNUE_H] __attribute__((aligned(16)));
 static i16 NN_B1[NNUE_H] __attribute__((aligned(16)));
-static i16 NN_W2[2 * NNUE_H] __attribute__((aligned(16)));
-static int32_t NN_B2;
+static i16 NN_W2[NNUE_OUT * 2 * NNUE_H] __attribute__((aligned(16)));
+static int32_t NN_B2[NNUE_OUT];
+static inline int nn_out_bucket(int npieces) {
+#if NNUE_OUT == 1
+  (void)npieces; return 0;
+#else
+  int b = (npieces - 2) / ((32 + NNUE_OUT - 1) / NNUE_OUT);
+  return b < 0 ? 0 : b >= NNUE_OUT ? NNUE_OUT - 1 : b;
+#endif
+}
 
 // Kova haritası (aynalanmış yarı tahta: yatay*4 + dosya a..d)
 static const uint8_t KB_MAP[32] = {
@@ -90,52 +106,81 @@ static inline void nnue_apply_persp(i16 *a, const NnueDelta *d, int persp, int k
 
 #ifdef __wasm_simd128__
 #include <wasm_simd128.h>
-static int nnue_eval_acc(i16 acc[2][NNUE_H], int side) {
+static int nnue_eval_acc(i16 acc[2][NNUE_H], int side, int npieces) {
+  const int ob = nn_out_bucket(npieces);
+  const i16 *w2 = NN_W2 + ob * 2 * NNUE_H;
   const v128_t zero = wasm_i16x8_splat(0), qa = wasm_i16x8_splat(NNUE_QA);
   v128_t s0 = wasm_i32x4_splat(0), s1 = wasm_i32x4_splat(0);
   const i16 *us = acc[side], *them = acc[side ^ 1];
   for (int i = 0; i < NNUE_H; i += 8) {
     v128_t a = wasm_i16x8_min(wasm_i16x8_max(wasm_v128_load(us + i), zero), qa);
     v128_t b = wasm_i16x8_min(wasm_i16x8_max(wasm_v128_load(them + i), zero), qa);
-    s0 = wasm_i32x4_add(s0, wasm_i32x4_dot_i16x8(a, wasm_v128_load(NN_W2 + i)));
-    s1 = wasm_i32x4_add(s1, wasm_i32x4_dot_i16x8(b, wasm_v128_load(NN_W2 + NNUE_H + i)));
+#if NNUE_ACT == 1
+    // SCReLU: v² · w = (v · w) · v; |v · w| ≤ 255 · 127 sığar (bullet ağırlıkları ±1,98 ile kırpar)
+    s0 = wasm_i32x4_add(s0, wasm_i32x4_dot_i16x8(wasm_i16x8_mul(a, wasm_v128_load(w2 + i)), a));
+    s1 = wasm_i32x4_add(s1, wasm_i32x4_dot_i16x8(wasm_i16x8_mul(b, wasm_v128_load(w2 + NNUE_H + i)), b));
+#else
+    s0 = wasm_i32x4_add(s0, wasm_i32x4_dot_i16x8(a, wasm_v128_load(w2 + i)));
+    s1 = wasm_i32x4_add(s1, wasm_i32x4_dot_i16x8(b, wasm_v128_load(w2 + NNUE_H + i)));
+#endif
   }
   v128_t s = wasm_i32x4_add(s0, s1);
-  int32_t sum = wasm_i32x4_extract_lane(s, 0) + wasm_i32x4_extract_lane(s, 1) + wasm_i32x4_extract_lane(s, 2) + wasm_i32x4_extract_lane(s, 3);
-  int64_t out = (int64_t)sum + NN_B2;
+  int64_t sum = (int64_t)wasm_i32x4_extract_lane(s, 0) + wasm_i32x4_extract_lane(s, 1) + wasm_i32x4_extract_lane(s, 2) + wasm_i32x4_extract_lane(s, 3);
+#if NNUE_ACT == 1
+  sum /= NNUE_QA;
+#endif
+  int64_t out = sum + NN_B2[ob];
   return (int)(out * NNUE_SCALE / (NNUE_QA * NNUE_QB));
 }
 #else
-static int nnue_eval_acc(i16 acc[2][NNUE_H], int side) {
+static int nnue_eval_acc(i16 acc[2][NNUE_H], int side, int npieces) {
+  const int ob = nn_out_bucket(npieces);
+  const i16 *w2 = NN_W2 + ob * 2 * NNUE_H;
   const i16 *us = acc[side], *them = acc[side ^ 1];
   int32_t sum = 0;
   for (int i = 0; i < NNUE_H; i++) {
     int v = us[i] < 0 ? 0 : us[i] > NNUE_QA ? NNUE_QA : us[i];
-    sum += v * NN_W2[i];
+#if NNUE_ACT == 1
+    sum += (int16_t)(v * w2[i]) * v;
+#else
+    sum += v * w2[i];
+#endif
   }
   for (int i = 0; i < NNUE_H; i++) {
     int v = them[i] < 0 ? 0 : them[i] > NNUE_QA ? NNUE_QA : them[i];
-    sum += v * NN_W2[NNUE_H + i];
+#if NNUE_ACT == 1
+    sum += (int16_t)(v * w2[NNUE_H + i]) * v;
+#else
+    sum += v * w2[NNUE_H + i];
+#endif
   }
-  int64_t out = (int64_t)sum + NN_B2;
+  int64_t s64 = sum;
+#if NNUE_ACT == 1
+  s64 /= NNUE_QA;
+#endif
+  int64_t out = s64 + NN_B2[ob];
   return (int)(out * NNUE_SCALE / (NNUE_QA * NNUE_QB));
 }
 #endif
 
-// Ağı bayt dizisinden yükler; başarıda 1. "CVN1": int32 H (kova 1, ayna yok); "CVN2": int32 H, int32 kova, int32 ayna.
+// Ağı bayt dizisinden yükler; başarıda 1. "CVN1": int32 H (kova 1, ayna yok); "CVN2": int32 H, int32 kova, int32 ayna;
+// "CVN3": CVN2 + int32 çıkış kovası + int32 aktivasyon. Derlemedeki NNUE_* ayarlarıyla uyuşmayan ağ reddedilir.
 static int nnue_load(const uint8_t *buf, int len) {
-  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || (buf[3] != '1' && buf[3] != '2')) return 0;
-  int v2 = buf[3] == '2';
-  int h = buf[4] | (buf[5] << 8) | (buf[6] << 16) | (buf[7] << 24);
-  int b = 1, hm = 0, off = 8;
-  if (v2) { b = buf[8] | (buf[9] << 8); hm = buf[12]; off = 16; }
-  int need = off + 2 * (NNUE_IN * NNUE_H + NNUE_H + 2 * NNUE_H) + 4;
-  if (h != NNUE_H || b != NNUE_BUCKETS || hm != NNUE_HM || len < need) return 0;
+  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '3') return 0;
+  int ver = buf[3] - '0';
+#define RD32(o) (int32_t)(buf[o] | (buf[(o) + 1] << 8) | (buf[(o) + 2] << 16) | ((uint32_t)buf[(o) + 3] << 24))
+  int h = RD32(4);
+  int b = 1, hm = 0, ob = 1, act = 0, off = 8;
+  if (ver >= 2) { if (len < 16) return 0; b = RD32(8); hm = RD32(12); off = 16; }
+  if (ver >= 3) { if (len < 24) return 0; ob = RD32(16); act = RD32(20); off = 24; }
+#undef RD32
+  int need = off + 2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT;
+  if (h != NNUE_H || b != NNUE_BUCKETS || hm != NNUE_HM || ob != NNUE_OUT || act != NNUE_ACT || len < need) return 0;
   const uint8_t *q = buf + off;
   for (int i = 0; i < NNUE_IN * NNUE_H; i++, q += 2) NN_W1[i] = (i16)(q[0] | (q[1] << 8));
   for (int i = 0; i < NNUE_H; i++, q += 2) NN_B1[i] = (i16)(q[0] | (q[1] << 8));
-  for (int i = 0; i < 2 * NNUE_H; i++, q += 2) NN_W2[i] = (i16)(q[0] | (q[1] << 8));
-  NN_B2 = (int32_t)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24));
+  for (int i = 0; i < NNUE_OUT * 2 * NNUE_H; i++, q += 2) NN_W2[i] = (i16)(q[0] | (q[1] << 8));
+  for (int k = 0; k < NNUE_OUT; k++, q += 4) NN_B2[k] = (int32_t)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24));
   nnue_on = 1;
   return 1;
 }
