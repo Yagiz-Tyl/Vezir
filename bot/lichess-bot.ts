@@ -1102,7 +1102,7 @@ async function autoTickInner(): Promise<void> {
     rated: 'true', 'clock.limit': String(Math.round(tc.min * 60)), 'clock.increment': String(tc.inc), variant: 'standard', color: 'random',
   }, { essential: false });
   if (r.status === 429) return; // duraklama api() içinde ayarlandı
-  if (!r.ok) { declinedAt.set(t.id, now); log(`${t.username} davet edilemedi (HTTP ${r.status})`); return; }
+  if (!r.ok) { declinedAt.set(t.id, now); const why = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160); log(`${t.username} davet edilemedi (HTTP ${r.status})${why ? ': ' + why : ''}`); return; }
   autoStreak429 = 0;
   const j = (await r.json().catch(() => ({}))) as { id?: string; challenge?: { id?: string } };
   pending = { id: j.id ?? j.challenge?.id ?? '', target: t.id, at: now };
