@@ -1302,6 +1302,12 @@ async function main(): Promise<void> {
     log(r.ok ? `${target} adlı oyuncuya meydan okundu.` : `meydan okuma gönderilemedi: HTTP ${r.status}`);
   }
 
+  if (Number.isFinite(UNTIL_MS)) {
+    log(`bitiş saati: ${new Date(UNTIL_MS).toLocaleString('tr-TR')}; sonra yeni oyun yok, süren oyun bitince bot kapanır`);
+    setInterval(() => {
+      if (pastUntil() && slotsUsed() === 0 && !pending) { log('bitiş saati geldi, oyun yok: bot kapanıyor'); process.exit(0); }
+    }, 20_000).unref();
+  }
   if (AUTO) {
     log(`otomatik eşleşme açık: boştayken puanı yakın botlara puanlı davet, süreler sırayla ${AUTO_TCS.map(tcText).join(', ')} (puanım ≈ ${myRating})`);
     setInterval(() => { void autoTick().catch((e) => log('eşleşme hatası: ' + (e as Error).message)); }, Number(process.env.BOT_AUTO_TICK_MS ?? 15_000));
