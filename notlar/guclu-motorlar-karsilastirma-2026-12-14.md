@@ -161,3 +161,12 @@ Madde 5–6 (ağ ve veri) için ayrıntılı plan ayrı notta: `notlar/buyuk-ag-
 | Leela verili 512 ağ (a512-leela) | 5+0.05 | [0, 5] | KABUL | +64,0 ± 18,8 | 686 |
 
 Main'e giren: tembel akümülatör ve NMP_BIG (varsayılan açık). Leela ağı ile birlikte (e437d37 üstüne) bulutta 40 konum d12 kontrolü: NMP_BIG=0 derlemesi önceki main ile düğüm düğüm ve en iyi hamle olarak aynı; NMP_BIG açıkken düğümler %7 daha az. RFP_WIDE ve CHK_EXT_D bayrakları kapalı kaldı (RFP başka pay/derinlikle yeniden denenebilir).
+
+### 16 Ara: RFP pay denemeleri (Leela ağı + NMP_BIG + tembel akümülatör üstüne, 8+0.08, [0, 5])
+
+| Aday | Sonuç | Elo | Oyun |
+|---|---|---|---|
+| rfpb15: derinlik 6, pay 80/60 (eski 110/85) | KABUL | +11,9 ± 7,8 | 2774 |
+| rfpa15: derinlik 8, pay 90/70 | karar yok (LLR 2,75) | +6,4 ± 5,2 | 6000 |
+
+Main'e giren: pay 80/60 (varsayılan). Bulutta 40 konum d12: aday exe ile düğüm düğüm aynı.
