@@ -7,7 +7,7 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 ## Öne çıkanlar
 
 - **Motor (C → WebAssembly + yerel):** bitboard ve sihirli bitboard hamle üretimi, PVS ve aspirasyon, null move, LMR/LMP, tam SEE budaması, geçmiş sezgileri, transpozisyon tablosu. WebAssembly derlemesi libc kullanmaz. Doğruluk perft ile birebir.
-- **NNUE değerlendirme:** (768 → 512) × 2 → CReLU → 1, int16 nicemleme, artımlı akümülatör, WASM SIMD çıkarımı. İlk ağlar motorun kendi oyunlarından üretilen yüz milyonlarca konumla, C ile yazılmış kendi eğiticimizle (`cengine/train.c`) eğitildi; güncel ağ (`cv-nnue-512-leela`) Leela Chess Zero'nun açık verisinden 1,55 milyar konumla GPU'da ([bullet](https://github.com/jw1912/bullet), `tools/bullet-egitim`) eğitildi.
+- **NNUE değerlendirme:** (768 → 1024) × 2 → SCReLU → 8 çıkış kovası (taş sayısına göre), int16 nicemleme, artımlı akümülatör, WASM SIMD çıkarımı. İlk ağlar motorun kendi oyunlarından üretilen yüz milyonlarca konumla, C ile yazılmış kendi eğiticimizle (`cengine/train.c`) eğitildi; güncel ağ (`cv-nnue-1024-leela`) Leela Chess Zero'nun açık verisinden 1,55 milyar konumla GPU'da ([bullet](https://github.com/jw1912/bullet), `tools/bullet-egitim`) eğitildi.
 - **Çok çekirdekli arama (Lazy SMP):** WebAssembly'de paylaşımlı bellek ve `Atomics.wait/notify`, yerelde pthread; 12 iş parçacığına kadar.
 - **UCI motoru:** `vezir-uci` (Windows / macOS / Linux), Cute Chess, BanksiaGUI ve fastchess ile kullanılabilir.
 - **Lichess botu:** eşzamanlı oyunlar, rakibin süresinde düşünme, süre yönetimi, oyun sonu tabloları, usta oyunlarından açılış, takılan oyun bekçisi, Lichess istek kotalarına uyum.
@@ -26,6 +26,7 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 | 512 gizli katmanlı ağ (177,7 M konum) | net 3'e karşı, SPRT, 373 oyun | **+47,8 ± 24,3** |
 | 11 iş parçacığı | 4 iş parçacığına karşı, SPRT, 255 oyun | **+46,6 ± 23,7** |
 | Aynı 512 ağ, Leela açık verisiyle (1,55 milyar konum, GPU) | kendi verimizle eğitilmiş 512 ağa karşı, SPRT, 686 oyun, 5+0,05 | **+64,0 ± 18,8** |
+| Daha büyük ağ: 1024 gizli nöron, SCReLU, 8 çıkış kovası (aynı Leela verisi) | Leela verili 512 ağa karşı, SPRT, 524 oyun, 5+0,05 | **+85,2 ± 21,1** |
 
 Denenip ölçümde tutmayan fikirler de not edilir (düzeltme geçmişi, geçmiş budaması, tekil uzatma, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
 
@@ -51,9 +52,9 @@ flowchart LR
 
 ## Veri atfı
 
-`cengine/nets/cv-nnue-512-leela.nnue` ağı, Leela Chess Zero projesinin eğitim verisinden (Stockfish ile yeniden puanlanmış [test80-2024](https://huggingface.co/datasets/linrock/test80-2024) seti) üretilmiştir. Bu veri [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ve [Database Contents License (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/) ile yayımlanmıştır. Aşağıdaki lisans bu veriyi kapsamaz.
+`cengine/nets/cv-nnue-1024-leela.nnue` ve `cv-nnue-512-leela.nnue` ağları, Leela Chess Zero projesinin eğitim verisinden (Stockfish ile yeniden puanlanmış [test80-2024](https://huggingface.co/datasets/linrock/test80-2024) seti) üretilmiştir. Bu veri [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ve [Database Contents License (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/) ile yayımlanmıştır. Aşağıdaki lisans bu veriyi kapsamaz.
 
-> *English:* The `cv-nnue-512-leela` network was produced from Leela Chess Zero training data (the test80-2024 set, rescored with Stockfish), made available under the Open Database License (ODbL) 1.0 and the Database Contents License (DbCL) 1.0.
+> *English:* The `cv-nnue-1024-leela` and `cv-nnue-512-leela` networks were produced from Leela Chess Zero training data (the test80-2024 set, rescored with Stockfish), made available under the Open Database License (ODbL) 1.0 and the Database Contents License (DbCL) 1.0.
 
 ## Lisans
 

@@ -61,3 +61,10 @@ Başka motorlarda bu adımlar genelde böyle tutuyor ama bizim motorda farklı �
 2. Windows'ta GPU eğitimini (1–5 sa) ve sonra SPRT maçını başlatmak.
 
 Onay beklerken yapılanlar (Windows'a dokunmadan): bullet eğiticisinin derlenmesi, çevirici araç, B adımı için motor kodu (ayrı dalda, ölçülmeden main'e girmez).
+
+## 7. Sonuçlar
+
+- **A (15 Ara):** 512 CReLU, Leela verisi, 40 superbatch → kendi verimizle eğitilmiş 512'ye karşı **+64,0 ± 18,8 KABUL** (686 oyun, 5+0,05).
+- **B (18 Ara):** 1024 + SCReLU + 8 çıkış kovası, 60 superbatch → Leela verili 512'ye karşı **+85,2 ± 21,1 KABUL** (524 oyun, 5+0,05), yerelde %11 yavaş. Varsayılan ağ: `cengine/nets/cv-nnue-1024-leela.nnue`.
+- İkisi birlikte eski ağa göre kabaca +150 Elo (zincirleme ölçüm, kesin değil).
+- Sıradaki: C (şah kovaları) ya da daha fazla veri (ikinci ay); her biri SPRT.

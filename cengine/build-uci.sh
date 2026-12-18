@@ -1,9 +1,9 @@
 #!/bin/bash
 # Yerel UCI motoru: dist/vezir-uci (Linux) ve dist/vezir-uci.exe (Windows, x86-64; mingw-w64 varsa).
-#   cengine/build-uci.sh [ag.nnue]   (varsayılan: nets/cv-nnue-512-leela.nnue, dosyanın içine gömülür; gizli katman boyu ağ başlığından okunur)
+#   cengine/build-uci.sh [ag.nnue]   (varsayılan: nets/cv-nnue-1024-leela.nnue, dosyanın içine gömülür; gizli katman boyu ağ başlığından okunur)
 # Hash 2^TT_BITS × 16 bayt (varsayılan 24 → 256 MB), en çok 8 iş parçacığı. ARCH: x86-64-v3 (AVX2, 2015 sonrası işlemciler).
 set -e
-NET=$(realpath "${1:-$(dirname "$0")/nets/cv-nnue-512-leela.nnue}")
+NET=$(realpath "${1:-$(dirname "$0")/nets/cv-nnue-1024-leela.nnue}")
 H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
 NETDEF="-DNNUE_H=$H"   # "CVN3": çıkış kovası ve aktivasyon da başlıktan
 [ "$(head -c4 "$NET")" = "CVN3" ] && NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NET" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NET" | tr -d ' ')"
