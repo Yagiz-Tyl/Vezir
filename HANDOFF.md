@@ -35,7 +35,7 @@ Kullanıcı bunları özellikle hatırlatmamı istedi:
 | İş | Durum | Ne yapılacak |
 |---|---|---|
 | **PR #2** (`claude/project-thread-nc4vxb`): oyun sonu mesajı, aynı anda iki oyun, tablo beraberliğinde pasif oyun | **6 Ara'da main'e birleştirildi** | Yeni Windows paketi bu main'den derlendi (yeni TM dahil), kullanıcının kurması gerekiyor. |
-| **PR #1** (`claude/project-thread-khl20u`): blog sitesi `docs/` + ilk yazı (TR + EN) | Açık | Birleştirince GitHub Pages: Settings → Pages → `main` / `/docs` → https://yagiz-tyl.github.io/vezir/ |
+| **Eski blog (PR #1)** | 13 Ara kapatıldı, yerine yeni blog | GitHub Pages: Settings → Pages → `main` / `/docs` → https://yagiz-tyl.github.io/vezir/ |
 | **50 hamle / beraberliğe yakın oyun sonu ölçeklemesi** (`DRAWISH_SCALE`, `RULE50_SCALE`, search.h, varsayılan KAPALI) | Kod PR #2 dalında (3b2259d, d69bbdf). İkisi birlikte 760 oyunda −9 ± 19 Elo; yalnız `RULE50_SCALE` 760 oyunda −4 ± 18 (üstünken beraberlik %22 → %16,5 ama puan kazancı yok) | İkisi de kapalı kalsın. Daha uzun süre kontrolünde yeniden denenebilir. Düşük öncelik. |
 | **TM eski vs yeni maçı** | **BİTTİ 6 Ara: yeni +159 ± 49 Elo** (Mac'te, Linux VM içinde UCI, 1+0.1, 140 oyun, +76 −16 =48, SPRT [0,10] KABUL; yeni oyun sonunda ~1,9 sn, eski ~3,5 sn bırakıyor; süreden kayıp yok) | Varsayılan artık `new` (botta `BOT_TM`, UCI'de `TimeManager`). Eskisi: `BOT_TM=old`. Maç aracı: Mac `~/Desktop/Vezir-UCI/tm-maci/` (`uci-match.mjs`, `parca.sh`). |
 | **Mac UCI motoru** | GitHub Actions hazır | İndirme: https://github.com/Yagiz-Tyl/vezir/releases/download/mac-uci/Vezir-UCI-Mac.zip (her `cengine/**` push'unda otomatik güncellenir, `.github/workflows/mac-uci.yml`). Runner'da doğrulandı, kullanıcının Mac'inde henüz denenmedi. |
@@ -44,7 +44,7 @@ Kullanıcı bunları özellikle hatırlatmamı istedi:
 | **Windows UCI .exe** (`vezir-uci-windows.zip`) | Kullanıcı çalıştığını teyit etmedi | Sor. |
 | **Son Windows paketi kuruldu mu?** | Teyit yok | Kurulum: zip'teki `Chess Bot` içeriğini mevcut `Masaüstü\vezir-windows\Chess Bot` klasörünün üstüne kopyala, botu yeniden başlat. |
 | **Net 3 / Net 4** | Net 3 (143,6 M konum: `veri-202612012029` net 1 etiketli 31,0 M + `veri-202612051050` net 2 etiketli 112,6 M) 6 Ara'da net 2'ye karşı **+178 ± 53 KABUL**; bot/datagen Net 3'te. **7 Ara: `cengine/nets/cv-nnue-3.nnue` repoda** (SHA-256 78B337A7…), `build-uci.sh` varsayılanı net 3; Mac UCI ve gece maçı paketi net 3 ile yeniden derlendi (7 Ara gece maçı net 2 ile oynanmıştı). **Net 4 eğitimi 7 Ara 19:23 Windows'ta başladı:** `net4-egit.ps1` / `Net4-Egit-Baslat.bat`, veri `veri-202612051050` + `veri-202612062223` (net 3 etiketli 56,7 M) = 169,3 M, SK=2.6 LR=0.003 λ0.75 30 epok; bitince `ag-modul.mjs` ile `motorlar\cv-nnue4.mjs`, kuyruğa `nnue-4` (net 4 vs net 3, SPRT [0,10]) ve gece testi otomatik. | **7 Ara:** nnue-4 elle DURDURULDU (1152 oyun −1,8 ± 14,2, net 3'le eşit; motora girmedi). Gece kuyruğu (Windows, `--is 4`, 22:05 başladı): `see-tam` (`SEE_PRUNE=1`), `fut-7` (`FUT_DEPTH=7 FUT_BASE=80 FUT_MUL=80`), ikisi de `cv-nnue3-ana.mjs`'e (main + net 3) karşı SPRT [0,5]; 512 ağ eğitimi (`net512-egit.ps1`, `train512.exe`, aynı 169,3 M veri) bitince `nnue-512` [0,10] kuyruğa kendiliğinden girer. 512 ağ WASM'de yalnız ~%9 yavaş (1,23 M vs 1,34 M nps). Mac gece maçını net 3 ile tekrarla. Analiz: `notlar/gece-maclari/2026-12-07/gece-analizi-2.md`. |
-| **Blog / maskot** | Kapaklar Canva'da hazır, indirilmedi | §6'ya bak. |
+| **Blog** | Yeni blog hazır (5 yazı TR+EN, kodla çizilmiş kapaklar) | §6'ya bak. Lichess'e yazıları kullanıcı yapıştıracak. |
 
 **15 Ara: Leela verisiyle 512 ağ (GPU) KABUL, varsayılan.** `cengine/nets/cv-nnue-512-leela.nnue` (SHA-256 3901f68f…676fffac): aynı (768 → 512) × 2 → CReLU → 1 mimari, Leela test80-2024 şubat seti (3,16 milyar konum, filtreden 1,55 milyar), [bullet](https://github.com/jw1912/bullet) ile RTX 3060'ta 40 superbatch (4 milyar konum, ~1,9 M konum/sn, toplam ~35 dk), WDL 0,25, EVAL_SCALE 400 (veri puanı ≈ 2,6 × bizim santipiyon). Kendi verimizle eğitilmiş 512 ağa karşı **+64,0 ± 18,8 KABUL** (686 oyun, 5+0,05, SPRT [0,5]). Veri ODbL lisanslı: ağı dağıtırken README'deki atıf korunmalı (uygulamaya konursa uygulamada da). Eğitici `tools/bullet-egitim` (`vezir-egit`, Windows exe'si GitHub sürümü `gpu-egitici`, CUDA DLL'leri `cuda-dll-indir.ps1` ile NVIDIA'dan). UCI'de `EvalFile` seçeneği (ağı dosyadan yükler; maçlarda aynı exe ile iki ağı karşılaştırmak için). Plan ve sonraki adımlar (1024 + çıkış kovası + SCReLU, sonra şah kovaları): `notlar/buyuk-ag-plani-2026-12-14.md`. Windows'ta her şey `Masaüstü\vezir-windows\egitim-gpu`.
 
@@ -97,10 +97,16 @@ Gece testlerinde **işe yaramayanlar** (tekrar denemeye gerek yok): düzeltme ge
 
 ## 6. Blog sitesi ve maskot
 
-- Site `docs/` içinde düz HTML/CSS (derleme yok), PR #1'de. TR ana sayfa `docs/index.html`, yazılar `docs/yazilar/`, İngilizce `docs/en/`. İznik paleti (kobalt #1d4fa3, turkuaz, mercan kırmızısı, altın #e0a63c), Playfair Display + Inter. Tofiks'in blogundan ilham, ama onun köpek maskotu ve görünümü kopyalanmayacak.
-- İlk yazı: "Satranç motoru nasıl yapılır?" / "How to build a chess engine". Sıradakiler: NNUE geçişi ve ölçek hatası; "tutmayan fikirler".
-- Maskot: Osmanlı veziri, kullanıcı **minyatür stilini** seçti. SVG maskot logo/favicon olarak kalıyor. Canva'da hazır kapaklar (kullanıcının indirip yüklemesi gerek): ilk yazı `MAHc3K0j0es`, NNUE yazısı `MAHc3GT6EtA`, "tutmayan fikirler" `MAHc3AjfaRQ`. Diğer taslaklar: sevimli vektör `MAHc3B-AmFw`, yarı mekanik `MAHc3Dtu-OE`.
-- **Sitede Claude adı geçmeyecek.**
+- **7 Ara 2026: blog baştan yapıldı** (Yağız PR #1'deki blogu beğenmedi: görünüm ve kapaklar "AI elinden çıkmış gibi" duruyordu). Yeni blog **"Vezir'in Divanı"**, ayrıntı `blog/BENIOKU.md`.
+- Kaynak `blog/tr/*.md` + `blog/en/*.md`, üretici `node blog/site.js` → `docs/` (GitHub Pages) ve `blog/lichess/<dil>/` (Lichess'e yapıştırmalık: başlık, giriş, kapak, gövde).
+- Ton (Yağız geri bildirimi, 7 Ara 02:40): birinci tekil şahıs, hikâyeli ama sade; şaka abartısı yok, sayı kalabalığı yok (yaklaşık sayılar). Herkesin bilmediği terimler roman gibi dipnotla (¹ ²) açılır, yazı sonunda "## Notlar"/"## Notes" (site.js bunları bağlantılı dipnota çevirir). "Gece testi" gibi iç adlar yazılmaz, sadece "test". Rakip motor/bot adı ve credit yok ("biz gördük"). Metin kapakla birebir tutmalı (mezar taşı sayısı/sırası/etiketi, sarık süsü vb.). Seri bölümleri "Bölüm"/"Part" (eski "Levha" kaldırıldı); seri adı "Divan Defteri".
+- Seri: I Doğuş (Stockfish'i indiremeyince), II Unutulan katsayı (K=2,6), III Tutmayan fikirler mezarlığı (8 taş: tekil uzatma, düzeltme geçmişi, güçlü boş hamle RET, LMR 2,25 RET, dar pencere, aynalı ağ −113, 50 hamle ölçeği, çoklu ponder MAÇSIZ), IV Bot bir fare tıklamasıyla dondu (+ oyun sonu tablosuyla üç sorun: beraberlikte ilk hamle, boş dtm ile kaçan tek hamlede mat, DTM/DTZ ve 50 hamle kuralı), V Satranç bilgisi eklemeden +159 Elo.
+- Yazılarda geçen Net 3 verisi: Windows'ta 143,6 M konum (6 Ara veri kontrolü, ≤10 taş ~%35). 50 hamle/DTZ sorunu bir oyunda yaşanmadı, kodda fark edildi; yazı bunu böyle anlatıyor.
+- Profesyonel okuyucu turları (7 Ara gecesi): TR editör, EN editör, dış okur, satranç programcısı (olgu kontrolü), tasarımcı; iki tur, düzeltmeler uygulandı.
+- Yağız kendi yaşadıklarını kendi cümleleriyle anlatacak; bunlar yazılara harmanlanacak.
+- Site: lacivert "gece divanı" + kâğıt okuma yüzeyi, Gloock + Crimson Pro (OFL, kendi sunucumuzdan).
+- PR #1'deki eski blog ve Canva kapakları artık kullanılmıyor.
+- **Sitede ve yazılarda Claude adı geçmeyecek.** Bot hesabının adı metinde geçmez; Yağız kararı (7 Ara): yalnız profil linki verilir (yazı I ve IV, site menüsü).
 
 ## 7. Rakip araştırması (özet)
 
