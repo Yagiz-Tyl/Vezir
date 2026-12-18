@@ -149,13 +149,14 @@ static void go(const char *s) {
   double winc = num_after(s, "winc", 0), binc = num_after(s, "binc", 0);
   int movestogo = (int)num_after(s, "movestogo", 0);
   double movetime = num_after(s, "movetime", -1);
+  double softtime = num_after(s, "softtime", -1); // Vezir'e özel: movetime ile birlikte yumuşak sınır (bot kullanır)
   int depth = (int)num_after(s, "depth", 64);
   double nodes = num_after(s, "nodes", 0);
   int isPonder = strstr(s, " ponder") || !strncmp(s, "go ponder", 9);
   int isInf = strstr(s, "infinite") != 0;
   double rem = white ? wtime : btime, inc = white ? winc : binc;
   double budget, soft = 0;
-  if (movetime > 0) budget = movetime - opt_overhead;
+  if (movetime > 0) { budget = movetime - opt_overhead; if (softtime > 0) soft = softtime - opt_overhead > 1 ? softtime - opt_overhead : 1; }
   else if (rem < 0) budget = 1e18;
   else if (opt_tm_new) time_plan_new(rem, inc, pos_ply, movestogo, &soft, &budget);
   else budget = think_time(rem, inc, pos_ply, movestogo);
@@ -170,7 +171,10 @@ static void go(const char *s) {
   searching = 1;
   pthread_mutex_unlock(&q_mx);
 
+  // Vezir'e özel: "excludemoves m1 m2 ..." (komutun sonunda) kökte aranmayacak hamleler (bot: tabloya göre kaybettirenler, tekrar)
   io_buf[0] = 0;
+  const char *ex = strstr(s, " excludemoves ");
+  if (ex) { strncpy(io_buf, ex + 14, sizeof io_buf - 1); io_buf[sizeof io_buf - 1] = 0; }
   double mt = (isPonder || isInf) ? 1e18 : budget;
   cv_search(mt, depth < 1 ? 1 : depth > 64 ? 64 : depth, nodes, 1);
   char best[16]; strncpy(best, io_buf, sizeof best - 1); best[sizeof best - 1] = 0;

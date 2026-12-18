@@ -1,0 +1,34 @@
+#!/bin/bash
+# Gece UCI kuyruğunun motorlarını derler (Windows .exe, mingw-w64; ağ gömülü).
+#   tools/uci-kuyruk/derle.sh <çıktı-klasörü> [aday-kaynak-klasörü]
+# Çıktı: <çıktı>/motorlar/vezir-<ad>.exe (test, 1 iş parçacığı, TT 2^21 = 32 MB) ve <çıktı>/vezir-uci.exe (bot, TT 2^25 = 512 MB).
+# Aday kaynak klasörü (ör. CONT2/CUTNODE dalının çalışma ağacı) verilirse o dalın bayraklı adayları da derlenir.
+set -e
+OUT=$(realpath -m "$1"); CAND=${2:+$(realpath "$2")}
+ROOT=$(realpath "$(dirname "$0")/../..")
+NET=${NET:-$ROOT/cengine/nets/cv-nnue-512.nnue}
+H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
+CC=${CC:-x86_64-w64-mingw32-gcc}
+ARCH=${ARCH:-x86-64-v3}
+mkdir -p "$OUT/motorlar"
+net_header() { # $1 = cengine klasörü
+  mkdir -p "$1/gen"
+  { echo "static const unsigned char uci_net[] = {"; od -An -v -tu1 "$NET" | awk '{for(i=1;i<=NF;i++) printf "%s,", $i; print ""}'; echo "};"; echo "static const unsigned int uci_net_len = sizeof uci_net;"; } > "$1/gen/uci-net.h"
+}
+build() { # $1 = cengine klasörü, $2 = çıktı, $3 = TT_BITS, sonra ek bayraklar
+  local dir=$1 out=$2 tt=$3; shift 3
+  $CC -O3 -march=$ARCH -DSMP=1 -DSMP_TD_MAX=12 -DTT_BITS=$tt -DNNUE_H=$H -fno-strict-aliasing -static -Wl,--stack,16777216 \
+    "$@" "$dir/uci.c" -o "$out" -lpthread -lm
+  echo "$(basename "$out") $*"
+}
+net_header "$ROOT/cengine"
+build "$ROOT/cengine" "$OUT/vezir-uci.exe" 25
+build "$ROOT/cengine" "$OUT/motorlar/vezir-base.exe" 21
+build "$ROOT/cengine" "$OUT/motorlar/vezir-tmnodes.exe" 21 -DTMNODES=1
+if [ -n "$CAND" ]; then
+  net_header "$CAND/cengine"
+  build "$CAND/cengine" "$OUT/motorlar/vezir-cont2.exe" 21 -DCONT2=1
+  build "$CAND/cengine" "$OUT/motorlar/vezir-cut.exe" 21 -DCUTNODE=1
+  build "$CAND/cengine" "$OUT/motorlar/vezir-tteval.exe" 21 -DTTEVAL=1
+  build "$CAND/cengine" "$OUT/motorlar/vezir-nmptt.exe" 21 -DNMP_TT=1
+fi

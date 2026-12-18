@@ -70,6 +70,11 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef CHK_EXT_D
 #define CHK_EXT_D 1000
 #endif
+// Düğüm paylı süre yönetimi (ADAY, varsayılan KAPALI): yumuşak sınır, en iyi kök hamlenin aldığı düğüm payına ve
+// en iyi hamlenin kaç derinliktir değişmediğine göre ölçeklenir (en iyi hamle belirginse erken, kararsızsa geç durulur).
+#ifndef TMNODES
+#define TMNODES 0
+#endif
 #ifndef LMR_HIST_DIV
 #define LMR_HIST_DIV 6000
 #endif
@@ -146,6 +151,9 @@ static Pos stk[MAX_PLY + 8];
 static int skip_move[MAX_PLY + 8];
 static int16_t corr_t[2][16384];
 static U64 keys[2048 + MAX_PLY + 8];
+#endif
+#if TMNODES
+static TLS double root_nodes[64 * 64]; // kökte her hamlenin (kaynak*64+hedef) altında aranan düğüm (yalnız ana iş parçacığı kullanır)
 #endif
 static TLS int sp = 0; // keys[0..sp-1]: önceki konumların anahtarları (oyun geçmişi + arama yolu)
 
@@ -552,6 +560,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     mv_pc[ply + 1] = (uint8_t)mPc;
     mv_to[ply + 1] = (uint8_t)mTo;
     push_key(pos);
+#if TMNODES
+    double rootN0 = s_nodes;
+#endif
     int score;
     if (legal == 1) {
       score = -negamax(depth - 1 + ext, -beta, -alpha, ply + 1, 1, givesCheck);
@@ -571,6 +582,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       if (score > alpha && score < beta) score = -negamax(depth - 1, -beta, -alpha, ply + 1, 1, givesCheck);
     }
     sp--;
+#if TMNODES
+    if (ply == 0) root_nodes[M_FROM(m) * 64 + M_TO(m)] += s_nodes - rootN0;
+#endif
     if (s_stopped) return 0;
 
     if (score > bestScore) {
@@ -653,6 +667,10 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
   if (nl == 0) return 0;
   int lines = multipv < 1 ? 1 : multipv > nl ? nl : multipv;
   int bestmove = legalM[0], prevScore = 0;
+#if TMNODES
+  MEMSET(root_nodes, 0, sizeof root_nodes);
+  int stableDepths = 0, lastBest = 0;
+#endif
   for (int depth = 1 + (s_tid & 1); depth <= maxDepth && depth < MAX_PLY - 8; depth++) {
     n_multi_excl = 0;
     for (int k = 0; k < lines; k++) {
@@ -692,7 +710,21 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
     if (s_stopped) break;
     s_completed = depth; s_last_depth = depth;
     if (host_now() >= (s_deadline < ext_deadline ? s_deadline : ext_deadline) || s_nodes >= s_node_limit || ext_stop) break;
+#if TMNODES
+    if (bestmove == lastBest) stableDepths++; else { stableDepths = 0; lastBest = bestmove; }
+    if (s_tid == 0 && ext_soft_ms > 0) {
+      double soft = ext_soft_ms;
+      if (depth >= 8 && s_nodes > 0) {
+        double frac = root_nodes[M_FROM(bestmove) * 64 + M_TO(bestmove)] / s_nodes;
+        double ns = (1.5 - frac) * 1.35; if (ns < 0.6) ns = 0.6; if (ns > 1.9) ns = 1.9;
+        static const double STAB[5] = {1.5, 1.2, 1.05, 0.95, 0.85};
+        soft *= ns * STAB[stableDepths < 4 ? stableDepths : 4];
+      }
+      if (host_now() - s_start >= soft) break;
+    }
+#else
     if (s_tid == 0 && ext_soft_ms > 0 && host_now() - s_start >= ext_soft_ms) break;
+#endif
   }
   if (!in_list(legalM, nl, bestmove)) bestmove = legalM[0];
   return bestmove;

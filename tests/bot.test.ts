@@ -121,6 +121,65 @@ test('puan farkına göre contempt: varsayılan kapalı, açıkken farkla orant�
   assert.equal(contemptFor(120_000, 20_000, 163, 10), 40, 'süre baskısı önce gelir');
 });
 
+test('erken beraberlik: yalnız güçlü rakibe karşı, 15–30. hamle, son iki değerlendirme eşit', async () => {
+  const { earlyDrawOk } = await import('../bot/lichess-bot.ts');
+  assert.equal(earlyDrawOk(-150, 20, [5, -10]), true);
+  assert.equal(earlyDrawOk(-99, 20, [5, -10]), false, 'rakip 100 puandan az güçlü');
+  assert.equal(earlyDrawOk(150, 20, [0, 0]), false, 'zayıf rakip');
+  assert.equal(earlyDrawOk(0, 20, [0, 0]), false, 'puan bilinmiyor');
+  assert.equal(earlyDrawOk(-150, 14, [0, 0]), false, '15. hamleden önce');
+  assert.equal(earlyDrawOk(-150, 31, [0, 0]), false, '30. hamleden sonra');
+  assert.equal(earlyDrawOk(-150, 20, [40, 0, 5]), true, 'yalnız son ikisi sayılır');
+  assert.equal(earlyDrawOk(-150, 20, [0, 16]), false, '|cp| 15ten büyük');
+  assert.equal(earlyDrawOk(-150, 20, [0, null]), false, 'kitap/tablo hamlesi');
+  assert.equal(earlyDrawOk(-150, 20, [0, 'M5']), false, 'mat');
+  assert.equal(earlyDrawOk(-150, 20, [0]), false, 'tek değerlendirme yetmez');
+});
+
+test('yerel UCI motoru: info satırı, go satırı ve exe yolu', async () => {
+  const { parseUciInfo, uciGoLine, uciEnginePath } = await import('../bot/lichess-bot.ts');
+  assert.deepEqual(parseUciInfo('info depth 14 score cp -11 nodes 4 time 2 nps 9 pv e7e6 d2d4'), { depth: 14, cp: -11, pv: ['e7e6', 'd2d4'] });
+  assert.deepEqual(parseUciInfo('info depth 9 score mate -3 nodes 1 time 1 nps 1 pv a1a2'), { depth: 9, cp: 'M-3', pv: ['a1a2'] });
+  assert.equal(parseUciInfo('info string merhaba'), null);
+  assert.equal(uciGoLine({ ms: 1234.4 }), 'go movetime 1234');
+  assert.equal(uciGoLine({ ms: 2000, soft: 700, exclude: ['e2e4', 'd2d4'] }), 'go movetime 2000 softtime 700 excludemoves e2e4 d2d4');
+  assert.equal(uciEnginePath('0'), null);
+  assert.equal(uciEnginePath('/yok/boyle/bir/dosya'), null);
+  assert.equal(uciEnginePath(undefined, '/tmp/vezir-bos-klasor-yok'), null);
+});
+
+const UCI_EXE = new URL('../cengine/dist/vezir-uci', import.meta.url).pathname;
+test('yerel UCI motoru: arama, kök dışlama, ponder durdurma (cengine/build-uci.sh derlemesi gerekir)', { skip: !(await import('node:fs')).existsSync(UCI_EXE) }, async () => {
+  const { UciGameEngine } = await import('../bot/lichess-bot.ts');
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const e = new UciGameEngine(UCI_EXE);
+  try {
+    const r = await e.search({ fen: START, moves: ['e2e4'], ms: 400 });
+    assert.ok(r.bestmove && /^[a-h][1-8][a-h][1-8]/.test(r.bestmove), String(r.bestmove));
+    assert.ok(r.depth > 3 && typeof r.cp === 'number');
+    assert.equal(r.pv[0], r.bestmove);
+    const ex = await e.search({ fen: START, moves: ['e2e4'], ms: 300, exclude: [r.bestmove!] });
+    assert.ok(ex.bestmove && ex.bestmove !== r.bestmove, `dışlanan hamle oynanmamalı: ${ex.bestmove}`);
+    // Ponder: çok uzun bütçeyle başlar, stopAt ile erken biter; sıradaki arama ondan sonra çalışır
+    const t0 = Date.now();
+    const p = e.start({ fen: START, moves: [], ms: 10 * 60_000 });
+    const next = e.start({ fen: START, moves: ['d2d4'], ms: 200 });
+    setTimeout(() => e.stopAt(p.id, Date.now() + 100), 200);
+    const pr = await p.done;
+    assert.ok(pr.bestmove, 'ponder sonucu');
+    assert.ok(Date.now() - t0 < 3000, `ponder geç durdu: ${Date.now() - t0} ms`);
+    const nr = await next.done;
+    assert.ok(nr.bestmove && nr.id === next.id);
+    // Başlamadan iptal edilen ponder hemen boş döner
+    const busy = e.start({ fen: START, moves: ['c2c4'], ms: 300 });
+    const q = e.start({ fen: START, moves: ['g1f3'], ms: 10 * 60_000 });
+    e.stopAt(q.id, 0);
+    await busy.done;
+    const qr = await q.done;
+    assert.equal(qr.bestmove, null);
+  } finally { e.close(); }
+});
+
 test('iletişim adı: tek ayardan, geçersiz ad yok sayılır, oyun sonu mesajı 140 karakteri aşmaz', async () => {
   const { contactName, goodbyeText, profileText, greetingText, CONTACT } = await import('../bot/lichess-bot.ts');
   assert.equal(contactName('@VezirDev'), 'VezirDev');
