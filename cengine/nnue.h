@@ -160,21 +160,33 @@ static int nnue_eval_acc(i16 acc[2][NNUE_H], int side, int npieces) {
   return (int)(out * NNUE_SCALE / (NNUE_QA * NNUE_QB));
 }
 #elif NN_AVX2
-static int nnue_eval_acc(i16 acc[2][NNUE_H], int side) {
+// Skaler yolla bit bit aynı: 32 bit toplam (sarmalar dahil), SCReLU'da (int16)(v·w)·v (mullo düşük 16 bit = int16 dönüşümü)
+static int nnue_eval_acc(i16 acc[2][NNUE_H], int side, int npieces) {
+  const int ob = nn_out_bucket(npieces);
+  const i16 *w2 = NN_W2 + ob * 2 * NNUE_H;
   const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi16(NNUE_QA);
   __m256i s0 = _mm256_setzero_si256(), s1 = _mm256_setzero_si256();
   const i16 *us = acc[side], *them = acc[side ^ 1];
   for (int i = 0; i < NNUE_H; i += 16) {
     __m256i a = _mm256_min_epi16(_mm256_max_epi16(NN_LD(us + i), zero), qa);
     __m256i b = _mm256_min_epi16(_mm256_max_epi16(NN_LD(them + i), zero), qa);
-    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(a, NN_LD(NN_W2 + i)));
-    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(b, NN_LD(NN_W2 + NNUE_H + i)));
+#if NNUE_ACT == 1
+    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(_mm256_mullo_epi16(a, NN_LD(w2 + i)), a));
+    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(_mm256_mullo_epi16(b, NN_LD(w2 + NNUE_H + i)), b));
+#else
+    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(a, NN_LD(w2 + i)));
+    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(b, NN_LD(w2 + NNUE_H + i)));
+#endif
   }
   __m256i s = _mm256_add_epi32(s0, s1);
   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
-  int64_t out = (int64_t)_mm_cvtsi128_si32(h) + NN_B2;
+  int64_t s64 = (int32_t)_mm_cvtsi128_si32(h);
+#if NNUE_ACT == 1
+  s64 /= NNUE_QA;
+#endif
+  int64_t out = s64 + NN_B2[ob];
   return (int)(out * NNUE_SCALE / (NNUE_QA * NNUE_QB));
 }
 #else

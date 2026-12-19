@@ -52,6 +52,34 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef TMNODES
 #define TMNODES 0
 #endif
+// 19 Ara adayları (kaybettiğimiz botlardan; notlar/kayip-rakip-dersleri-2026-12-19.md). Hepsi varsayılan KAPALI.
+// REP3: oyun geçmişindeki (kökten önceki ya da kökteki) konum ancak ÜÇÜNCÜ kez gelirse beraberlik; arama içindeki
+//   tekrar hemen. Eskisi: tek tekrar = beraberlik → iki tarafın taş gezdirdiği konumlarda sahte 0 (A1wUM2G5, Bsn0X0rZ, XTwoGAfh).
+#ifndef REP3
+#define REP3 0
+#endif
+// TM2: yumuşak sınır her iterasyon sonunda 5 çarpanla ölçeklenir (en iyi hamlenin düğüm payı, en iyi hamle kaç derinliktir
+//   aynı, puan kaç derinliktir oynamıyor, önceki hamleye göre puan düşüşü, bu derinlikte en iyi hamle kaç kez değişti).
+//   Taban plan (uci.c / bot) hamle sayısıyla büyüyen pay kullanır. TMNODES'un yerine geçer.
+#ifndef TM2
+#define TM2 0
+#endif
+// QSPLUS: quiescence'ta TT hamlesi önce, en çok QS_MC hamle (şah yokken), fail-high ortalaması ((puan+beta)/2),
+//   kazançsız almalarda futility (duruş + QS_FUT <= alfa ve SEE <= 0 ise atla).
+#ifndef QSPLUS
+#define QSPLUS 0
+#endif
+#ifndef QS_MC
+#define QS_MC 3
+#endif
+#ifndef QS_FUT
+#define QS_FUT 150
+#endif
+// LMRDS: azaltılmış arama alfayı geçince tam derinlik yerine "daha derin / daha sığ" yeniden arama
+#ifndef LMRDS
+#define LMRDS 0
+#endif
+#define ROOTNODES (TMNODES || TM2)
 // Ters futility: pay 80/60 SPRT KABUL (+11,9 ± 7,8, 16 Ara; eski 110/85). Derinlik 8 + pay 90/70 karar yok (+6,4).
 #ifndef RFP_DEPTH
 #define RFP_DEPTH 6
@@ -152,10 +180,15 @@ static int skip_move[MAX_PLY + 8];
 static int16_t corr_t[2][16384];
 static U64 keys[2048 + MAX_PLY + 8];
 #endif
-#if TMNODES
+#if ROOTNODES
 static TLS double root_nodes[64 * 64]; // kökte her hamlenin (kaynak*64+hedef) altında aranan düğüm (yalnız ana iş parçacığı kullanır)
 #endif
 static TLS int sp = 0; // keys[0..sp-1]: önceki konumların anahtarları (oyun geçmişi + arama yolu)
+static TLS int root_sp = 0; // keys[root_sp] = kök konum (kökten sonra aranan konumlar daha büyük indislerde)
+#if TM2
+static TLS int bm_changes = 0; // bu derinlikte kökte en iyi hamlenin değişme sayısı
+static int tm_prev_score = 0, tm_prev_valid = 0; // önceki aramanın (bir önceki hamlemizin) son puanı; yalnız ana iş parçacığı
+#endif
 
 static TLS double s_nodes, s_node_limit, s_deadline, s_start;
 static TLS int s_stopped, s_completed;
@@ -252,8 +285,15 @@ static inline void check_time(void) {
 
 static int is_rep(const Pos *p) {
   int limit = sp - p->half; if (limit < 0) limit = 0;
+#if REP3
+  int cnt = 0;
+  for (int j = sp - 2; j >= limit; j -= 2)
+    if (keys[j] == p->key) { if (j > root_sp || ++cnt >= 2) return 1; }
+  return 0;
+#else
   for (int j = sp - 2; j >= limit; j -= 2) if (keys[j] == p->key) return 1;
   return 0;
+#endif
 }
 
 static int see(const Pos *p, int m) {
@@ -342,7 +382,11 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   if (!inCheck) {
     int te = qHit ? e->eval : NO_EVAL;
     stand = te != NO_EVAL ? te : eval_cached(pos);
+#if QSPLUS
+    if (stand >= beta) return iabs(stand) < MATE - MAX_PLY && iabs(beta) < MATE - MAX_PLY ? (stand + beta) / 2 : stand;
+#else
     if (stand >= beta) return stand;
+#endif
     if (stand > alpha) alpha = stand;
   }
   int *moves = mbuf[ply], *scores = sbuf[ply];
@@ -354,6 +398,9 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
       int victim = (fl & F_EP) ? PAWN : (b[M_TO(m)] & 7);
       scores[i] = victim * 16 - (b[M_FROM(m)] & 7) + (M_PROMO(m) ? 100 : 0) + 1000;
     } else scores[i] = M_PROMO(m) ? 900 : 0;
+#if QSPLUS
+    if (qHit && m == e->move) scores[i] += 1000000;
+#endif
   }
   int legal = 0, best = inCheck ? -INF : stand;
   // Şah durumu yalnız qd < 6'da biliniyor; bilinmiyorsa her hamle tam yasallık testinden geçer
@@ -368,6 +415,10 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
       int victim = (fl & F_EP) ? PAWN : (b[M_TO(m)] & 7);
       if (!promo && stand + SEE_VAL[victim] + 200 < alpha) continue;
       if (!promo && victim < (b[M_FROM(m)] & 7) && see(pos, m) < 0) continue;
+#if QSPLUS
+      if (legal >= QS_MC && best > -MATE + MAX_PLY) break;
+      if (!promo && stand + QS_FUT <= alpha && see(pos, m) < 1) continue;
+#endif
     }
     int qfl = M_FLAGS(m), qfrom = M_FROM(m);
     if (inCheck || (b[qfrom] & 7) == KING || (qfl & F_EP) || (qpinned & BIT(qfrom))) { if (!make_move_lx(pos, &stk[ply + 1], m, 1)) continue; }
@@ -379,7 +430,11 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
     sp--;
     if (s_stopped) return 0;
     if (s > best) best = s;
+#if QSPLUS
+    if (s > alpha) { alpha = s; if (s >= beta) return iabs(s) < MATE - MAX_PLY && iabs(beta) < MATE - MAX_PLY ? (s + beta) / 2 : s; }
+#else
     if (s > alpha) { alpha = s; if (s >= beta) return s; }
+#endif
   }
   if (inCheck && legal == 0) return -MATE + ply;
   int res = best > alpha ? best : alpha;
@@ -560,7 +615,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     mv_pc[ply + 1] = (uint8_t)mPc;
     mv_to[ply + 1] = (uint8_t)mTo;
     push_key(pos);
-#if TMNODES
+#if ROOTNODES
     double rootN0 = s_nodes;
 #endif
     int score;
@@ -578,11 +633,20 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         if (r > depth - 2) r = depth - 2;
       }
       score = -negamax(depth - 1 - r, -alpha - 1, -alpha, ply + 1, 1, givesCheck);
+#if LMRDS
+      if (score > alpha && r > 0) {
+        int nd = depth - 1;
+        if (score > bestScore + 50 + 2 * nd) nd++;
+        else if (score < bestScore + 9) nd--;
+        if (nd > depth - 1 - r) score = -negamax(nd, -alpha - 1, -alpha, ply + 1, 1, givesCheck);
+      }
+#else
       if (score > alpha && r > 0) score = -negamax(depth - 1, -alpha - 1, -alpha, ply + 1, 1, givesCheck);
+#endif
       if (score > alpha && score < beta) score = -negamax(depth - 1, -beta, -alpha, ply + 1, 1, givesCheck);
     }
     sp--;
-#if TMNODES
+#if ROOTNODES
     if (ply == 0) root_nodes[M_FROM(m) * 64 + M_TO(m)] += s_nodes - rootN0;
 #endif
     if (s_stopped) return 0;
@@ -591,6 +655,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       bestScore = score;
       bestMove = m;
       if (score > alpha) {
+#if TM2
+        if (ply == 0 && legal > 1) bm_changes++;
+#endif
         alpha = score;
         int base = ply * MAX_PLY;
         pv_table[base + ply] = m;
@@ -650,6 +717,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 static TLS int s_last_depth, s_best_score;
 static int search_root(const Pos *root, double movetime, int maxDepth, double maxNodes, int multipv) {
   stk[0] = *root;
+  root_sp = sp;
   if (s_tid == 0) tt_gen++;
   s_nodes = 0; s_stopped = 0; s_completed = 0;
   s_start = host_now();
@@ -667,12 +735,20 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
   if (nl == 0) return 0;
   int lines = multipv < 1 ? 1 : multipv > nl ? nl : multipv;
   int bestmove = legalM[0], prevScore = 0;
-#if TMNODES
+#if ROOTNODES
   MEMSET(root_nodes, 0, sizeof root_nodes);
+#endif
+#if TMNODES
   int stableDepths = 0, lastBest = 0;
+#endif
+#if TM2
+  int pvStab = 0, evStab = 0, tmLastBest = 0, tmAvg = tm_prev_valid ? tm_prev_score : 0, tmHave = 0;
 #endif
   for (int depth = 1 + (s_tid & 1); depth <= maxDepth && depth < MAX_PLY - 8; depth++) {
     n_multi_excl = 0;
+#if TM2
+    bm_changes = 0;
+#endif
     for (int k = 0; k < lines; k++) {
       int alpha = -INF, beta = INF, delta = 20;
       int useWindow = k == 0 && lines == 1 && depth >= 5 && iabs(prevScore) < MATE - 400;
@@ -722,10 +798,33 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
       }
       if (host_now() - s_start >= soft) break;
     }
+#elif TM2
+    if (s_tid == 0) {
+      // Çarpanlar Reckless'in yayımlanmış süre yönetimi biçiminde (kendi yazımımız): kararlıysa erken, kararsızsa geç dur
+      if (tmHave && iabs(s_best_score - tmAvg) < 12) evStab++; else evStab = 0;
+      tmAvg = tmHave ? (tmAvg + s_best_score) / 2 : s_best_score;
+      if (tmHave && bestmove == tmLastBest) pvStab++; else pvStab = 0;
+      tmLastBest = bestmove; tmHave = 1;
+      if (ext_soft_ms > 0) {
+        double frac = s_nodes > 0 ? root_nodes[M_FROM(bestmove) * 64 + M_TO(bestmove)] / s_nodes : 0.5;
+        double fN = 3.18 - 2.65 * frac; if (fN < 0.55) fN = 0.55;
+        double diff = tm_prev_valid ? (double)(tm_prev_score - s_best_score) : 0;
+        double fT = 0.74 + 0.048 * diff; if (fT < 0.72) fT = 0.72; if (fT > 1.40) fT = 1.40;
+        double fP = 1.29 - 0.044 * pvStab; if (fP < 0.72) fP = 0.72;
+        double fE = 1.27 - 0.042 * evStab; if (fE < 0.86) fE = 0.86;
+        static const double L1P[9] = {0, 0.223, 0.405, 0.560, 0.693, 0.811, 0.916, 1.012, 1.099}; // log(1 + 0.25·k)
+        double fB = 1.15 + L1P[bm_changes < 8 ? bm_changes : 8];
+        double mult = fN * fT * fP * fE * fB; if (mult > 2.5) mult = 2.5;
+        if (host_now() - s_start >= ext_soft_ms * mult) break;
+      }
+    }
 #else
     if (s_tid == 0 && ext_soft_ms > 0 && host_now() - s_start >= ext_soft_ms) break;
 #endif
   }
+#if TM2
+  if (s_tid == 0 && s_completed >= 1) { tm_prev_score = s_best_score; tm_prev_valid = 1; }
+#endif
   if (!in_list(legalM, nl, bestmove)) bestmove = legalM[0];
   return bestmove;
 }

@@ -121,6 +121,27 @@ static double think_time(double remaining, double inc, int ply, int movestogo) {
   if (remaining < 20000) { double t2 = remaining / 40 + inc * 0.5 - opt_overhead; if (t2 < t) t = t2; }
   return t < 10 ? 10 : t;
 }
+#if TM2
+#include <math.h>
+/**
+ * TM2 süre planı (bottaki timePlan "tm2" ile aynı): yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i,
+ * 20.'de ~%3,7, 40.'ta ~%5), arama bunu iterasyon sonunda 0,4–2,5 kat ölçekler (search.h TM2). Artışsız oyunda ufuk
+ * 30 + hamle/2 hamle. Sert sınır yumuşağın en çok 3 katı ve kalan sürenin en çok %40'ı.
+ */
+static void time_plan_new(double remaining, double inc, int ply, int movestogo, double *soft, double *hard) {
+  double avail = remaining - opt_overhead; if (avail < 1) avail = 1;
+  double fm = ply / 2 + 1;
+  double s = (0.0594 - 0.0492 * exp(-0.0386 * fm)) * avail + 0.75 * inc;
+  if (movestogo > 0) { double c = avail / (movestogo + 1) + 0.75 * inc; if (c < s || movestogo <= 2) s = c; }
+  if (inc <= 0) { double c = avail / (30 + fm / 2); if (c < s) s = c; }
+  double h = avail * (movestogo == 1 ? 0.8 : 0.4);
+  if (h > s * 3) h = s * 3; // iterasyon taşmasını sınırla (çarpan en çok 2,5)
+  if (s > avail * 0.4) s = avail * 0.4;
+  if (s < 10) s = 10;
+  if (h < s) h = s;
+  *soft = s; *hard = h;
+}
+#else
 /** Yeni süre planı (bottaki timePlan "new" ile aynı): yumuşak sınır + sert sınır. */
 static void time_plan_new(double remaining, double inc, int ply, int movestogo, double *soft, double *hard) {
   double movesLeft = 35 - ply / 5; if (movesLeft < 20) movesLeft = 20;
@@ -134,6 +155,7 @@ static void time_plan_new(double remaining, double inc, int ply, int movestogo, 
   if (s > h) s = h;
   *soft = s; *hard = h;
 }
+#endif
 
 static double num_after(const char *s, const char *key, double def) {
   size_t n = strlen(key);

@@ -238,3 +238,19 @@ test('iletişim adı: tek ayardan, geçersiz ad yok sayılır, oyun sonu mesajı
   assert.ok(!/https?:\/\//.test(long), 'sohbette link yok (Lichess siler)');
   assert.ok(profileText('VezirDev').includes('message @VezirDev'));
 });
+
+test('tm2 süre planı: açılışta az, oyun ilerledikçe çok; artışsızda tavan; ponder isabetinde süre tam sayılır', async () => {
+  const { timePlanTm2, ponderHitExtra } = await import('../bot/lichess-bot.ts');
+  const early = timePlanTm2(120_000, 1_000, 2, 150), mid = timePlanTm2(120_000, 1_000, 60, 150);
+  assert.ok(early.soft < mid.soft, `${early.soft} < ${mid.soft}`);
+  assert.ok(early.soft < 120_000 * 0.02 + 1000, 'açılışta kalanın ~%1\'i + artış');
+  for (const [rem, inc, ply] of [[60_000, 0, 10], [60_000, 0, 120], [3_000, 0, 150], [5_000, 1_000, 80], [180_000, 2_000, 40]]) {
+    const q = timePlanTm2(rem, inc, ply, 150);
+    assert.ok(q.soft >= 10 && q.soft <= q.hard, JSON.stringify(q));
+    assert.ok(q.hard <= Math.max(10, (rem - 150) * 0.4) + 1, `sert sınır kalanın %40'ını aşmaz ${JSON.stringify(q)}`);
+    assert.ok(q.hard <= q.soft * 3 + 3);
+  }
+  assert.equal(ponderHitExtra(1000, 5000, 'tm2'), 30);
+  assert.equal(ponderHitExtra(1000, 300, 'tm2'), 700);
+});
+

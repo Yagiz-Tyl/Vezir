@@ -178,8 +178,26 @@ export function thinkTime(remainingMs: number, incMs: number, ply: number, overh
  * geçince yeni iterasyona başlanmaz, sert sınır yalnız uzayan son iterasyonu keser (daha çok süre, daha az yarım iterasyon).
  * BOT_TM ile seçilir (varsayılan new: 6 Ara 2026 UCI maçı 1+0.1, 140 oyun, +159 ± 49 Elo, SPRT KABUL; BOT_TM=old eskisi).
  */
-export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : 'new';
+export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_TM === 'tm2' ? 'tm2' : 'new';
+/**
+ * "tm2" (aday, BOT_TM=tm2; motor -DTM2=1 ile derlenmiş olmalı): cengine/uci.c time_plan_new (TM2) ile aynı formül.
+ * Yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i, 20.'de ~%3,7, 40.'ta ~%5) + artışın %75'i; motor bunu
+ * her iterasyon sonunda kararlılığa göre 0,4–2,5 kat ölçekler. Artışsız oyunda ufuk 30 + hamle/2; sert sınır yumuşağın
+ * en çok 3 katı ve kalan sürenin en çok %40'ı. Gerekçe: güçlü rakiplere karşı 40. hamlede saatimizin %20'si
+ * kalıyordu (onlarınki %50–70) ve yenilgiler 46. hamleden sonra az saatte geldi (notlar/kayip-rakip-dersleri-2026-12-19.md).
+ */
+export function timePlanTm2(remainingMs: number, incMs: number, ply: number, overheadMs = 300): { soft: number; hard: number } {
+  const avail = Math.max(1, remainingMs - overheadMs);
+  const fm = Math.floor(ply / 2) + 1;
+  let soft = (0.0594 - 0.0492 * Math.exp(-0.0386 * fm)) * avail + 0.75 * incMs;
+  if (incMs <= 0) soft = Math.min(soft, avail / (30 + fm / 2));
+  let hard = Math.min(avail * 0.4, soft * 3);
+  soft = Math.max(10, Math.min(soft, avail * 0.4));
+  hard = Math.max(soft, hard);
+  return { soft: Math.floor(soft), hard: Math.floor(hard) };
+}
 export function timePlan(remainingMs: number, incMs: number, ply: number, overheadMs = 300, mode = TIME_MODE): { soft: number; hard: number } {
+  if (mode === 'tm2') return timePlanTm2(remainingMs, incMs, ply, overheadMs);
   if (mode !== 'new') return { soft: 0, hard: thinkTime(remainingMs, incMs, ply, overheadMs) };
   const movesLeft = Math.max(20, 35 - Math.floor(ply / 5));
   let soft = remainingMs / movesLeft + incMs * 0.8 - overheadMs;
@@ -581,8 +599,10 @@ const PONDER_MAX_MS = 10 * 60_000;
  * Ponder isabetinde bu hamle için ne kadar daha düşünülür: normal bütçeden önceden düşünülen süre düşülür,
  * ama en az bütçenin %20'si (arama zaten derin; kalan süre saate kalır).
  */
-export function ponderHitExtra(budgetMs: number, ponderedMs: number): number {
-  return Math.max(Math.round(budgetMs * 0.2), Math.min(budgetMs, budgetMs - ponderedMs));
+export function ponderHitExtra(budgetMs: number, ponderedMs: number, mode = TIME_MODE): number {
+  // tm2: önceden düşünülen süre tamamen sayılır, en az 30 ms (IronRook PonderKeep: 1+0'da süre kaybı 41 → 0, +7,5 Elo)
+  const floor = mode === 'tm2' ? 30 : Math.round(budgetMs * 0.2);
+  return Math.max(floor, Math.min(budgetMs, budgetMs - ponderedMs));
 }
 let ponderHits = 0, ponderTries = 0;
 
