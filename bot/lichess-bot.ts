@@ -944,6 +944,7 @@ async function playGame(gameId: string): Promise<void> {
             myColor = o.white?.id === botId ? 0 : 1;
             const opp = myColor === 0 ? o.black : o.white;
             oppIsBot = !opp || opp.title === 'BOT' || !!opp.aiLevel;
+            if (opp?.title === 'BOT') noteVsBotGame(gameId);
             startFen = !o.initialFen || o.initialFen === 'startpos' ? START_FEN : o.initialFen;
             names = { white: o.white?.name ?? o.white?.id ?? '?', black: o.black?.name ?? o.black?.id ?? '?' };
         const mine = Number((myColor === 0 ? o.white : o.black)?.rating), theirs = Number(opp?.rating);
@@ -1018,8 +1019,40 @@ function cancelPending(why: string): void {
 // BOT_UNTIL (ör. 2026-12-18T15:10:00+03:00): bu saatten sonra yeni oyun yok; süren oyun bitince bot kapanır.
 const UNTIL_MS = process.env.BOT_UNTIL ? Date.parse(process.env.BOT_UNTIL) : NaN;
 const pastUntil = (now = Date.now()): boolean => Number.isFinite(UNTIL_MS) && now >= UNTIL_MS;
+// ------------------------------------------------------------------ Günlük bot-bot oyun sınırı
+// Son 24 saatte bota karşı en çok BOT_DAILY_BOT_GAMES oyun (varsayılan 100; 0 kapatır). Dolunca botlardan gelen davetler
+// "later" ile reddedilir, kendi davetlerimiz durur; ilk oyunun üstünden 24 saat geçince yer açılır. İnsanlara sınır yok.
+// (Yağız, 18 Ara: Goldfish-Engine gibi; Lichess de onu "100 games against other bots today, please wait until …" diye kesiyordu.)
+// Sayaç dosyada tutulur (bot yeniden açılınca sıfırlanmasın).
+export const DAILY_BOT_GAMES = Number(process.env.BOT_DAILY_BOT_GAMES ?? 100);
+const VSBOT_FILE = process.env.BOT_VSBOT_FILE ?? path.join(HERE, 'bot-botlara-karsi.json');
+const DAY_MS = 86_400_000;
+/** Sınır doluysa yerin açılacağı an (ms), değilse null. starts: bota karşı oyunların başlangıç anları. */
+export function vsBotWaitUntil(starts: number[], now: number, limit = DAILY_BOT_GAMES): number | null {
+  if (!(limit > 0)) return null;
+  const recent = starts.filter((t) => now - t < DAY_MS).sort((a, b) => a - b);
+  return recent.length < limit ? null : recent[recent.length - limit] + DAY_MS;
+}
+let vsBotGames: { id: string; at: number }[] = (() => {
+  try {
+    const j = JSON.parse(readFileSync(VSBOT_FILE, 'utf8'));
+    return Array.isArray(j) ? j.filter((g) => g && typeof g.id === 'string' && Number.isFinite(g.at)) : [];
+  } catch { return []; }
+})();
+const vsBotWait = (now = Date.now()): number | null => vsBotWaitUntil(vsBotGames.map((g) => g.at), now);
+function noteVsBotGame(id: string): void {
+  if (vsBotGames.some((g) => g.id === id)) return; // akış yeniden bağlanınca gameFull yine gelir
+  const now = Date.now();
+  vsBotGames = [...vsBotGames.filter((g) => now - g.at < DAY_MS), { id, at: now }];
+  try { writeFileSync(VSBOT_FILE, JSON.stringify(vsBotGames)); } catch { /* yok say */ }
+  const until = vsBotWait(now);
+  if (until) log(`günlük bot oyunu sınırı doldu (son 24 saatte ${DAILY_BOT_GAMES} oyun): botlardan gelen davetler ${new Date(until).toLocaleString('tr-TR')} saatine kadar reddedilecek, kendi davetlerimiz duruyor`);
+}
+const fmtUntil = (t: number) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
 function declineReason(c: Record<string, any>): string | null {
   if (pastUntil()) return 'later';
+  if (c.challenger?.title === 'BOT' && vsBotWait()) return 'later';
   if (c.variant?.key !== 'standard') return 'standard';
   if (!SPEEDS.has(c.speed)) return c.speed === 'correspondence' ? 'timeControl' : 'tooFast';
   if (c.speed === 'bullet' && MIN_BULLET_INC > 0 && (Number(c.timeControl?.increment) || 0) < MIN_BULLET_INC) return 'timeControl';
@@ -1033,7 +1066,8 @@ async function onEvent(e: Record<string, any>): Promise<void> {
     if (c.challenger?.id === botId) return; // kendi gönderdiğimiz
     const reason = declineReason(c);
     if (reason) {
-      log(`meydan okuma ${c.id} (${c.challenger?.name}, ${c.speed}) reddedildi: ${reason}`);
+      const until = reason === 'later' && c.challenger?.title === 'BOT' ? vsBotWait() : null;
+      log(`meydan okuma ${c.id} (${c.challenger?.name}, ${c.speed}) reddedildi: ${reason}${until ? ` (günlük ${DAILY_BOT_GAMES} bot oyunu doldu, ${fmtUntil(until)}'e kadar)` : ''}`);
       await api('POST', `/api/challenge/${c.id}/decline`, { reason });
     } else {
       // Gelen davet önceliklidir: bekleyen kendi davetimiz varsa geri çekilir (iki oyun aynı anda başlamasın)
@@ -1132,6 +1166,12 @@ async function autoTickInner(): Promise<void> {
   const now = Date.now();
   if (pastUntil(now)) { if (pending) cancelPending('bitiş saati geldi'); return; }
   if (now < autoPausedUntil || now < pausedUntil) return;
+  const vsBotUntil = vsBotWait(now);
+  if (vsBotUntil) {
+    if (pending) cancelPending('günlük bot oyunu sınırı doldu');
+    if (now - capLoggedAt > 30 * 60_000) { capLoggedAt = now; log(`günlük bot oyunu sınırı dolu (${DAILY_BOT_GAMES}/24 sa): yeni davet ${fmtUntil(vsBotUntil)}'den sonra`); }
+    return;
+  }
   if (slotsUsed(now) >= MAX_GAMES) { if (pending) cancelPending('yer doldu'); return; }
   if (pending && now - pending.at < PENDING_MS) return;
   if (pending) { declinedAt.set(pending.target, now); cancelPending(`${Math.round(PENDING_MS / 1000)} sn cevap gelmedi`); } // cevapsız kaldı

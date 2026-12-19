@@ -166,6 +166,16 @@ test('saat beraberliği: tablo beraberlikte saatte gerideyken, ya da artışsız
   assert.equal(tbTimeoutMs(7_000, 2_000), 350);
 });
 
+test('günlük bot-bot oyun sınırı: son 24 saatte sınır kadar oyun varsa yer, en eskisinin üstünden 24 saat geçince açılır', async () => {
+  const { vsBotWaitUntil } = await import('../bot/lichess-bot.ts');
+  const H = 3_600_000, now = 100 * H;
+  assert.equal(vsBotWaitUntil([now - 5 * H, now - H], now, 3), null, 'sınırın altında');
+  assert.equal(vsBotWaitUntil([now - 25 * H, now - 5 * H, now - H], now, 3), null, '24 saatten eski sayılmaz');
+  assert.equal(vsBotWaitUntil([now - H, now - 5 * H, now - 2 * H], now, 3), now - 5 * H + 24 * H, 'en eski taze oyun + 24 saat');
+  assert.equal(vsBotWaitUntil([now - 6 * H, now - 5 * H, now - 2 * H, now - H], now, 3), now - 5 * H + 24 * H, 'fazlası varsa sınırı aşan kadar beklenir');
+  assert.equal(vsBotWaitUntil([now - H, now - H, now - H], now, 0), null, '0 kapatır');
+});
+
 test('yerel UCI motoru: info satırı, go satırı ve exe yolu', async () => {
   const { parseUciInfo, uciGoLine, uciEnginePath } = await import('../bot/lichess-bot.ts');
   assert.deepEqual(parseUciInfo('info depth 14 score cp -11 nodes 4 time 2 nps 9 pv e7e6 d2d4'), { depth: 14, cp: -11, pv: ['e7e6', 'd2d4'] });
