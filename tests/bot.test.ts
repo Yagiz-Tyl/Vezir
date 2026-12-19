@@ -136,6 +136,36 @@ test('erken beraberlik: yalnız güçlü rakibe karşı, 15–30. hamle, son iki
   assert.equal(earlyDrawOk(-150, 20, [0]), false, 'tek değerlendirme yetmez');
 });
 
+test('saat beraberliği: tablo beraberlikte saatte gerideyken, ya da artışsız az saatte kazanılamayan oyun sonunda', async () => {
+  const { clockDrawOk, tbDrawStill, pieceCount, tbTimeoutMs } = await import('../bot/lichess-bot.ts');
+  const base = { tbDraw: false, myMs: 7_000, oppMs: 15_000, incMs: 0, pieces: 7, recentCp: [83, 84] as (number | string | null)[] };
+  // 2026-12-19 FpqTJpXQ: tablo beraberlik, biz 7 sn, rakip 15 sn, değerlendirme +0,8 → kabul edilmeliydi
+  assert.equal(clockDrawOk({ ...base, tbDraw: true }), true);
+  assert.equal(clockDrawOk({ ...base, tbDraw: true, myMs: 30_000, oppMs: 20_000 }), false, 'saatte öndeyiz: rakibin süresini bitirmeye oyna');
+  assert.equal(clockDrawOk({ ...base, tbDraw: true, incMs: 2_000, myMs: 20_000, oppMs: 20_000 }), true, 'artışlı oyunda da tablo beraberliği');
+  // Tablo yok: artışsız, < 10 sn, rakibin %60'ından az, ≤ 12 taş, son iki |cp| ≤ 100
+  assert.equal(clockDrawOk(base), true);
+  assert.equal(clockDrawOk({ ...base, myMs: 11_000, oppMs: 30_000 }), false, '10 sn ve üstü');
+  assert.equal(clockDrawOk({ ...base, oppMs: 10_000 }), false, 'saat farkı küçük');
+  assert.equal(clockDrawOk({ ...base, incMs: 1_000 }), false, 'artış var');
+  assert.equal(clockDrawOk({ ...base, pieces: 13 }), false, 'oyun sonu değil');
+  assert.equal(clockDrawOk({ ...base, recentCp: [83, 150] }), false, 'açık üstünlük');
+  assert.equal(clockDrawOk({ ...base, recentCp: [83, 'M7'] }), false, 'mat görülüyor');
+  assert.equal(clockDrawOk({ ...base, recentCp: [83] }), false, 'tek değerlendirme yetmez');
+  assert.equal(clockDrawOk({ ...base, oppMs: 0 }), false, 'saat bilinmiyor');
+  // Tablo işareti: taş alınmadıkça / piyon sürülmedikçe geçerli
+  assert.equal(pieceCount('8/6B1/K7/P5b1/p1k5/1p6/8/8 w - - 4 70'), 7);
+  const mark = { ply: 130, pieces: 7 };
+  assert.equal(tbDrawStill(mark, '8/6B1/K7/P5b1/p1k5/1p6/8/8 w - - 6 72', 134), true);
+  assert.equal(tbDrawStill(mark, '8/6B1/K7/P5b1/p1k5/1p6/8/8 w - - 1 72', 134), false, 'arada piyon sürüldü');
+  assert.equal(tbDrawStill(mark, '8/6B1/K7/P7/p1k5/1p6/8/8 w - - 0 72', 134), false, 'taş alındı');
+  assert.equal(tbDrawStill(null, '8/8/8/8/8/8/8/K1k5 w - - 9 72', 134), false);
+  // Tablo sorgusu bekleme sınırı
+  assert.equal(tbTimeoutMs(7_000, 0), 175);
+  assert.equal(tbTimeoutMs(60_000, 0), 1500);
+  assert.equal(tbTimeoutMs(7_000, 2_000), 350);
+});
+
 test('yerel UCI motoru: info satırı, go satırı ve exe yolu', async () => {
   const { parseUciInfo, uciGoLine, uciEnginePath } = await import('../bot/lichess-bot.ts');
   assert.deepEqual(parseUciInfo('info depth 14 score cp -11 nodes 4 time 2 nps 9 pv e7e6 d2d4'), { depth: 14, cp: -11, pv: ['e7e6', 'd2d4'] });
