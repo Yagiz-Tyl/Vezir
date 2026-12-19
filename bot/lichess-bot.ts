@@ -672,7 +672,7 @@ async function playGame(gameId: string): Promise<void> {
   let names = { white: '?', black: '?' };
   // Ağ/işlem kaybı ölçümü: kendi saatimizin hamle başına gerçekten ne kadar düştüğü
   // (kayıp = saatin düştüğü − motorun gerçekten düşündüğü süre: ağ gidiş-dönüşü, tablo/açılış sorguları, Lichess gecikmesi)
-  let overhead = 300, prevRemaining = -1, prevSearch = 0, prevInc = 0;
+  let overhead = 300, prevRemaining = -1, prevSearch = 0, prevInc = 0, prevPly = -1;
   // Rakibin süresinde düşünülen konum: tahmin edilen cevap + o aramanın kimliği
   let ponder: { predicted: string; plyCount: number; startedAt: number; id: number; done: Promise<SearchRes> } | null = null;
   const stopPonder = () => { if (ponder) { engine.stopAt(ponder.id, 0); ponder = null; } };
@@ -769,7 +769,8 @@ async function playGame(gameId: string): Promise<void> {
         : timeMode ? `rakibin süresi az (${(oppRemaining / 1000).toFixed(0)} sn): beraberlikten kaçınılıyor (contempt ${contempt})`
         : `rakip ${ratingDiff} puan düşük: beraberlikten kaçınılıyor (contempt ${contempt})`}`);
     }
-    if (prevRemaining > 0) {
+    // Her iki tarafın ilk hamlesinde Lichess saati işletmez ve artış eklemez: o hamleden sonra ölçüm yapılmaz (yoksa artış kadar sahte kayıp)
+    if (prevRemaining > 0 && prevPly >= 2) {
       // Düşünme dışı kayıp. Eskiden duvar saatiyle (hamle POST'u dönene dek) ölçülüyordu: saat düşüşüyle hep eşit çıkıp
       // ≈0 ölçülüyor, kayıp alt sınırda (150) takılı kalıyordu; oysa az saatte hamle başına 0,1–0,25 sn arama dışı gidiyordu.
       const lost = prevRemaining + prevInc - remaining - prevSearch;
@@ -873,7 +874,7 @@ async function playGame(gameId: string): Promise<void> {
         if (offerEarly) { drawOffers++; lastOfferPly = moves.length; info += `, beraberlik teklif edildi (rakip ${-ratingDiff} puan güçlü)`; }
         if (offerClock) { clockOffers++; lastClockOfferPly = moves.length; info += `, beraberlik teklif edildi (${tbDrawNow ? 'tablo: beraberlik' : 'kazanılamayan oyun sonu'}, rakibin saati ${(oppRemaining / 1000).toFixed(1)} sn)`; }
         log(`oyun ${gameId}: ${uci} (${info}, saat ${(remaining / 1000).toFixed(1)} sn, kayıp ≈${overhead} ms)`);
-        prevRemaining = remaining; prevInc = inc; prevSearch = searchMs;
+        prevRemaining = remaining; prevInc = inc; prevSearch = searchMs; prevPly = moves.length;
         startPonder(moves, uci, searched);
         return;
       }
