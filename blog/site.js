@@ -17,7 +17,8 @@ const T = {
     heroTitle: ['Vezir’in', 'Divanı'],
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
     heroCta: 'İlk yazıdan başla',
-    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. İlk seri altı bölümde tamamlandı; yenisi yolda.',
+    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. Birinci defter altı bölümde tamamlandı; ikinci defter VezirBOT ile başladı.',
+    ledgers: ['', 'Birinci defter', 'İkinci defter'], ledgerNote: ['', 'İlk bot hesabı, ilk altı bölüm.', 'Yeni hesap VezirBOT, 2800 hedefi.'],
     read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', gameH: 'Bu oyun Lichess’te', gameP: 'Hamle hamle izlemek için tahtaya dokunun.', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
@@ -28,7 +29,8 @@ const T = {
     heroTitle: ['The Vizier’s', 'Divan'],
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
     heroCta: 'Start with the first post',
-    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. The first series is complete in six parts; the next one is on its way.',
+    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. The first ledger is complete in six parts; the second began with VezirBOT.',
+    ledgers: ['', 'The first ledger', 'The second ledger'], ledgerNote: ['', 'The first bot account, the first six parts.', 'The new account VezirBOT, and the 2800 goal.'],
     read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', gameH: 'This game is on Lichess', gameP: 'Tap the board to replay it move by move.', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -151,7 +153,7 @@ function load(lang) {
     const body = raw.slice(m[0].length);
     const words = body.split(/\s+/).length;
     for (const k of ['baslik', 'ozet']) meta[k] = esc(meta[k]).replace(/(\S)'(\S)/g, '$1’$2');
-    return { ...meta, seri: +meta.seri, body, file: f, minutes: Math.max(3, Math.round(words / 210)) };
+    return { ...meta, seri: +meta.seri, defter: +(meta.defter || 1), body, file: f, minutes: Math.max(3, Math.round(words / 210)) };
   });
 }
 const fmtDate = (d, t) => { const [y, mo, da] = d.split('-').map(Number); return t.lang === 'tr' ? `${da} ${t.months[mo - 1]} ${y}` : `${t.months[mo - 1]} ${da}, ${y}`; };
@@ -235,7 +237,8 @@ const postHref = (t, p, rel) => `${rel}${t.postDir}/${p.slug}.html`;
 
 function home(t, posts) {
   const rel = t.lang === 'tr' ? '' : '../';
-  const items = posts.map((p, i) => `
+  const items = posts.map((p, i) => `${i && p.defter !== posts[i - 1].defter ? `
+    <div class="ledger"><h2>${t.ledgers[p.defter]}</h2><p>${t.ledgerNote[p.defter]}</p></div>` : ''}
     <article class="plate ${i % 2 ? 'flip' : ''}">
       <a class="plate-img" href="${postHref(t, p, rel)}" tabindex="-1" aria-hidden="true"><img src="${rel}assets/kapaklar/${p.kapak}" alt="" width="1600" height="900" loading="${i ? 'lazy' : 'eager'}"></a>
       <div class="plate-text">

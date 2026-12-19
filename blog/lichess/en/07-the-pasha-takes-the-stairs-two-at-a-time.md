@@ -1,0 +1,129 @@
+TITLE: The pasha takes the stairs two at a time
+INTRO: On the new account Vezir’s blitz rating has reached 2800. It owes that to a better teacher, a head that doubled in size, and my graphics card’s night shift. There’s also a draw offer it turned down ten times.
+COVER: blog/kapaklar/07-merdiven-en.jpg
+TOPICS: Chess engine, Chess bot, Software Development
+------------------------------------------------------------------ paste everything below into the body
+
+The first page of the new ledger. When I closed the first one I made a promise: the pasha's head has grown, now it's his eyes' turn. Stronger engines were searching much deeper than Vezir in the same time, and I was getting ready to teach Vezir to see further.
+
+Then I did what I always do, and measured first.
+
+On the cover there's a staircase. Each step is a gain measured in games over the last two weeks; the height of the step is the size of the gain. The bottom step is where the first ledger ended: the 512-neuron network. At the top stands the door of the new council. I'll get to the sign hanging on it in a moment.
+
+## Not the eyes, the judgement
+
+I put Vezir side by side with stronger engines and compared, position by position, what each of them did. How fast they think, how deep they go, how good their moves are.
+
+The first surprise was speed: Vezir looks at as many positions per second as they do. The second surprise was bigger. One of the engines that beats us was thinking at exactly Vezir's depth, and another was even shallower. Both of them still won.
+
+So the problem wasn't how far Vezir looked, but what it saw when it got there. I showed every engine's network the same positions and compared its verdict with that of a strong referee. Among the engines with neural networks, Vezir's verdicts were the worst.
+
+> *The pasha says:* There was nothing wrong with my eyes. I was just misreading what I saw. I'll take that as a consolation.
+
+I'd seen this in the first ledger too. The fourth network didn't get any stronger when it saw more of our own data. I also had one network read all of our data, every one of 234 million positions. Same result: no difference. It was a wall, and now the reason for the wall was clear.
+
+## A better teacher
+
+Until now Vezir's network had always learned from Vezir's own games. Next to each position I wrote down the result of Vezir's own short think. In other words, the student was studying with an answer key it had written itself. That works up to a point. Then the student has learned everything the teacher knows, and it stops there.
+
+The fix was a better teacher. The chess world has a huge, openly shared data set: billions of positions from games a very strong engine¹ played against itself, each with the result of that engine's deep think. I downloaded one month's slice of it. It came to more than three billion positions. Even the ones that survived filtering are six times all of our own data.
+
+I didn't touch the network's structure. Same 512 neurons, same head. The only thing that changed was who was teaching it.
+
+Same student, better teacher, +64 Elo.
+
+## The graphics card's night shift
+
+Training on that much data the old way would have taken weeks. Until now I trained the networks on the computer's processor. The 512-neuron network from the first ledger took about three hours.
+
+My desktop has a graphics card. During the day I use it for games. Graphics cards are very good at exactly the kind of maths neural networks want: doing the same simple operation on thousands of numbers at once. I moved training there. The card now reads close to two million positions a second. The new network got through four billion positions in a little over half an hour.
+
+> *The pasha says:* By day the graphics card belongs to the sultan, by night to me. Nobody has complained. At least the graphics card hasn't said anything.
+
+## The head grows again: 1024
+
+A better teacher reopened an old question. In the first ledger I took the head from 256 to 512 because it was full. With the new data, could 512 be full too?
+
+I doubled the middle layer² once more: 1024 neurons. Same graphics card, same data. I made one more change: the network's final verdict now depends on how many pieces are left on the board. A crowded middlegame and a three-piece endgame each get their own “last word”. They're not the same game, and they shouldn't be looked at with the same eye.
+
+The price of a bigger head is speed, again. Vezir does more maths in every position and became about 11 percent slower. But it understands every position it looks at better, and that more than pays the price.
+
+That's the tallest step on the staircase. On the cover, the pasha is standing on it.
+
+## The pasha leaves the browser
+
+Until now Vezir played on Lichess using browser technology³. It's easy and runs everywhere, but it can't use the computer's full power.
+
+I turned Vezir into a program that runs directly on Windows. I also wired the neural network's maths to the processor's special instructions that can add sixteen numbers in one go. On the first try the program was no faster than the browser version. The reason was that the tool that built the program took a roundabout route every time it kept a separate notebook for each line of thought. I switched to a different compiler, and for the first time Vezir really got faster.
+
+35 Elo without adding a single line of chess knowledge. Same pasha, faster horse.
+
+## Three small steps
+
+Three small search tweaks also passed their matches. One uses the “pass”⁴ trick a little more boldly, one gets faster by skipping wasted work, and one gives up earlier on lines where it's clearly ahead. Each brought between 8 and 12 Elo. Small, but it adds up; the “tuning” step on the cover is the three of them together.
+
+A fourth idea, extending the search less after checking moves, went to the graveyard. Readers of Part III know the place: crowded, but peaceful.
+
+If I stack the steps end to end, that's roughly 200 Elo since the end of the first ledger. Roughly, because each match was played under slightly different conditions. But the direction is beyond doubt.
+
+---
+
+## The new council
+
+At the end of the first ledger Vezir was moving to a new account, [VezirBOT](https://lichess.org/@/VezirBOT). The pasha entered the new council with no seniority, but brought everything above with him: the new network, the new data, the Windows program.
+
+On the old account its blitz rating had stopped in the 2530s. VezirBOT's blitz rating is now around 2800. In its first 108 games: 70 wins, 23 draws and 15 losses.
+
+> *The pasha says:* Nobody in the new council calls me “my lord” yet. But everyone who sits across from me now thinks twice.
+
+## Ten times “no”
+
+The other day a game made me laugh first, and think second.
+
+A one-minute game, in the endgame. Two bishops and a few pawns left, the bishops on squares of the same colour. The endgame tablebase⁵ was clear: a draw, nobody can win. The opponent knew it and offered a draw. Vezir declined. The opponent offered again. Vezir declined again. This happened ten times.
+
+In Vezir's eyes every offer was a trap. Being a pasha demanded it. Then for nearly forty moves it shuffled its bishop back and forth, and finally ran out of time. It lost a game nobody could win, because it refused a draw.
+
+> *The pasha says:* A pasha doesn't accept offers lightly. But he should have looked at his clock, I'll admit that.
+
+The logs showed something else too: on every move, outside its thinking time, Vezir lost about a fifth of a second. Sending the move, getting the reply, getting ready for the next position. In a three-minute game nobody notices. In a game with seven seconds left on the clock, it's everything.
+
+Now Vezir knows two things. If the tablebase says draw, or if it's short of time in an endgame it can't win, it accepts the draw, and offers one itself if needed. And when it plans its clock, it counts that invisible loss too.
+
+## Office hours
+
+I also added a rule. Vezir now plays at most 100 games a day against bots. Once the count is full, it politely tells incoming bot challenges “later” and stops sending challenges itself. That's the sign hanging on the door on the cover: “Come back tomorrow.”
+
+There's no limit for people. If a human wants to challenge Vezir, the council's door is always open.
+
+## What the losses taught
+
+The games I win make me happy. The ones I lose teach me. I opened every loss on the new account one by one, and three things kept coming up.
+
+The first is the clock. Against strong opponents Vezir spends its time generously early in the game. Around move forty, the opponent still has half of its clock while Vezir has a fifth of its own. Most of the losses start right there, in the last minutes, where Vezir is forced to think shallower in a hurry.
+
+The second is an imaginary draw. When Vezir saw a position for the second time in a game, it counted it as a draw. The rule actually says three times. That shortcut usually works, but in some games Vezir spent dozens of moves seeing the position as more equal than it was. The pasha was dreaming of a draw nobody wanted.
+
+The third is a slow slide in the middlegame. No single big mistake; small, quiet concessions that pile up.
+
+The opening book, on the other hand, came out clean. Vezir usually leaves the book in good shape. The trouble starts after the book.
+
+## What's next
+
+There's a plan ready for each of these three lessons. Spend the clock more evenly, count repetitions correctly, sharpen the search in the middlegame. Each will go to a match again; whether it joins the council or the graveyard, we'll see.
+
+I'm also curious how many steps this staircase has. I'm putting everything together into a long test that measures Vezir's real strength. The result is on the next page.
+
+> *The pasha says:* The sign on the door says “come back tomorrow”. So I'll come back tomorrow. The staircase goes on.
+
+Vezir's source code is on GitHub: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
+
+---
+
+## Notes
+
+1. **A very strong engine:** Leela Chess Zero. An engine that learns by playing against itself; it shares its training data under a licence anyone can use. Vezir's network learned from these positions, but Vezir's code and network are entirely its own.
+2. **Middle layer:** The layer of a neural network between the input (the board) and the output (the score). Its technical name is the “hidden layer”. The more neurons it has, the more detail the network can hold in mind, and the slower it is to compute.
+3. **Browser technology:** WebAssembly. A program format that runs fast inside browsers. It runs the same on every computer, but can't use some of the processor's special instructions.
+4. **Pass:** The “null move” trick in chess engines. The engine thinks: “if I'm still doing very well even after handing the move to my opponent, there's no need to think deeply about this line.” There are no passes in chess, but it helps while thinking.
+5. **Endgame tablebase:** A ready-made list of the exact result of every position with only a few pieces left. When seven or fewer pieces remain, Vezir looks it up and knows, without thinking, whether the position is a win, a draw or a loss.

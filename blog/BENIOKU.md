@@ -22,13 +22,13 @@ Her yazı için `lichess/<dil>/<yazı>.md` dosyasını aç:
 4. Çizginin altındaki her şeyi gövdeye yapıştır. Tek satırda duran `https://lichess.org/xxxxxxxx` oyun linkleri Lichess'te tahta olarak görünür.
 5. Konular: Chess engine, Chess bot, Software Development. Dil: Türkçe ya da English.
 
-Yazılar bir seri; sırayla (I → V) yayımlamak en iyisi.
+Yazılar bir seri; sırayla yayımlamak en iyisi. Birinci defter I–VI (ilk bot hesabı), ikinci defter VII'den itibaren (VezirBOT).
 
 ## Yeniden üretme
 
 ```
-node blog/kapak-kaynak/render.js 01 02 03 04 05                 # Türkçe kapaklar
-KAPAK_DIL=en node blog/kapak-kaynak/render.js 01 02 03 04 05    # İngilizce kapaklar
+node blog/kapak-kaynak/render.js 01 02 03 04 05 06 07                 # Türkçe kapaklar
+KAPAK_DIL=en node blog/kapak-kaynak/render.js 01 02 03 04 05 06 07    # İngilizce kapaklar
 node blog/site.js                                               # docs/ + lichess/
 ```
 
@@ -40,4 +40,4 @@ GitHub Pages: Settings → Pages → Branch `main`, klasör `/docs` → https://
 
 - Yazılarda ve sitede projenin bir yapay zekâ asistanıyla yapıldığı yazmaz.
 - Her sayı ölçülmüş bir sonuçtan gelir (HANDOFF.md ve `notlar/`). Uydurma sayı yok.
-- Yeni yazı: `tr/06-...md` + `en/06-...md`, yeni kapak `kapak-kaynak/kapak-06.js`.
+- Yeni yazı: `tr/08-...md` + `en/08-...md`, yeni kapak `kapak-kaynak/kapak-08.js`. Üst bilgide `defter: 2` (ikinci defter; yoksa 1). Defter değişince ana sayfada ayraç çıkar.
