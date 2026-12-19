@@ -180,7 +180,7 @@ static void search_clear(void) {
 }
 
 static inline int evaluate(Pos *p) {
-  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v, p->side); }
+  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v, p->side, popcnt(p->all)); }
   return hce_eval(p);
 }
 // Deneme (varsayılan kapalı). 6 Aralık kendi kendine maç, 60 ms/hamle, tam geçmiş, gerçek kurallar:
@@ -875,7 +875,7 @@ API int cv_search(double movetime, int maxDepth, double maxNodes, int multipv) {
 }
 API double cv_nodes(void) { return s_nodes; }
 API int cv_eval(void) { return hce_eval(&root_pos); }
-API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v, root_pos.side) : hce_eval(&root_pos); }
+API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v, root_pos.side, popcnt(root_pos.all)) : hce_eval(&root_pos); }
 API int cv_in_check(void) { return in_check(&root_pos); }
 // io_buf'a yasal hamleleri yazar; dönüş sayıları
 API int cv_legal(void) {
@@ -899,7 +899,7 @@ static double perft_rec(Pos *p, int d) {
 }
 API double cv_perft(int d) { return perft_rec(&root_pos, d); }
 // NNUE: ağ baytları cv_net_buf() adresine yazılır, cv_net_load(uzunluk) çağrılır; 0 = HCE'ye dön
-static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + 3 * NNUE_H) + 64];
+static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + 64];
 API uint8_t *cv_net_buf(void) { return net_buf; }
 API int cv_net_load(int len) {
   if (len <= 0) { nnue_on = 0; return 1; }
