@@ -79,7 +79,30 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef LMRDS
 #define LMRDS 0
 #endif
+// 3. paket (19 Ara). CONTSUM: devam geçmişi 1, 2 ve 4 yarım hamle önceki hamleye göre (aynı tablo); üçü birlikte
+//   sıralamada ve LMR'de toplanır, güncellemede her biri TOPLAMA göre doyar (IronRook ContHistSum +14,6).
+#ifndef CONTSUM
+#define CONTSUM 0
+#endif
+// HISTLIN: geçmiş bonusu doğrusal (17·derinlik, en çok 225) — eskisi derinlik² (en çok 400): sığda çok küçük, derinde çok büyük.
+#ifndef HISTLIN
+#define HISTLIN 0
+#endif
+// THREATHIST: sessiz hamle geçmişi hamlenin çıkış ve varış karesinin rakip saldırısı altında olup olmadığına göre 4'e bölünür.
+#ifndef THREATHIST
+#define THREATHIST 0
+#endif
+// CORRFULL: düzeltme geçmişi üç tablo: piyon yapısı + piyon dışı taşlar + son hamle (taş, varış); ağırlıklı toplam.
+#ifndef CORRFULL
+#define CORRFULL 0
+#endif
 #define ROOTNODES (TMNODES || TM2)
+#define CORR_ANY (CORRHIST || CORRFULL)
+#if THREATHIST
+#define HIST_N (2 * 4 * 64 * 64)
+#else
+#define HIST_N (2 * 64 * 64)
+#endif
 // Ters futility: pay 80/60 SPRT KABUL (+11,9 ± 7,8, 16 Ara; eski 110/85). Derinlik 8 + pay 90/70 karar yok (+6,4).
 #ifndef RFP_DEPTH
 #define RFP_DEPTH 6
@@ -117,7 +140,7 @@ static uint16_t tt_gen = 0; // arama kuşağı: eski aramaların kayıtları ön
 #define SMP_TD_MAX 4
 #endif
 typedef struct {
-  int32_t history_t[2 * 64 * 64];
+  int32_t history_t[HIST_N];
   int32_t killers[MAX_PLY * 2];
   int32_t counter_t[16 * 64];
   i16 cont_t[16 * 64 * 16 * 64];
@@ -131,6 +154,9 @@ typedef struct {
   i16 eval_stack[MAX_PLY + 8];
   int tried_q[MAX_PLY + 8][64];
   int tried_c[MAX_PLY + 8][64];
+  int tried_c2[MAX_PLY + 8][64], tried_c4[MAX_PLY + 8][64];
+  U64 threat_bb[MAX_PLY + 8];
+  int16_t corr_np[2][16384], corr_cm[2][16 * 64];
   int tried_cap[MAX_PLY + 8][32];
   uint8_t mv_pc[MAX_PLY + 8];
   uint8_t mv_to[MAX_PLY + 8];
@@ -155,6 +181,11 @@ static TLS ThreadData *td = &td_all[0];
 #define eval_stack (td->eval_stack)
 #define tried_q (td->tried_q)
 #define tried_c (td->tried_c)
+#define tried_c2 (td->tried_c2)
+#define tried_c4 (td->tried_c4)
+#define threat_bb (td->threat_bb)
+#define corr_np (td->corr_np)
+#define corr_cm (td->corr_cm)
 #define tried_cap (td->tried_cap)
 #define mv_pc (td->mv_pc)
 #define mv_to (td->mv_to)
@@ -163,7 +194,7 @@ static TLS ThreadData *td = &td_all[0];
 #define corr_t (td->corr_t)
 #define keys (td->keys)
 #else
-static int32_t history_t[2 * 64 * 64];
+static int32_t history_t[HIST_N];
 static int32_t killers[MAX_PLY * 2];
 static int32_t counter_t[16 * 64];
 static i16 cont_t[16 * 64 * 16 * 64];
@@ -174,6 +205,9 @@ static int pv_table[MAX_PLY * MAX_PLY], pv_len[MAX_PLY + 4];
 static int mbuf[MAX_PLY + 8][256], sbuf[MAX_PLY + 8][256];
 static i16 eval_stack[MAX_PLY + 8];
 static int tried_q[MAX_PLY + 8][64], tried_c[MAX_PLY + 8][64], tried_cap[MAX_PLY + 8][32];
+static int tried_c2[MAX_PLY + 8][64], tried_c4[MAX_PLY + 8][64];
+static U64 threat_bb[MAX_PLY + 8];
+static int16_t corr_np[2][16384], corr_cm[2][16 * 64];
 static uint8_t mv_pc[MAX_PLY + 8], mv_to[MAX_PLY + 8];
 static Pos stk[MAX_PLY + 8];
 static int skip_move[MAX_PLY + 8];
@@ -210,6 +244,7 @@ static void search_clear(void) {
   MEMSET(history_t, 0, sizeof history_t); MEMSET(killers, 0, sizeof killers); MEMSET(counter_t, 0, sizeof counter_t);
   MEMSET(ec_key, 0, sizeof ec_key); MEMSET(caphist, 0, sizeof caphist); MEMSET(cont_t, 0, sizeof cont_t);
   MEMSET(corr_t, 0, sizeof corr_t); MEMSET(skip_move, 0, sizeof skip_move);
+  MEMSET(corr_np, 0, sizeof corr_np); MEMSET(corr_cm, 0, sizeof corr_cm);
 }
 
 static inline int evaluate(Pos *p) {
@@ -328,16 +363,45 @@ static int see(const Pos *p, int m) {
   return gain[0];
 }
 
+#if THREATHIST
+static TLS U64 cur_thr; // bu düğümde rakibin saldırdığı kareler (hist_index için)
+static inline int hist_index(const Pos *p, int m) {
+  int f = M_FROM(m), t = M_TO(m);
+  return ((p->side * 4 + (int)((cur_thr >> f) & 1) * 2 + (int)((cur_thr >> t) & 1)) * 64 + f) * 64 + t;
+}
+// "by" renginin saldırdığı tüm kareler
+static U64 threats_by(const Pos *p, int by) {
+  U64 r = 0, b;
+  U64 pw = p->bb[PC(PAWN, by)];
+  r |= by == WHITE ? ((pw << 7) & ~0x8080808080808080ULL) | ((pw << 9) & ~0x0101010101010101ULL)
+                   : ((pw >> 9) & ~0x8080808080808080ULL) | ((pw >> 7) & ~0x0101010101010101ULL);
+  for (b = p->bb[PC(KNIGHT, by)]; b; b &= b - 1) r |= KNIGHT_ATT[lsb(b)];
+  for (b = p->bb[PC(BISHOP, by)] | p->bb[PC(QUEEN, by)]; b; b &= b - 1) r |= bishop_att(lsb(b), p->all);
+  for (b = p->bb[PC(ROOK, by)] | p->bb[PC(QUEEN, by)]; b; b &= b - 1) r |= rook_att(lsb(b), p->all);
+  r |= KING_ATT[p->ksq[by]];
+  return r;
+}
+#else
 static inline int hist_index(const Pos *p, int m) { return (p->side * 64 + M_FROM(m)) * 64 + M_TO(m); }
+#endif
 static inline int cap_index(const Pos *p, int m) {
   int victim = (M_FLAGS(m) & F_EP) ? PAWN : (p->board[M_TO(m)] & 7);
   return ((p->board[M_FROM(m)] & 15) * 64 + M_TO(m)) * 8 + victim;
 }
 static inline void upd_hist(int idx, int bonus) { int h = history_t[idx], b = bonus * 16; history_t[idx] = h + b - ((h * iabs(b)) >> 14); }
 static inline void upd_cont(int idx, int bonus) { int h = cont_t[idx], b = bonus * 16; cont_t[idx] = (i16)(h + b - ((h * iabs(b)) >> 14)); }
+#if CONTSUM
+// Toplama göre doyma: her tablo kendi değerine değil üç devam geçmişinin toplamına göre sınırlanır
+static inline void upd_cont_sum(int idx, int bonus, int sum) {
+  int h = cont_t[idx], b = bonus * 16;
+  int v = h + b - ((sum * iabs(b)) >> 14);
+  if (v > 16000) v = 16000; if (v < -16000) v = -16000;
+  cont_t[idx] = (i16)v;
+}
+#endif
 static inline void upd_cap(int idx, int bonus) { int h = caphist[idx], b = bonus * 16; caphist[idx] = (i16)(h + b - ((h * iabs(b)) >> 14)); }
 
-static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int counterMove) {
+static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int counterMove, int ctx2, int ctx4) {
   if (m == ttMove) return 2000000;
   int fl = M_FLAGS(m);
   if (fl & F_CAP) {
@@ -355,6 +419,12 @@ static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int cou
   if (m == counterMove) return 650000;
   int h = history_t[hist_index(p, m)];
   if (ctx >= 0) h += cont_t[ctx + (p->board[M_FROM(m)] & 15) * 64 + M_TO(m)];
+#if CONTSUM
+  if (ctx2 >= 0) h += cont_t[ctx2 + (p->board[M_FROM(m)] & 15) * 64 + M_TO(m)];
+  if (ctx4 >= 0) h += cont_t[ctx4 + (p->board[M_FROM(m)] & 15) * 64 + M_TO(m)];
+#else
+  (void)ctx2; (void)ctx4;
+#endif
   return h;
 }
 
@@ -492,7 +562,16 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
   if (!inCheck) {
     int te = ttHit ? e->eval : NO_EVAL;
     rawEval = staticEval = te != NO_EVAL ? te : eval_cached(pos);
-#if CORRHIST
+#if CORRFULL
+    {
+      int pc_ = mv_pc[ply], cmI = pc_ ? pc_ * 64 + mv_to[ply] : -1;
+      int cv = (corr_t[pos->side][pos->pkey & 16383] * 124 + corr_np[pos->side][(pos->key ^ pos->pkey) & 16383] * 154 +
+                (cmI >= 0 ? corr_cm[pos->side][cmI] : 0) * 128) / (256 * 256);
+      staticEval += cv;
+    }
+    if (staticEval > MATE - MAX_PLY - 1) staticEval = MATE - MAX_PLY - 1;
+    if (staticEval < -MATE + MAX_PLY + 1) staticEval = -MATE + MAX_PLY + 1;
+#elif CORRHIST
     staticEval += corr_t[pos->side][pos->pkey & 16383] / 256;
     if (staticEval > MATE - MAX_PLY - 1) staticEval = MATE - MAX_PLY - 1;
     if (staticEval < -MATE + MAX_PLY + 1) staticEval = -MATE + MAX_PLY + 1;
@@ -539,7 +618,15 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
   int prevPc = mv_pc[ply];
   int ctx = prevPc ? (prevPc * 64 + mv_to[ply]) * 1024 : -1;
   int counterMove = prevPc ? counter_t[prevPc * 64 + mv_to[ply]] : 0;
-  for (int i = 0; i < n; i++) scores[i] = score_move(pos, moves[i], ttMove, ply, ctx, counterMove);
+  int ctx2 = -1, ctx4 = -1;
+#if CONTSUM
+  if (ply >= 1 && mv_pc[ply - 1]) ctx2 = (mv_pc[ply - 1] * 64 + mv_to[ply - 1]) * 1024;
+  if (ply >= 3 && mv_pc[ply - 3]) ctx4 = (mv_pc[ply - 3] * 64 + mv_to[ply - 3]) * 1024;
+#endif
+#if THREATHIST
+  cur_thr = threat_bb[ply] = threats_by(pos, pos->side ^ 1);
+#endif
+  for (int i = 0; i < n; i++) scores[i] = score_move(pos, moves[i], ttMove, ply, ctx, counterMove, ctx2, ctx4);
 
   U64 pinned = inCheck ? 0 : pinned_mask(pos);
   int alphaOrig = alpha, bestScore = -INF, bestMove = 0, legal = 0, capN = 0, triedN = 0;
@@ -557,11 +644,16 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       if (n_multi_excl && in_list(multi_excl, n_multi_excl, m)) continue;
       if (n_root_excl && in_list(root_excl, n_root_excl, m)) continue;
     }
+#if THREATHIST
+    cur_thr = threat_bb[ply]; // çocuk düğümler cur_thr'ı değiştirir
+#endif
     int hIdx = hist_index(pos, m);
     int fl = M_FLAGS(m);
     int quiet = !(fl & F_CAP) && !M_PROMO(m);
     int mPc = pos->board[M_FROM(m)] & 15, mTo = M_TO(m);
     int cIdx = ctx >= 0 ? ctx + mPc * 64 + mTo : -1;
+    int cIdx2 = ctx2 >= 0 ? ctx2 + mPc * 64 + mTo : -1, cIdx4 = ctx4 >= 0 ? ctx4 + mPc * 64 + mTo : -1;
+    (void)cIdx2; (void)cIdx4;
     int capI = (fl & F_CAP) ? cap_index(pos, m) : -1;
     int badSee = 0;
 #if SEE_PRUNE
@@ -628,7 +720,11 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         if (pvNode) r--;
         if (!improving) r++;
         if (m == killers[ply * 2] || m == killers[ply * 2 + 1]) r--;
+#if CONTSUM
+        if (quiet) r -= (history_t[hIdx] + (cIdx >= 0 ? cont_t[cIdx] : 0) + (cIdx2 >= 0 ? cont_t[cIdx2] : 0) + (cIdx4 >= 0 ? cont_t[cIdx4] : 0)) / LMR_HIST_DIV;
+#else
         if (quiet) r -= (history_t[hIdx] + (cIdx >= 0 ? cont_t[cIdx] : 0)) / LMR_HIST_DIV;
+#endif
         if (r < 0) r = 0;
         if (r > depth - 2) r = depth - 2;
       }
@@ -667,12 +763,32 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         if (score >= beta) {
           if (quiet) {
             if (killers[ply * 2] != m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; }
+#if HISTLIN
+            int bonus = 17 * depth; if (bonus > 225) bonus = 225;
+#else
             int bonus = depth * depth; if (bonus > 400) bonus = 400;
+#endif
             upd_hist(hIdx, bonus);
             for (int t = 0; t < triedN; t++) upd_hist(tried_q[ply][t], -bonus);
             if (prevPc) counter_t[prevPc * 64 + mv_to[ply]] = m;
+#if CONTSUM
+            {
+              int sm = (cIdx >= 0 ? cont_t[cIdx] : 0) + (cIdx2 >= 0 ? cont_t[cIdx2] : 0) + (cIdx4 >= 0 ? cont_t[cIdx4] : 0);
+              if (cIdx >= 0) upd_cont_sum(cIdx, bonus, sm);
+              if (cIdx2 >= 0) upd_cont_sum(cIdx2, bonus, sm);
+              if (cIdx4 >= 0) upd_cont_sum(cIdx4, bonus / 2, sm);
+              for (int t = 0; t < triedN; t++) {
+                int a = tried_c[ply][t], b2 = tried_c2[ply][t], b4 = tried_c4[ply][t];
+                int ts = (a >= 0 ? cont_t[a] : 0) + (b2 >= 0 ? cont_t[b2] : 0) + (b4 >= 0 ? cont_t[b4] : 0);
+                if (a >= 0) upd_cont_sum(a, -bonus, ts);
+                if (b2 >= 0) upd_cont_sum(b2, -bonus, ts);
+                if (b4 >= 0) upd_cont_sum(b4, -bonus / 2, ts);
+              }
+            }
+#else
             if (cIdx >= 0) upd_cont(cIdx, bonus);
             for (int t = 0; t < triedN; t++) if (tried_c[ply][t] >= 0) upd_cont(tried_c[ply][t], -bonus);
+#endif
           }
           int cb = depth * depth; if (cb > 400) cb = 400;
           if (capI >= 0) upd_cap(capI, cb);
@@ -681,7 +797,11 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         }
       }
     }
+#if CONTSUM
+    if (quiet && triedN < 64) { tried_c2[ply][triedN] = cIdx2; tried_c4[ply][triedN] = cIdx4; tried_c[ply][triedN] = cIdx; tried_q[ply][triedN++] = hIdx; }
+#else
     if (quiet && triedN < 64) { tried_c[ply][triedN] = cIdx; tried_q[ply][triedN++] = hIdx; }
+#endif
     else if (capI >= 0 && capN < 32) tried_cap[ply][capN++] = capI;
   }
 
@@ -690,7 +810,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (ply == 0) return 0;
     return inCheck ? -MATE + ply : 0;
   }
-#if CORRHIST
+#if CORR_ANY
   if (!inCheck && !skipM && (bestMove == 0 || (!(M_FLAGS(bestMove) & F_CAP) && !M_PROMO(bestMove))) &&
       !(bestScore >= beta && bestScore <= staticEval) && !(bestScore <= alphaOrig && bestScore >= staticEval) &&
       iabs(bestScore) < MATE - MAX_PLY) {
@@ -700,6 +820,18 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     int v = (*c * (256 - w) + diff * w) / 256;
     if (v > 32 * 256) v = 32 * 256; if (v < -32 * 256) v = -32 * 256;
     *c = (int16_t)v;
+#if CORRFULL
+    {
+      int16_t *cs[2]; int nc = 0;
+      cs[nc++] = &corr_np[pos->side][(pos->key ^ pos->pkey) & 16383];
+      if (mv_pc[ply]) cs[nc++] = &corr_cm[pos->side][mv_pc[ply] * 64 + mv_to[ply]];
+      for (int q = 0; q < nc; q++) {
+        int u = (*cs[q] * (256 - w) + diff * w) / 256;
+        if (u > 32 * 256) u = 32 * 256; if (u < -32 * 256) u = -32 * 256;
+        *cs[q] = (int16_t)u;
+      }
+    }
+#endif
   }
 #endif
   int stored = bestScore;
@@ -724,7 +856,7 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
   s_deadline = s_start + movetime;
   s_node_limit = maxNodes > 0 ? maxNodes : 1e18;
   MEMSET(killers, 0, sizeof killers);
-  for (int i = 0; i < 2 * 64 * 64; i++) history_t[i] >>= 2;
+  for (int i = 0; i < HIST_N; i++) history_t[i] >>= 2;
   for (int i = 0; i < 16 * 64 * 16 * 64; i++) cont_t[i] >>= 2;
   mv_pc[0] = 0;
   int legalM[256], nl = 0, all[256];

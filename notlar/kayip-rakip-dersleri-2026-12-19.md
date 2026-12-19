@@ -31,6 +31,12 @@ derin/sığ yeniden arama +25,9; son iki hamle düzeltme geçmişi paketi +43,2;
 | lmrds-19 | LMRDS | 8+0,08 | [0, 5] | sırada |
 | tm2sd-19 | TM2 (artışsız) | 10+0 | [0, 5] | sırada |
 | rep3-19 | REP3 | 8+0,08 | [−5, 0] | sırada |
+| contsum-19 | CONTSUM: 2 ve 4 yarım hamle önceki devam geçmişi + toplam doyması | 8+0,08 | [0, 5] | sırada |
+| histlin-19 | HISTLIN: geçmiş bonusu 17·derinlik (≤225) | 8+0,08 | [0, 5] | sırada |
+| threathist-19 | THREATHIST: sessiz geçmiş, çıkış/varış karesi tehdit altında mı diye 4'e bölünür | 8+0,08 | [0, 5] | sırada |
+| corrfull-19 | CORRFULL: düzeltme geçmişi piyon + piyon dışı + son hamle | 8+0,08 | [0, 5] | sırada |
+
+Bayraksız derleme önceki dal ucuyla düğüm düğüm aynı (d13 startpos 227000, 3 konum).
 
 Ek: `nnue.h` elle AVX2 çıkış yolu 1024 ağın çıkış kovaları ve SCReLU'suyla uyumsuzdu (bu dalda derlenmiyordu);
 düzeltildi, skaler yolla düğüm düğüm aynı (Windows d17 startpos 1,74 → 1,82 M nps).
