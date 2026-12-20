@@ -25,10 +25,10 @@ test('bot süre yönetimi: 3+2 oyunda 2 sn gecikmeyle bile 90. hamlede saat 15 s
 
 test('ponder isabetinde ek süre: önceden düşünülen süre düşülür, en az bütçenin %20si', async () => {
   const { ponderHitExtra } = await import('../bot/lichess-bot.ts');
-  assert.equal(ponderHitExtra(1000, 0), 1000);
-  assert.equal(ponderHitExtra(1000, 300), 700);
-  assert.equal(ponderHitExtra(1000, 5000), 200);
-  assert.ok(ponderHitExtra(5000, 4500) >= 1000);
+  assert.equal(ponderHitExtra(1000, 0, 'new'), 1000);
+  assert.equal(ponderHitExtra(1000, 300, 'new'), 700);
+  assert.equal(ponderHitExtra(1000, 5000, 'new'), 200);
+  assert.ok(ponderHitExtra(5000, 4500, 'new') >= 1000);
 });
 
 test('yeni süre planı: yumuşak ≤ sert, sert kalan sürenin %25\'ini aşmaz', async () => {

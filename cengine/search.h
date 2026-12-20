@@ -56,13 +56,13 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 // REP3: oyun geçmişindeki (kökten önceki ya da kökteki) konum ancak ÜÇÜNCÜ kez gelirse beraberlik; arama içindeki
 //   tekrar hemen. Eskisi: tek tekrar = beraberlik → iki tarafın taş gezdirdiği konumlarda sahte 0 (A1wUM2G5, Bsn0X0rZ, XTwoGAfh).
 #ifndef REP3
-#define REP3 0
+#define REP3 1
 #endif
 // TM2: yumuşak sınır her iterasyon sonunda 5 çarpanla ölçeklenir (en iyi hamlenin düğüm payı, en iyi hamle kaç derinliktir
 //   aynı, puan kaç derinliktir oynamıyor, önceki hamleye göre puan düşüşü, bu derinlikte en iyi hamle kaç kez değişti).
 //   Taban plan (uci.c / bot) hamle sayısıyla büyüyen pay kullanır. TMNODES'un yerine geçer.
 #ifndef TM2
-#define TM2 0
+#define TM2 1
 #endif
 // QSPLUS: quiescence'ta TT hamlesi önce, en çok QS_MC hamle (şah yokken), fail-high ortalaması ((puan+beta)/2),
 //   kazançsız almalarda futility (duruş + QS_FUT <= alfa ve SEE <= 0 ise atla).

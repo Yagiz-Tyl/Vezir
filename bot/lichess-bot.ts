@@ -175,10 +175,10 @@ export function thinkTime(remainingMs: number, incMs: number, ply: number, overh
 }
 /**
  * Süre planı. "old": tek sınır (thinkTime, arama tam o anda kesilir). "new": yumuşak + sert sınır; yumuşak sınır
- * geçince yeni iterasyona başlanmaz, sert sınır yalnız uzayan son iterasyonu keser (daha çok süre, daha az yarım iterasyon).
+ * BOT_TM ile seçilir (varsayılan tm2: 20 Ara 2026 SPRT 10+0,1 +11,4 ± 7,6, 10+0 +40,6 ± 15,8; BOT_TM=new önceki, BOT_TM=old en eski).
  * BOT_TM ile seçilir (varsayılan new: 6 Ara 2026 UCI maçı 1+0.1, 140 oyun, +159 ± 49 Elo, SPRT KABUL; BOT_TM=old eskisi).
  */
-export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_TM === 'tm2' ? 'tm2' : 'new';
+export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_TM === 'new' ? 'new' : 'tm2';
 /**
  * "tm2" (aday, BOT_TM=tm2; motor -DTM2=1 ile derlenmiş olmalı): cengine/uci.c time_plan_new (TM2) ile aynı formül.
  * Yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i, 20.'de ~%3,7, 40.'ta ~%5) + artışın %75'i; motor bunu
