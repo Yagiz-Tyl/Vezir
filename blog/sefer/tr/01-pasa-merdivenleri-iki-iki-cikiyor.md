@@ -1,14 +1,21 @@
-BAŞLIK: Paşa merdivenleri ikişer ikişer çıkıyor
-GİRİŞ: Yeni hesapta Vezir’in blitz puanı 2800’e ulaştı. Bunu daha iyi bir öğretmene, iki kat büyüyen bir kafaya ve ekran kartımın gece mesaisine borçlu. Bir de on kez geri çevrilen bir beraberlik teklifi var.
-KAPAK: blog/kapaklar/07-merdiven.jpg
-ETİKETLER: Chess engine, Chess bot, Software Development
------------------------------------------------------------------- aşağıdan itibaren gövdeye yapıştır
+---
+baslik: Paşa merdivenleri ikişer ikişer çıkıyor
+ozet: Yeni hesapta Vezir'in blitz puanı 2800'e ulaştı. Bunu daha iyi bir öğretmene, iki kat büyüyen bir kafaya ve ekran kartımın gece mesaisine borçlu. Bir de on kez geri çevrilen bir beraberlik teklifi var.
+tarih: 2026-12-20
+kapak: s01-merdiven.jpg
+slug: pasa-merdivenleri-iki-iki-cikiyor
+seri: 1
+---
 
-İkinci defterin ilk sayfası. Birinci defteri kapatırken bir söz vermiştim: paşanın kafası büyüdü, şimdi sıra gözünde. Güçlü motorlar aynı sürede Vezir'den çok daha derine iniyordu; ben de Vezir'e daha uzağı göstermeye hazırlanıyordum.
+# Paşa merdivenleri ikişer ikişer çıkıyor
+
+Yeni bir blog, yeni bir sefer. Vezir, sıfırdan yazdığım satranç motoru. İlk altı bölümünü [Vezir'in Divanı](https://yagiz-tyl.github.io/vezir/)'nda anlattım; bu blog, yeni Lichess hesabıyla başlayan hikâye.
+
+Divan'ı kapatırken bir söz vermiştim: paşanın kafası büyüdü, şimdi sıra gözünde. Güçlü motorlar aynı sürede Vezir'den çok daha derine iniyordu; ben de Vezir'e daha uzağı göstermeye hazırlanıyordum.
 
 Sonra her zaman yaptığım şeyi yaptım ve önce ölçtüm.
 
-Kapakta bir merdiven var. Her basamak, bu iki haftada maçla ölçülmüş bir kazanç; basamağın boyu kazancın boyu. En alttaki basamak, birinci defterin bittiği yer: 512 nöronlu ağ. En üstte yeni divanın kapısı duruyor. Kapıda asılı levhaya birazdan geleceğim.
+Kapakta bir merdiven var. Her basamak, bu iki haftada maçla ölçülmüş bir kazanç; basamağın boyu kazancın boyu. En alttaki basamak, ilk blogun bittiği yer: 512 nöronlu ağ. En üstte yeni divanın kapısı duruyor. Kapıda asılı levhaya birazdan geleceğim.
 
 ## Göz değil, akıl
 
@@ -18,9 +25,9 @@ Vezir'i kendinden güçlü motorlarla yan yana koydum ve aynı konumlarda ne yap
 
 Demek ki mesele ne kadar uzağa baktığı değil, baktığı yerde ne gördüğüydü. Her motorun ağına aynı konumları gösterip verdiği notu iyi bir hakemin notuyla karşılaştırdım. Sinir ağlı motorların içinde en kötü not veren Vezir'di.
 
-> *Paşa der ki:* Gözümde bir sorun yokmuş. Gördüğümü yanlış yorumluyormuşum. Bu da bir teselli sayılır.
+>> Gözümde bir sorun yokmuş. Gördüğümü yanlış yorumluyormuşum. Bu da bir teselli sayılır.
 
-Birinci defterde de bunu yaşamıştım. Dördüncü ağ, kendi verimizden daha fazlasını görünce hiç güçlenmemişti. Bir de bütün verimizi, 234 milyon konumun tamamını, tek bir ağa okuttum. Sonuç yine aynı: fark yok. Bu bir duvardı ve duvarın sebebi artık açıktı.
+İlk blogda da bunu yaşamıştım. Dördüncü ağ, kendi verimizden daha fazlasını görünce hiç güçlenmemişti. Bir de bütün verimizi, 234 milyon konumun tamamını, tek bir ağa okuttum. Sonuç yine aynı: fark yok. Bu bir duvardı ve duvarın sebebi artık açıktı.
 
 ## Daha iyi bir öğretmen
 
@@ -30,23 +37,27 @@ Vezir'in ağı şimdiye kadar hep Vezir'in kendi oyunlarından öğrendi. Her ko
 
 Ağın yapısına hiç dokunmadım. Aynı 512 nöron, aynı kafa. Değişen tek şey, o kafaya kimin ders verdiği.
 
+>>> +64 | ± 19 | Yeni veriyle eğitilen ağ, kendi verimizle eğitilene karşı | kabul
+
 Aynı öğrenci, daha iyi bir öğretmen, +64 Elo.
 
 ## Ekran kartının gece mesaisi
 
-Bu kadar veriyle eski yöntemle eğitim yapmak haftalar sürerdi. Şimdiye kadar ağları bilgisayarın işlemcisinde eğitiyordum. Birinci defterdeki 512 nöronlu ağ yaklaşık üç saat sürmüştü.
+Bu kadar veriyle eski yöntemle eğitim yapmak haftalar sürerdi. Şimdiye kadar ağları bilgisayarın işlemcisinde eğitiyordum. İlk blogdaki 512 nöronlu ağ yaklaşık üç saat sürmüştü.
 
 Masaüstü bilgisayarımda bir ekran kartı var. Ekran kartları tam da sinir ağlarının istediği türden hesapta, aynı basit işlemi binlerce sayı üzerinde birden yapmakta çok iyi. Eğitimi oraya taşıdım. Kart artık saniyede iki milyona yakın konum okuyor. Yeni ağ dört milyar konumu yarım saatten biraz fazla bir sürede bitirdi.
 
-> *Paşa der ki:* Ekran kartı gündüz padişahın, gece benim. Kimse şikâyetçi değil. En azından ekran kartı bir şey demedi.
+>> Ekran kartı gündüz padişahın, gece benim. Kimse şikâyetçi değil. En azından ekran kartı bir şey demedi.
 
 ## Kafa yine büyüdü: 1024
 
-Öğretmen iyileşince eski bir soru yeniden açıldı. Birinci defterde kafa dolduğu için onu 256'dan 512'ye çıkarmıştım. Şimdi yeni veriyle 512 de dolmuş olabilir miydi?
+Öğretmen iyileşince eski bir soru yeniden açıldı. İlk blogda kafa dolduğu için onu 256'dan 512'ye çıkarmıştım. Şimdi yeni veriyle 512 de dolmuş olabilir miydi?
 
 Ortadaki katmanı² bir kez daha iki katına çıkardım: 1024 nöron. Aynı ekran kartı, aynı veri. Bir değişiklik daha yaptım: ağın son kararı artık tahtada kaç taş kaldığına bakıyor. Kalabalık bir orta oyunla üç taşlı bir oyun sonu için ayrı bir “son söz” var. İkisi aynı oyun değil, aynı gözle bakılmamalı.
 
 Büyük kafanın bedeli yine hız. Vezir her konumda daha çok hesap yapıyor; nerede ölçtüğüme göre yüzde 11 ile 22 arası yavaşladı. Ama düşündüğü her konumu daha iyi anlıyor ve bu bedelin fazlasıyla karşılığını veriyor.
+
+>>> +85 | ± 21 | 1024 nöronlu ağ, yeni veriyle eğitilen 512'ye karşı | kabul
 
 Bu, merdivenin en yüksek basamağı. Kapakta paşa onun üstünde duruyor.
 
@@ -56,31 +67,33 @@ Vezir bugüne kadar Lichess'te tarayıcı teknolojisiyle³ oynuyordu. Kolay ve h
 
 Vezir'i doğrudan Windows'ta çalışan bir programa çevirdim. İşlemcinin bir seferde on altı sayıyı birden toplayabilen özel komutlarını da sinir ağının hesabına bağladım. İlk denemede program tarayıcıdaki hâlinden hızlı çıkmadı. Sebebi, programı derleyen aracın her düşünce zincirine ayrı not defteri tutarken dolambaçlı bir yol kullanmasıydı. Derleyiciyi değiştirince Vezir ilk kez gerçekten hızlandı.
 
+>>> +35 | ± 19 | Windows programı, tarayıcıdaki Vezir'e karşı | kabul
+
 Tek satır satranç bilgisi eklemeden 35 Elo. Aynı paşa, daha hızlı bir at.
 
 ## Üç küçük basamak
 
 Aramada da üç küçük ayar maçtan geçti. Biri “pas geçme”⁴ hilesini biraz daha cesur kullanmak, biri boşa giden hesapları atlayarak hızlanmak, biri de açıkça önde olduğu dallarda daha erken vazgeçmek. Her biri 8 ile 12 Elo arası getirdi. Küçük ama birikiyor; kapakta “ayarlar” basamağı bu üçünün toplamı.
 
-Bir dördüncü fikir, şah çeken hamlelerde aramayı daha az uzatmak, mezarlığa gitti. Üçüncü bölümü okuyanlar bilir: orası kalabalık ama huzurlu bir yer.
+Bir dördüncü fikir, şah çeken hamlelerde aramayı daha az uzatmak, mezarlığa gitti. [Divan'ın üçüncü bölümünü](https://yagiz-tyl.github.io/vezir/yazilar/tutmayan-fikirler-mezarligi.html) okuyanlar bilir: orası kalabalık ama huzurlu bir yer.
 
-Basamakları uç uca eklersem birinci defterin sonundan bu yana kabaca 200 Elo çıkıyor. Kabaca, çünkü her maç biraz farklı koşullarda oynandı. Ama yönü tartışmasız.
+Basamakları uç uca eklersem ilk blogun sonundan bu yana kabaca 200 Elo çıkıyor. Kabaca, çünkü her maç biraz farklı koşullarda oynandı. Ama yönü tartışmasız.
 
 ---
 
 ## Yeni divan
 
-Birinci defterin sonunda Vezir yeni bir hesaba, [VezirBOT](https://lichess.org/@/VezirBOT)'a taşınıyordu. Paşa yeni divana sıfır kıdemle girdi ama yukarıdaki her şeyi yanında getirdi: yeni ağ, yeni veri, Windows programı.
+İlk blogun sonunda Vezir yeni bir hesaba, [VezirBOT](https://lichess.org/@/VezirBOT)'a taşınıyordu. Paşa yeni divana sıfır kıdemle girdi ama yukarıdaki her şeyi yanında getirdi: yeni ağ, yeni veri, Windows programı.
 
 Eski hesapta blitz puanı 2530'larda kalmıştı. VezirBOT'un blitz puanı şu an 2800 civarında. İlk 108 oyunda 70 galibiyet, 23 beraberlik ve 15 yenilgi.
 
-> *Paşa der ki:* Yeni divanda bana henüz kimse “efendim” demiyor. Ama karşıma oturan herkes artık iki kez düşünüyor.
+>> Yeni divanda bana henüz kimse “efendim” demiyor. Ama karşıma oturan herkes artık iki kez düşünüyor.
 
 ## Teknik olarak imkânsız
 
 Botun geçmiş maçlarını kontrol ederken bir şeye rastladım: süre yüzünden kaybedilmiş bir maç, hem de önde olduğumuz hâlde. Yüzlerce maç arasında bir maçı süreden kaybetmiş, ne olmuş ki diyebilirsiniz. Ama bu kritik bir hataydı. Çünkü botu tasarlarken kalan süreye göre hamle yapmak üzerine tasarlamıştım: ne kadar süresi varsa, kalan tahmini oyunu değerlendirip süresini ona göre harcıyordu. Teknik olarak süreden kaybetmesi imkânsızdı. Ya da ben öyle sanıyordum.
 
-Bunun olması için tek bir hipotezim vardı, ama öyle olduğunu da düşünmüyordum: 1024'lük ağa geçiş. Testlerden gördüğüm üzere bu ağ bana ciddi bir Elo kazandırmış, fakat Vezir'i yüzde 22'ye varan oranda yavaşlatmıştı. Yine de bot, dördüncü bölümdeki tıklama hatası dışında hiç süreden kaybetmemişti.
+Bunun olması için tek bir hipotezim vardı, ama öyle olduğunu da düşünmüyordum: 1024'lük ağa geçiş. Testlerden gördüğüm üzere bu ağ bana ciddi bir Elo kazandırmış, fakat Vezir'i yüzde 22'ye varan oranda yavaşlatmıştı. Yine de bot, [Divan'ın dördüncü bölümündeki](https://yagiz-tyl.github.io/vezir/yazilar/bot-bir-fare-tiklamasiyla-dondu.html) tıklama hatası dışında hiç süreden kaybetmemişti.
 
 Oyunu hamle hamle açınca suçlunun ağ olmadığı ortaya çıktı.
 
@@ -88,7 +101,7 @@ Bir dakikalık bir oyun, oyun sonu. Tahtada iki fil ve birkaç piyon kalmış, f
 
 Vezir'in gözünde her teklif bir tuzaktı; ne de olsa öndeydi. Sonra kırk hamleye yakın filini bir o yana bir bu yana oynattı ve sonunda süresi bitti. Kazanılması imkânsız bir oyunu, beraberliği reddettiği için kaybetti.
 
-> *Paşa der ki:* Bir paşa teklifleri öyle kolay kabul etmez. Ama saatine bakması gerekirdi, bunu kabul ediyorum.
+>> Bir paşa teklifleri öyle kolay kabul etmez. Ama saatine bakması gerekirdi, bunu kabul ediyorum.
 
 Kayıtlarda bir şey daha vardı: Vezir'in her hamlesinde, düşünme süresinin dışında, saniyenin beşte biri kadar bir kayıp. Hamleyi göndermek, cevabı almak, bir sonraki konuma hazırlanmak. Üç dakikalık oyunda kimse fark etmez. Saatinde yedi saniye kalmış bir oyunda ise her şeydir. Süre planı kusursuz olabilir; plan bu görünmez saniyeleri bilmiyorsa saat yine biter.
 
@@ -96,7 +109,7 @@ Artık Vezir iki şeyi biliyor. Tablo beraberlik diyorsa ya da süre azken kazan
 
 ## Harcamayı değil, biriktirmeyi öğrenmek
 
-Hatırlıyorsanız, beşinci bölümde (“Satranç bilgisi eklemeden +159 Elo”) motorumuza süresini verimli kullanmayı öğretip ciddi bir Elo kazanmıştık. Ama şimdi de süreden tasarruf etmeyi öğretmem gerekiyordu. Çünkü rakiplerimize kıyasla Vezir erken oyunda süresini çok daha fazla harcıyor, ileri oyunda az süresi kaldığı için derinlik kaybediyordu. Yenilgilerimizin çoğu da bu geç oyundaki derinlik kayıplarından geliyordu.
+Hatırlıyorsanız, Divan'ın beşinci bölümünde ([“Satranç bilgisi eklemeden +159 Elo”](https://yagiz-tyl.github.io/vezir/yazilar/hicbir-sey-ogretmeden-159-elo.html)) motorumuza süresini verimli kullanmayı öğretip ciddi bir Elo kazanmıştık. Ama şimdi de süreden tasarruf etmeyi öğretmem gerekiyordu. Çünkü rakiplerimize kıyasla Vezir erken oyunda süresini çok daha fazla harcıyor, ileri oyunda az süresi kaldığı için derinlik kaybediyordu. Yenilgilerimizin çoğu da bu geç oyundaki derinlik kayıplarından geliyordu.
 
 Kayıtlar bunu açıkça gösteriyordu. Güçlü bir rakiple oynarken kırkıncı hamle civarında rakibin saatinin yarısı ya da daha fazlası dururken Vezir'inkinin beşte biri kalıyordu. Yenilgilerin çoğu da kırk altıncı hamleden sonra, saatte on saniye civarı kala geliyordu. O noktada Vezir aceleyle düşünmek zorunda kalıyor ve bakabildiği derinlik neredeyse yarıya iniyordu.
 
@@ -104,9 +117,13 @@ Yeni süre planı dört şey yapıyor. Oyunun başında daha az, oyun ilerledik�
 
 İki maç oynattım: biri hamle başına küçük bir süre artışıyla, biri hiç artış olmadan.
 
+>>> +11 | ± 8 | Yeni süre planı, artışlı oyunlarda | kabul
+
+>>> +41 | ± 16 | Yeni süre planı, artışsız oyunlarda | kabul
+
 Artışsız oyunlarda kazanç neredeyse dört kat büyük. Mantıklı: orada harcanan saniye bir daha geri gelmiyor.
 
-> *Paşa der ki:* Kum saatini ilk kez gördüğümde bütün kumu hemen kullanmak istemiştim. Meğer biraz da kenara ayırmak gerekiyormuş.
+>> Kum saatini ilk kez gördüğümde bütün kumu hemen kullanmak istemiştim. Meğer biraz da kenara ayırmak gerekiyormuş.
 
 ## Hayali beraberlik
 
@@ -130,7 +147,7 @@ Yeni süre planı ve tekrar kuralı bota giriyor. Sırada orta oyun var: aramay�
 
 Bir de merdivenin kaç basamak olduğunu merak ediyorum. Elimdeki her şeyi bir araya koyup Vezir'in gerçek gücünü ölçen uzun bir test hazırlıyorum. Sonucu bir sonraki sayfada.
 
-> *Paşa der ki:* Kapıdaki levhada “yarın gel” yazıyor. Ben de yarın geleceğim. Merdivenin devamı var.
+>> Kapıdaki levhada “yarın gel” yazıyor. Ben de yarın geleceğim. Merdivenin devamı var.
 
 Vezir'in kaynak kodu GitHub'da: [github.com/Yagiz-Tyl/vezir](https://github.com/Yagiz-Tyl/vezir)
 

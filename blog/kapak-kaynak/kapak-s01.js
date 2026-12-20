@@ -1,7 +1,7 @@
 const L = require('./lib.js'); const { P, W, H } = L;
-exports.name = '07-merdiven' + (L.EN ? '-en' : '');
+exports.name = 's01-merdiven' + (L.EN ? '-en' : '');
 // Merdiven: her basamak SPRT ile ölçülmüş bir kazanç; basamağın boyu Elo ile orantılı.
-// 512 (Bölüm VI'nın sonu) → Leela verisi +64 → 1024 ağ +85 → yerel exe +35 → arama ayarları (+7,6 +11,5 +11,9 ≈ +31).
+// 512 (Vezir'in Divanı, Bölüm VI'nın sonu) → Leela verisi +64 → 1024 ağ +85 → yerel exe +35 → arama ayarları (+7,6 +11,5 +11,9 ≈ +31).
 // Tepede VezirBOT'un yeni divanının kapısı: 2800. Kapıda günlük sınırın levhası: "yarın gel".
 const by = 790, k = 1.1, base = 96;
 const steps = [
@@ -93,9 +93,9 @@ exports.svg = () => {
     ${names}${deltas}
     ${hourglass((steps[3].x0 + steps[3].x1) / 2 + 30, steps[3].top, 0.95)}
     ${pasha}
-    ${L.label(120, 836, L.tx('Bölüm VII', 'Part VII'), { size: 18, color: P.coral })}
+    ${L.label(120, 836, L.tx('Bölüm I', 'Part I'), { size: 18, color: P.coral })}
     ${L.label(W / 2, 836, L.tx('Her basamak bir ölçüm', 'Every step is a measurement'), { size: 16, anchor: 'middle', op: 0.8 })}
-    ${L.label(W - 120, 836, L.tx('Vezir · ikinci defter', 'Vezir · the second notebook'), { size: 18, anchor: 'end', op: 0.75 })}
+    ${L.label(W - 120, 836, L.tx('Vezir’in Seferi', 'The Vizier’s Campaign'), { size: 18, anchor: 'end', op: 0.75 })}
     ${L.frame()}
     ${L.grainTop()}
   `);
