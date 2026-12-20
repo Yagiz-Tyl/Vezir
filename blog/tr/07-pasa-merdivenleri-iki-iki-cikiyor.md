@@ -54,7 +54,7 @@ Masaüstü bilgisayarımda bir ekran kartı var. Gündüzleri oyun oynamak için
 
 Ortadaki katmanı² bir kez daha iki katına çıkardım: 1024 nöron. Aynı ekran kartı, aynı veri. Bir değişiklik daha yaptım: ağın son kararı artık tahtada kaç taş kaldığına bakıyor. Kalabalık bir orta oyunla üç taşlı bir oyun sonu için ayrı bir “son söz” var. İkisi aynı oyun değil, aynı gözle bakılmamalı.
 
-Büyük kafanın bedeli yine hız. Vezir her konumda daha çok hesap yapıyor ve yüzde 11 kadar yavaşladı. Ama düşündüğü her konumu daha iyi anlıyor ve bu bedelin fazlasıyla karşılığını veriyor.
+Büyük kafanın bedeli yine hız. Vezir her konumda daha çok hesap yapıyor; nerede ölçtüğüme göre yüzde 11 ile 22 arası yavaşladı. Ama düşündüğü her konumu daha iyi anlıyor ve bu bedelin fazlasıyla karşılığını veriyor.
 
 >>> +85 | ± 21 | 1024 nöronlu ağ, yeni veriyle eğitilen 512'ye karşı | kabul
 
@@ -88,19 +88,47 @@ Eski hesapta blitz puanı 2530'larda kalmıştı. VezirBOT'un blitz puanı şu a
 
 >> Yeni divanda bana henüz kimse “efendim” demiyor. Ama karşıma oturan herkes artık iki kez düşünüyor.
 
-## On kez “hayır”
+## Teknik olarak imkânsız
 
-Geçen gün bir oyun beni önce güldürdü, sonra düşündürdü.
+Botun geçmiş maçlarını kontrol ederken bir şeye rastladım: süre yüzünden kaybedilmiş bir maç, hem de önde olduğumuz hâlde. Yüzlerce maç arasında bir maçı süreden kaybetmiş, ne olmuş ki diyebilirsiniz. Ama bu kritik bir hataydı. Çünkü botu tasarlarken kalan süreye göre hamle yapmak üzerine tasarlamıştım: ne kadar süresi varsa, kalan tahmini oyunu değerlendirip süresini ona göre harcıyordu. Teknik olarak süreden kaybetmesi imkânsızdı. Ya da ben öyle sanıyordum.
 
-Bir dakikalık bir oyun, oyun sonu. Tahtada iki fil ve birkaç piyon kalmış, filler aynı renk karelerde. Oyun sonu tablosu⁵ açık konuşuyordu: beraberlik, kimse kazanamaz. Rakip bunu bildiği için beraberlik teklif etti. Vezir reddetti. Rakip yine teklif etti. Vezir yine reddetti. Bu on kez oldu.
+Bunun olması için tek bir hipotezim vardı, ama öyle olduğunu da düşünmüyordum: 1024'lük ağa geçiş. Testlerden gördüğüm üzere bu ağ bana ciddi bir Elo kazandırmış, fakat Vezir'i yüzde 22'ye varan oranda yavaşlatmıştı. Yine de bot, dördüncü bölümdeki tıklama hatası dışında hiç süreden kaybetmemişti.
 
-Vezir'in gözünde her teklif bir tuzaktı. Paşa olmak bunu gerektiriyordu. Sonra kırk hamleye yakın filini bir o yana bir bu yana oynattı ve sonunda süresi bitti. Kazanılması imkânsız bir oyunu, beraberliği reddettiği için kaybetti.
+Oyunu hamle hamle açınca suçlunun ağ olmadığı ortaya çıktı.
+
+Bir dakikalık bir oyun, oyun sonu. Tahtada iki fil ve birkaç piyon kalmış, filler aynı renk karelerde. Vezir kendini bir piyon kadar önde görüyordu. Oyun sonu tablosu⁵ ise başka konuşuyordu: beraberlik, kimse kazanamaz. Rakip bunu bildiği için beraberlik teklif etti. Vezir reddetti. Rakip yine teklif etti. Vezir yine reddetti. Bu on kez oldu.
+
+Vezir'in gözünde her teklif bir tuzaktı; ne de olsa öndeydi. Sonra kırk hamleye yakın filini bir o yana bir bu yana oynattı ve sonunda süresi bitti. Kazanılması imkânsız bir oyunu, beraberliği reddettiği için kaybetti.
 
 >> Bir paşa teklifleri öyle kolay kabul etmez. Ama saatine bakması gerekirdi, bunu kabul ediyorum.
 
-Kayıtlara bakınca bir şey daha çıktı: Vezir'in her hamlesinde, düşünme süresinin dışında, saniyenin beşte biri kadar bir kayıp vardı. Hamleyi göndermek, cevabı almak, bir sonraki konuma hazırlanmak. Üç dakikalık oyunda kimse fark etmez. Saatinde yedi saniye kalmış bir oyunda ise her şeydir.
+Kayıtlarda bir şey daha vardı: Vezir'in her hamlesinde, düşünme süresinin dışında, saniyenin beşte biri kadar bir kayıp. Hamleyi göndermek, cevabı almak, bir sonraki konuma hazırlanmak. Üç dakikalık oyunda kimse fark etmez. Saatinde yedi saniye kalmış bir oyunda ise her şeydir. Süre planı kusursuz olabilir; plan bu görünmez saniyeleri bilmiyorsa saat yine biter.
 
 Artık Vezir iki şeyi biliyor. Tablo beraberlik diyorsa ya da süre azken kazanılamayacak bir oyun sonundaysa beraberliği kabul ediyor, gerekirse kendisi teklif ediyor. Ve saatini hesaplarken o görünmez kaybı da sayıyor.
+
+## Harcamayı değil, biriktirmeyi öğrenmek
+
+Hatırlıyorsanız, beşinci bölümde (“Satranç bilgisi eklemeden +159 Elo”) motorumuza süresini verimli kullanmayı öğretip ciddi bir Elo kazanmıştık. Ama şimdi de süreden tasarruf etmeyi öğretmem gerekiyordu. Çünkü rakiplerimize kıyasla Vezir erken oyunda süresini çok daha fazla harcıyor, ileri oyunda az süresi kaldığı için derinlik kaybediyordu. Yenilgilerimizin çoğu da bu geç oyundaki derinlik kayıplarından geliyordu.
+
+Kayıtlar bunu açıkça gösteriyordu. Güçlü bir rakiple oynarken kırkıncı hamle civarında rakibin saatinin yarısı ya da daha fazlası dururken Vezir'inkinin beşte biri kalıyordu. Yenilgilerin çoğu da kırk altıncı hamleden sonra, saatte on saniye civarı kala geliyordu. O noktada Vezir aceleyle düşünmek zorunda kalıyor ve bakabildiği derinlik neredeyse yarıya iniyordu.
+
+Yeni süre planı dört şey yapıyor. Oyunun başında daha az, oyun ilerledikçe daha çok süre veriyor. Düşündükçe en iyi hamle değişmiyorsa erken bırakıyor, fikir değiştirip duruyorsa biraz daha düşünüyor. Artışsız oyunlarda kalan süreyi önünde en az otuz hamle daha varmış gibi bölüştürüyor. Bir de rakibin süresinde önceden düşündüğü hamle gelirse o düşünceyi boşa saymıyor.
+
+İki maç oynattım: biri hamle başına küçük bir süre artışıyla, biri hiç artış olmadan.
+
+>>> +11 | ± 8 | Yeni süre planı, artışlı oyunlarda | kabul
+
+>>> +41 | ± 16 | Yeni süre planı, artışsız oyunlarda | kabul
+
+Artışsız oyunlarda kazanç neredeyse dört kat büyük. Mantıklı: orada harcanan saniye bir daha geri gelmiyor.
+
+>> Kum saatini ilk kez gördüğümde bütün kumu hemen kullanmak istemiştim. Meğer biraz da kenara ayırmak gerekiyormuş.
+
+## Hayali beraberlik
+
+Yenilgilerde bir şey daha tekrar tekrar karşıma çıktı. Vezir, oyun içinde bir konumu ikinci kez gördüğünde onu beraberlik sayıyordu. Kural aslında üç kez der. Bu kestirme yol çoğu zaman işe yarıyor, ama bazı oyunlarda Vezir onlarca hamle boyunca konumu olduğundan daha eşit gördü. Paşa, kimsenin istemediği bir beraberliğin hayalini kuruyordu.
+
+Artık oyun geçmişindeki bir konum ancak üçüncü kez gelirse beraberlik sayılıyor. Maçta ne zarar ne de belirgin bir fayda çıktı; ortalama hafifçe artıda. Ama bu bir hata düzeltmesi: kural üç diyorsa Vezir de üç diyecek.
 
 ## Mesai saatleri
 
@@ -108,21 +136,13 @@ Bir de bir kural ekledim. Vezir artık botlarla bir günde en fazla 100 oyun oyn
 
 İnsanlara sınır yok. Bir insan Vezir'e meydan okumak isterse divanın kapısı her zaman açık.
 
-## Yenilgilerden çıkanlar
+## Kalan ders
 
-Kazandığım oyunlar insanı mutlu ediyor. Kaybettiklerim öğretiyor. Yeni hesaptaki bütün yenilgileri tek tek açtım ve üç şey tekrar tekrar karşıma çıktı.
-
-Birincisi saat. Güçlü rakiplerle oynarken Vezir oyunun başında saatini cömertçe harcıyor. Kırkıncı hamle civarında rakibin saatinin yarısı dururken Vezir'inkinin beşte biri kalıyor. Kayıpların çoğu da tam orada, son dakikalarda, Vezir'in aceleyle daha sığ düşünmek zorunda kaldığı yerde başlıyor.
-
-İkincisi hayali bir beraberlik. Vezir, oyun içinde bir konumu ikinci kez gördüğünde onu beraberlik sayıyordu. Kural aslında üç kez der. Bu kestirme yol çoğu zaman işe yarıyor ama bazı oyunlarda Vezir onlarca hamle boyunca konumu olduğundan daha eşit gördü. Paşa, kimsenin istemediği bir beraberliğin hayalini kuruyordu.
-
-Üçüncüsü orta oyunda yavaş bir kayma. Tek bir büyük hata yok; küçük, sessiz tavizler birikiyor.
-
-Açılış kitabı ise temiz çıktı. Vezir kitaptan çıktığında genelde iyi durumda. Sorun kitaptan sonra başlıyor.
+Yenilgilerden çıkan üçüncü şey orta oyunda yavaş bir kayma. Tek bir büyük hata yok; küçük, sessiz tavizler birikiyor. Açılış kitabı ise temiz çıktı: Vezir kitaptan çıktığında genelde iyi durumda. Sorun kitaptan sonra başlıyor.
 
 ## Sırada
 
-Bu üç dersin her biri için bir plan hazır. Saati daha dengeli harcamak, tekrar kuralını doğru saymak, orta oyunda aramayı keskinleştirmek. Her biri yine maça çıkacak; divana mı girecek, mezarlığa mı gidecek, göreceğiz.
+Yeni süre planı ve tekrar kuralı bota giriyor. Sırada orta oyun var: aramayı keskinleştirecek birkaç fikir şimdiden maçta. Divana mı girecekler, mezarlığa mı gidecekler, göreceğiz.
 
 Bir de merdivenin kaç basamak olduğunu merak ediyorum. Elimdeki her şeyi bir araya koyup Vezir'in gerçek gücünü ölçen uzun bir test hazırlıyorum. Sonucu bir sonraki sayfada.
 

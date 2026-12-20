@@ -46,7 +46,7 @@ A better teacher reopened an old question. In the first ledger I took the head f
 
 I doubled the middle layer² once more: 1024 neurons. Same graphics card, same data. I made one more change: the network's final verdict now depends on how many pieces are left on the board. A crowded middlegame and a three-piece endgame each get their own “last word”. They're not the same game, and they shouldn't be looked at with the same eye.
 
-The price of a bigger head is speed, again. Vezir does more maths in every position and became about 11 percent slower. But it understands every position it looks at better, and that more than pays the price.
+The price of a bigger head is speed, again. Vezir does more maths in every position; depending on where I measured, it became 11 to 22 percent slower. But it understands every position it looks at better, and that more than pays the price.
 
 That's the tallest step on the staircase. On the cover, the pasha is standing on it.
 
@@ -76,19 +76,43 @@ On the old account its blitz rating had stopped in the 2530s. VezirBOT's blitz r
 
 > *The pasha says:* Nobody in the new council calls me “my lord” yet. But everyone who sits across from me now thinks twice.
 
-## Ten times “no”
+## Technically impossible
 
-The other day a game made me laugh first, and think second.
+While going through the bot's past games I came across something: a game lost on time, and while we were ahead. Out of hundreds of games, one lost on time, so what, you might say. But this was a critical mistake. When I designed the bot, I built it to move according to its remaining time: however much time it had, it estimated how much of the game was left and spent its time accordingly. Technically it was impossible for it to lose on time. Or so I thought.
 
-A one-minute game, in the endgame. Two bishops and a few pawns left, the bishops on squares of the same colour. The endgame tablebase⁵ was clear: a draw, nobody can win. The opponent knew it and offered a draw. Vezir declined. The opponent offered again. Vezir declined again. This happened ten times.
+I had only one hypothesis for how this could happen, and I didn't really believe it: the switch to the 1024 network. As the tests showed, that network had won me a serious amount of Elo, but it had also made Vezir up to 22 percent slower. Still, apart from the click mistake in Part IV, the bot had never lost on time.
 
-In Vezir's eyes every offer was a trap. Being a pasha demanded it. Then for nearly forty moves it shuffled its bishop back and forth, and finally ran out of time. It lost a game nobody could win, because it refused a draw.
+When I opened the game move by move, it turned out the network wasn't to blame.
+
+A one-minute game, in the endgame. Two bishops and a few pawns left, the bishops on squares of the same colour. Vezir thought it was about a pawn ahead. The endgame tablebase⁵ said otherwise: a draw, nobody can win. The opponent knew it and offered a draw. Vezir declined. The opponent offered again. Vezir declined again. This happened ten times.
+
+In Vezir's eyes every offer was a trap; after all, it was ahead. Then for nearly forty moves it shuffled its bishop back and forth, and finally ran out of time. It lost a game nobody could win, because it refused a draw.
 
 > *The pasha says:* A pasha doesn't accept offers lightly. But he should have looked at his clock, I'll admit that.
 
-The logs showed something else too: on every move, outside its thinking time, Vezir lost about a fifth of a second. Sending the move, getting the reply, getting ready for the next position. In a three-minute game nobody notices. In a game with seven seconds left on the clock, it's everything.
+The logs showed something else too: on every move, outside its thinking time, Vezir lost about a fifth of a second. Sending the move, getting the reply, getting ready for the next position. In a three-minute game nobody notices. In a game with seven seconds left on the clock, it's everything. A time plan can be perfect; if it doesn't know about those invisible seconds, the clock still runs out.
 
 Now Vezir knows two things. If the tablebase says draw, or if it's short of time in an endgame it can't win, it accepts the draw, and offers one itself if needed. And when it plans its clock, it counts that invisible loss too.
+
+## Learning to save, not just to spend
+
+If you remember, in Part V (“+159 Elo without teaching it any chess”) we taught our engine to use its time efficiently and gained a serious amount of Elo. But now I had to teach it to save time. Compared with our opponents, Vezir spent far more of its time early in the game, and because it had little time left later on, it lost depth. Most of our losses came from that loss of depth late in the game.
+
+The logs showed it clearly. Against a strong opponent, around move forty the opponent still had half of its clock or more, while Vezir had a fifth of its own. Most of the losses came after move forty-six, with around ten seconds left. At that point Vezir has to think in a hurry, and the depth it can reach nearly halves.
+
+The new time plan does four things. It gives less time early in the game and more as the game goes on. If the best move stays the same as it thinks, it stops early; if it keeps changing its mind, it thinks a little longer. In games without an increment, it splits the remaining time as if at least thirty more moves were ahead. And if the opponent plays the move it was already thinking about on the opponent's time, it doesn't throw that thinking away.
+
+I ran two matches: one with a small increment per move, one with no increment at all.
+
+Without an increment the gain is almost four times bigger. It makes sense: there, a second you spend never comes back.
+
+> *The pasha says:* The first time I saw the hourglass I wanted to use all the sand at once. It turns out you have to put a little aside.
+
+## The imaginary draw
+
+One more thing kept coming up in the losses. When Vezir saw a position for the second time in a game, it counted it as a draw. The rule actually says three times. That shortcut usually works, but in some games Vezir spent dozens of moves seeing the position as more equal than it was. The pasha was dreaming of a draw nobody wanted.
+
+Now a position from the game's history only counts as a draw when it comes up a third time. The match showed neither harm nor a clear benefit; on average it's slightly positive. But it's a bug fix: if the rule says three, Vezir says three.
 
 ## Office hours
 
@@ -96,21 +120,13 @@ I also added a rule. Vezir now plays at most 100 games a day against bots. Once 
 
 There's no limit for people. If a human wants to challenge Vezir, the council's door is always open.
 
-## What the losses taught
+## The lesson that's left
 
-The games I win make me happy. The ones I lose teach me. I opened every loss on the new account one by one, and three things kept coming up.
-
-The first is the clock. Against strong opponents Vezir spends its time generously early in the game. Around move forty, the opponent still has half of its clock while Vezir has a fifth of its own. Most of the losses start right there, in the last minutes, where Vezir is forced to think shallower in a hurry.
-
-The second is an imaginary draw. When Vezir saw a position for the second time in a game, it counted it as a draw. The rule actually says three times. That shortcut usually works, but in some games Vezir spent dozens of moves seeing the position as more equal than it was. The pasha was dreaming of a draw nobody wanted.
-
-The third is a slow slide in the middlegame. No single big mistake; small, quiet concessions that pile up.
-
-The opening book, on the other hand, came out clean. Vezir usually leaves the book in good shape. The trouble starts after the book.
+The third thing the losses showed is a slow slide in the middlegame. No single big mistake; small, quiet concessions that pile up. The opening book, on the other hand, came out clean: Vezir usually leaves the book in good shape. The trouble starts after the book.
 
 ## What's next
 
-There's a plan ready for each of these three lessons. Spend the clock more evenly, count repetitions correctly, sharpen the search in the middlegame. Each will go to a match again; whether it joins the council or the graveyard, we'll see.
+The new time plan and the repetition rule are going into the bot. Next up is the middlegame: a few ideas to sharpen the search are already in their matches. Whether they join the council or the graveyard, we'll see.
 
 I'm also curious how many steps this staircase has. I'm putting everything together into a long test that measures Vezir's real strength. The result is on the next page.
 
