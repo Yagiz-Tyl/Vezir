@@ -44,7 +44,7 @@ Aynı öğrenci, daha iyi bir öğretmen, +64 Elo.
 
 Bu kadar veriyle eski yöntemle eğitim yapmak haftalar sürerdi. Şimdiye kadar ağları bilgisayarın işlemcisinde eğitiyordum. Birinci defterdeki 512 nöronlu ağ yaklaşık üç saat sürmüştü.
 
-Masaüstü bilgisayarımda bir ekran kartı var. Gündüzleri oyun oynamak için kullanıyorum. Ekran kartları tam da sinir ağlarının istediği türden hesapta, aynı basit işlemi binlerce sayı üzerinde birden yapmakta çok iyi. Eğitimi oraya taşıdım. Kart artık saniyede iki milyona yakın konum okuyor. Yeni ağ dört milyar konumu yarım saatten biraz fazla bir sürede bitirdi.
+Masaüstü bilgisayarımda bir ekran kartı var. Ekran kartları tam da sinir ağlarının istediği türden hesapta, aynı basit işlemi binlerce sayı üzerinde birden yapmakta çok iyi. Eğitimi oraya taşıdım. Kart artık saniyede iki milyona yakın konum okuyor. Yeni ağ dört milyar konumu yarım saatten biraz fazla bir sürede bitirdi.
 
 >> Ekran kartı gündüz padişahın, gece benim. Kimse şikâyetçi değil. En azından ekran kartı bir şey demedi.
 

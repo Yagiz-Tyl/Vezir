@@ -44,7 +44,7 @@ Same student, better teacher, +64 Elo.
 
 Training on that much data the old way would have taken weeks. Until now I trained the networks on the computer's processor. The 512-neuron network from the first ledger took about three hours.
 
-My desktop has a graphics card. During the day I use it for games. Graphics cards are very good at exactly the kind of maths neural networks want: doing the same simple operation on thousands of numbers at once. I moved training there. The card now reads close to two million positions a second. The new network got through four billion positions in a little over half an hour.
+My desktop has a graphics card. Graphics cards are very good at exactly the kind of maths neural networks want: doing the same simple operation on thousands of numbers at once. I moved training there. The card now reads close to two million positions a second. The new network got through four billion positions in a little over half an hour.
 
 >> By day the graphics card belongs to the sultan, by night to me. Nobody has complained. At least the graphics card hasn't said anything.
 
