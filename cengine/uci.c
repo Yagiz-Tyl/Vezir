@@ -266,7 +266,9 @@ int main(void) {
     else if (starts(s, "position")) set_position(s);
     else if (starts(s, "go")) go(s);
     else if (starts(s, "setoption")) setoption(s);
-    else if (starts(s, "eval")) out("info string eval %d", cv_eval_net()); // ağın durağan değerlendirmesi (sıradaki taraf, cp)
+    else if (starts(s, "eval")) { // ağın durağan değerlendirmesi (sıradaki taraf, cp), son "position" konumunda
+      if (load_root()) out("info string eval %d", cv_eval_net()); else out("info string gecersiz konum");
+    }
     else if (starts(s, "quit")) { free(s); break; }
     // stop/ponderhit arama dışında gelirse yok sayılır
     free(s);

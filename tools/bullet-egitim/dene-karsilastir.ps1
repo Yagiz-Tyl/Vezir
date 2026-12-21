@@ -26,19 +26,28 @@ $ag = (Resolve-Path "$Ad-$Kayit.nnue").Path
 $komut = @("uci", "setoption name EvalFile value $ag", "isready")
 foreach ($f in $fenler) { $komut += "position fen $f"; $komut += "eval" }
 $komut += "quit"
-$cikti = @($komut | & $Motor)
+# Komutlar dosyadan verilir (PowerShell borusu yerel exe'yle takılabiliyor); en çok 3 dk beklenir
+$komutDosya = Join-Path (Get-Location) 'dene-komut.txt'; $ciktiDosya = Join-Path (Get-Location) 'dene-cikti.txt'
+[IO.File]::WriteAllLines($komutDosya, [string[]]$komut)
+$p = Start-Process -FilePath $Motor -RedirectStandardInput $komutDosya -RedirectStandardOutput $ciktiDosya -NoNewWindow -PassThru
+if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "motor 3 dakikada bitmedi" }
+$cikti = @(Get-Content $ciktiDosya)
 if ($cikti -match 'EvalFile yuklenemedi') { throw "motor ağı yükleyemedi (exe bu ağın boyutlarıyla derlenmemiş olabilir): $ag" }
-$motor = @($cikti | Where-Object { $_ -like 'info string eval *' } | ForEach-Object { [double](($_ -split ' ')[3]) })
+# Her FEN için bir satır: "info string eval N" ya da "info string gecersiz konum" (motorun kabul etmediği konum atlanır)
+$motor = @($cikti | Where-Object { $_ -match '^info string (eval -?\d+|gecersiz konum)' } | ForEach-Object { if ($_ -match 'eval (-?\d+)') { [double]$Matches[1] } else { [double]::NaN } })
 if ($motor.Count -ne $fenler.Count -or $egitici.Count -ne $fenler.Count) { throw "sayı tutmuyor: fen $($fenler.Count), eğitici $($egitici.Count), motor $($motor.Count)" }
 
 $topFark = 0.0; $enFark = 0.0; $topDeger = 0.0
+$n = 0
 for ($i = 0; $i -lt $fenler.Count; $i++) {
+  if ([double]::IsNaN($motor[$i])) { continue }
+  $n++
   $e = [double](($egitici[$i] -split "`t")[1])
   $fark = [math]::Abs($e - $motor[$i])
   $topFark += $fark; $topDeger += [math]::Abs($e)
   if ($fark -gt $enFark) { $enFark = $fark }
 }
-$n = $fenler.Count
+if ($n -lt 50) { throw "karşılaştırılabilen konum çok az: $n" }
 $ortFark = $topFark / $n; $ortDeger = $topDeger / $n
 "konum $n, ortalama |değer| $([math]::Round($ortDeger, 1)) cp, ortalama fark $([math]::Round($ortFark, 2)) cp, en büyük fark $([math]::Round($enFark, 1)) cp"
 if ($ortFark -le 3 + 0.05 * $ortDeger) { "UYUMLU: motor ağı eğiticiyle aynı okuyor" } else { "UYUMSUZ: motor ile eğitici farklı değerlendiriyor, eğitimi durdurup incele"; exit 1 }
