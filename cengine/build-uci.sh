@@ -5,8 +5,10 @@
 set -e
 NET=$(realpath "${1:-$(dirname "$0")/nets/cv-nnue-1024-leela4.nnue}")
 H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
-NETDEF="-DNNUE_H=$H"   # "CVN3": çıkış kovası ve aktivasyon da başlıktan
-[ "$(head -c4 "$NET")" = "CVN3" ] && NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NET" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NET" | tr -d ' ')"
+NETDEF="-DNNUE_H=$H"   # "CVN2"+: şah kovası ve ayna, "CVN3"+: çıkış kovası ve aktivasyon da başlıktan ("CVN4": şah kovalı)
+MAGIC=$(head -c4 "$NET")
+case "$MAGIC" in CVN2|CVN3|CVN4) NETDEF="$NETDEF -DNNUE_BUCKETS=$(od -An -tu4 -j8 -N4 "$NET" | tr -d ' ') -DNNUE_HM=$(od -An -tu4 -j12 -N4 "$NET" | tr -d ' ')";; esac
+case "$MAGIC" in CVN3|CVN4) NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NET" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NET" | tr -d ' ')";; esac
 cd "$(dirname "$0")"
 mkdir -p gen dist
 { echo "static const unsigned char uci_net[] = {"; od -An -v -tu1 "$NET" | awk '{for(i=1;i<=NF;i++) printf "%s,", $i; print ""}'; echo "};"; echo "static const unsigned int uci_net_len = sizeof uci_net;"; } > gen/uci-net.h

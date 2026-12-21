@@ -32,17 +32,20 @@ jobs:
           New-Item -ItemType Directory -Force paket | Out-Null
           Copy-Item target\release\vezir-egit.exe paket\
           Copy-Item cuda-dll-indir.ps1 paket\
+          Copy-Item dene-karsilastir.ps1 paket\
           Get-ChildItem paket
       - uses: actions/upload-artifact@v4
         with:
           name: vezir-egit-windows
           path: tools/bullet-egitim/paket/
-      - name: Surume yukle (gpu-egitici)
+      # main → gpu-egitici; diğer dallar → gpu-egitici-dal (main'in eğiticisi dal denemeleriyle ezilmesin)
+      - name: Surume yukle (gpu-egitici / gpu-egitici-dal)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $tag = if ($env:GITHUB_REF_NAME -eq 'main') { 'gpu-egitici' } else { 'gpu-egitici-dal' }
           Compress-Archive -Path tools/bullet-egitim/paket/* -DestinationPath vezir-egit-windows.zip -Force
-          gh release view gpu-egitici 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create gpu-egitici --prerelease --title "GPU ag egiticisi (Windows)" --notes "vezir-egit.exe (bullet, CUDA 12.9). CUDA DLL'leri icin cuda-dll-indir.ps1." --target $env:GITHUB_SHA }
-          gh release upload gpu-egitici vezir-egit-windows.zip --clobber
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --prerelease --title "GPU ag egiticisi (Windows) $tag" --notes "vezir-egit.exe (bullet, CUDA 12.9). CUDA DLL'leri icin cuda-dll-indir.ps1. Dal: $env:GITHUB_REF_NAME" --target $env:GITHUB_SHA }
+          gh release upload $tag vezir-egit-windows.zip --clobber

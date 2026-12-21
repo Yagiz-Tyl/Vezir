@@ -1016,6 +1016,9 @@ API int cv_set_position(void) {
 static void smp_helper_search(int tid) {
   s_tid = tid;
   td = &td_all[tid];
+#if NN_FINNY
+  nn_fin = &nn_fin_all[tid];
+#endif
   ph_table = ph_all[tid];
   for (int i = 0; i < smp_sp; i++) keys[i] = smp_keys[i];
   sp = smp_sp;
@@ -1130,7 +1133,7 @@ static double perft_rec(Pos *p, int d) {
 }
 API double cv_perft(int d) { return perft_rec(&root_pos, d); }
 // NNUE: ağ baytları cv_net_buf() adresine yazılır, cv_net_load(uzunluk) çağrılır; 0 = HCE'ye dön
-static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + 64];
+static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + 128];
 API uint8_t *cv_net_buf(void) { return net_buf; }
 API int cv_net_load(int len) {
   if (len <= 0) { nnue_on = 0; return 1; }

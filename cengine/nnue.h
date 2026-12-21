@@ -3,11 +3,14 @@
 // Nicemleme: QA = 255 (ilk katman), QB = 64 (çıkış); değerlendirme = çıkış * 400 / (QA * QB) santipiyon.
 // "CVN3": int32 H, int32 şah kovası, int32 ayna, int32 çıkış kovası, int32 aktivasyon (0 CReLU, 1 SCReLU);
 //   sonra W1, B1, W2[kova][2H], B2[kova] (int32). Çıkış kovası = (taş sayısı − 2) / (32 / kova) (bullet MaterialCount).
+// "CVN4": CVN3 başlığı + uint8 şah kovası haritası[32] (aynalanmış yarı tahta, yatay*4 + dosya a..d; bullet
+//   ChessBucketsMirrored ile aynı düzen). W1 = [kova][768][H]. Şah kovası değişince akümülatör, iş parçacığı başına
+//   tutulan yenileme önbelleğinden (kova × ayna başına son akümülatör + taş bitboard'ları) yalnız farkla kurulur.
 #ifndef NNUE_H
 #define NNUE_H 256
 #endif
 #ifndef NNUE_BUCKETS
-#define NNUE_BUCKETS 1   // şah kovası sayısı (1, 2 veya 4); 1'den büyükse NNUE_HM=1 gerekir
+#define NNUE_BUCKETS 1   // şah kovası sayısı (1–32; CVN2/CVN3'te 1, 2 ya da 4); 1'den büyükse NNUE_HM=1 gerekir
 #endif
 #ifndef NNUE_HM
 #define NNUE_HM 0        // yatay ayna: kendi şahı e-h dosyalarındaysa tahta aynalanır
@@ -44,8 +47,9 @@ static inline int nn_out_bucket(int npieces) {
 #endif
 }
 
-// Kova haritası (aynalanmış yarı tahta: yatay*4 + dosya a..d)
-static const uint8_t KB_MAP[32] = {
+// Kova haritası (aynalanmış yarı tahta: yatay*4 + dosya a..d). CVN2/CVN3'te kova sayısına göre sabit düzen
+// (aşağıdaki varsayılan), CVN4'te ağ dosyasından okunur.
+static uint8_t KB_MAP[32] = {
 #if NNUE_BUCKETS == 4
   0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
 #elif NNUE_BUCKETS == 2
@@ -54,6 +58,18 @@ static const uint8_t KB_MAP[32] = {
   0
 #endif
 };
+static const uint8_t KB_MAP_V2[32] = {  // CVN2/CVN3 dosyaları için (yukarıdakinin ilk hali)
+#if NNUE_BUCKETS == 4
+  0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
+#elif NNUE_BUCKETS == 2
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+#else
+  0
+#endif
+};
+// Şah kovası ya da aynası değişebilen derlemelerde (yenileme önbelleği engine.c'de)
+#define NN_FINNY (NNUE_BUCKETS > 1 || NNUE_HM)
+static int nn_gen = 0; // her ağ yüklemesinde artar: önbellekler eski ağın akümülatörlerini tutmasın
 // Bakış açısının şah bağlamı: (kova * 768) | (ayna xor << 16)
 static inline int nn_kctx(int persp, int ksq) {
   int s = persp == WHITE ? ksq : (ksq ^ 56);
@@ -97,39 +113,6 @@ static void nnue_refresh_impl(i16 acc[2][NNUE_H], const uint8_t *board, const in
   for (int persp = 0; persp < 2; persp++) nnue_refresh_persp(acc[persp], board, persp, nn_kctx(persp, ksq[persp]));
 }
 #define nnue_refresh(p) do { (p)->acc_dirty = 0; if (nnue_on) nnue_refresh_impl((p)->acc.v, (p)->board, (p)->ksq); } while (0)
-
-static inline void nnue_apply_persp(i16 *a, const NnueDelta *d, int persp, int kc) {
-  if (d->n_add == 1 && d->n_sub == 1) {
-    const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
-    const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
-#if NN_AVX2
-    for (int i = 0; i < NNUE_H; i += 16) NN_ST(a + i, _mm256_sub_epi16(_mm256_add_epi16(NN_LD(a + i), NN_LD(wa + i)), NN_LD(ws + i)));
-#else
-    for (int i = 0; i < NNUE_H; i++) a[i] += wa[i] - ws[i];
-#endif
-  } else if (d->n_add == 1 && d->n_sub == 2) {
-    const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
-    const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
-    const i16 *ws2 = NN_W1 + nn_feat(persp, d->sub_pc[1], d->sub_sq[1], kc) * NNUE_H;
-#if NN_AVX2
-    for (int i = 0; i < NNUE_H; i += 16)
-      NN_ST(a + i, _mm256_sub_epi16(_mm256_sub_epi16(_mm256_add_epi16(NN_LD(a + i), NN_LD(wa + i)), NN_LD(ws + i)), NN_LD(ws2 + i)));
-#else
-    for (int i = 0; i < NNUE_H; i++) a[i] += wa[i] - ws[i] - ws2[i];
-#endif
-  } else {
-    for (int k = 0; k < d->n_add; k++) acc_add(a, nn_feat(persp, d->add_pc[k], d->add_sq[k], kc));
-    for (int k = 0; k < d->n_sub; k++) acc_sub(a, nn_feat(persp, d->sub_pc[k], d->sub_sq[k], kc));
-  }
-}
-// Şah bağlamı (kova/ayna) değiştiyse o bakış açısı baştan hesaplanır, değilse artımlı güncellenir
-#define nnue_update(p, q, d, kingMove) do { if (nnue_on) nnue_update_impl((p), (q), (d)); } while (0)
-#define nnue_update_impl(p, q, d) do { \
-  for (int persp_ = 0; persp_ < 2; persp_++) { \
-    int kcn_ = nn_kctx(persp_, (q)->ksq[persp_]); \
-    if (kcn_ != nn_kctx(persp_, (p)->ksq[persp_])) nnue_refresh_persp((q)->acc.v[persp_], (q)->board, persp_, kcn_); \
-    else nnue_apply_persp((q)->acc.v[persp_], (d), persp_, kcn_); \
-  } } while (0)
 
 #ifdef __wasm_simd128__
 #include <wasm_simd128.h>
@@ -221,18 +204,28 @@ static int nnue_eval_acc(i16 acc[2][NNUE_H], int side, int npieces) {
 #endif
 
 // Ağı bayt dizisinden yükler; başarıda 1. "CVN1": int32 H (kova 1, ayna yok); "CVN2": int32 H, int32 kova, int32 ayna;
-// "CVN3": CVN2 + int32 çıkış kovası + int32 aktivasyon. Derlemedeki NNUE_* ayarlarıyla uyuşmayan ağ reddedilir.
+// "CVN3": CVN2 + int32 çıkış kovası + int32 aktivasyon; "CVN4": CVN3 + uint8 şah kovası haritası[32]. Derlemedeki NNUE_* ayarlarıyla uyuşmayan ağ reddedilir.
 static int nnue_load(const uint8_t *buf, int len) {
-  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '3') return 0;
+  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '4') return 0;
   int ver = buf[3] - '0';
 #define RD32(o) (int32_t)(buf[o] | (buf[(o) + 1] << 8) | (buf[(o) + 2] << 16) | ((uint32_t)buf[(o) + 3] << 24))
   int h = RD32(4);
   int b = 1, hm = 0, ob = 1, act = 0, off = 8;
   if (ver >= 2) { if (len < 16) return 0; b = RD32(8); hm = RD32(12); off = 16; }
   if (ver >= 3) { if (len < 24) return 0; ob = RD32(16); act = RD32(20); off = 24; }
+  if (ver >= 4) off = 56;
 #undef RD32
   int need = off + 2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT;
   if (h != NNUE_H || b != NNUE_BUCKETS || hm != NNUE_HM || ob != NNUE_OUT || act != NNUE_ACT || len < need) return 0;
+  if (ver >= 4) {
+    if (NNUE_BUCKETS > 1 && !NNUE_HM) return 0;
+    for (int i = 0; i < 32; i++) if (buf[24 + i] >= NNUE_BUCKETS) return 0;
+    for (int i = 0; i < 32; i++) KB_MAP[i] = buf[24 + i];
+  } else {
+    if (NNUE_BUCKETS != 1 && NNUE_BUCKETS != 2 && NNUE_BUCKETS != 4) return 0;
+    for (int i = 0; i < 32; i++) KB_MAP[i] = KB_MAP_V2[i];
+  }
+  nn_gen++;
   const uint8_t *q = buf + off;
   for (int i = 0; i < NNUE_IN * NNUE_H; i++, q += 2) NN_W1[i] = (i16)(q[0] | (q[1] << 8));
   for (int i = 0; i < NNUE_H; i++, q += 2) NN_B1[i] = (i16)(q[0] | (q[1] << 8));
