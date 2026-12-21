@@ -26,15 +26,15 @@ derin/sığ yeniden arama +25,9; son iki hamle düzeltme geçmişi paketi +43,2;
 ## Testler (Windows, fastchess, `uci-kuyruk`, bot kapalıyken)
 | Ad | Aday | Süre | SPRT | Sonuç |
 |---|---|---|---|---|
-| tm2-19 | TM2 | 10+0,1 | [0, 5] | sürüyor |
-| qsplus-19 | QSPLUS | 8+0,08 | [0, 5] | sırada |
-| lmrds-19 | LMRDS | 8+0,08 | [0, 5] | sırada |
-| tm2sd-19 | TM2 (artışsız) | 10+0 | [0, 5] | sırada |
-| rep3-19 | REP3 | 8+0,08 | [−5, 0] | sırada |
-| contsum-19 | CONTSUM: 2 ve 4 yarım hamle önceki devam geçmişi + toplam doyması | 8+0,08 | [0, 5] | sırada |
-| histlin-19 | HISTLIN: geçmiş bonusu 17·derinlik (≤225) | 8+0,08 | [0, 5] | sırada |
-| threathist-19 | THREATHIST: sessiz geçmiş, çıkış/varış karesi tehdit altında mı diye 4'e bölünür | 8+0,08 | [0, 5] | sırada |
-| corrfull-19 | CORRFULL: düzeltme geçmişi piyon + piyon dışı + son hamle | 8+0,08 | [0, 5] | sırada |
+| tm2-19 | TM2 | 10+0,1 | [0, 5] | KABUL +11,4 ± 7,6 (2344) → varsayılan |
+| qsplus-19 | QSPLUS | 8+0,08 | [0, 5] | karar yok +1,0 ± 4,9 (6000) |
+| lmrds-19 | LMRDS | 8+0,08 | [0, 5] | karar yok +0,8 ± 4,9 (6000) |
+| tm2sd-19 | TM2 (artışsız) | 10+0 | [0, 5] | KABUL +40,6 ± 15,8 (740) |
+| rep3-19 | REP3 | 8+0,08 | [−5, 0] | karar yok +1,0 ± 6,9 (3000) → hata düzeltmesi, varsayılan |
+| contsum-19 | CONTSUM: 2 ve 4 yarım hamle önceki devam geçmişi + toplam doyması | 8+0,08 | [0, 5] | karar yok +2,7 ± 5,0 (6000) |
+| histlin-19 | HISTLIN: geçmiş bonusu 17·derinlik (≤225) | 8+0,08 | [0, 5] | karar yok +3,9 ± 4,9 (6000) |
+| threathist-19 | THREATHIST | 8+0,08 | [0, 5] | KABUL +7,5 ± 5,6 (4518) → varsayılan |
+| corrfull-19 | CORRFULL: düzeltme geçmişi piyon + piyon dışı + son hamle | 8+0,08 | [0, 5] | karar yok +1,3 ± 5,0 (6000) |
 
 Bayraksız derleme önceki dal ucuyla düğüm düğüm aynı (d13 startpos 227000, 3 konum).
 

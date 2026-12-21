@@ -90,7 +90,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #endif
 // THREATHIST: sessiz hamle geçmişi hamlenin çıkış ve varış karesinin rakip saldırısı altında olup olmadığına göre 4'e bölünür.
 #ifndef THREATHIST
-#define THREATHIST 0
+#define THREATHIST 1
 #endif
 // CORRFULL: düzeltme geçmişi üç tablo: piyon yapısı + piyon dışı taşlar + son hamle (taş, varış); ağırlıklı toplam.
 #ifndef CORRFULL
