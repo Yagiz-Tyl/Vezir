@@ -143,7 +143,7 @@ Yenilgilerden çıkan üçüncü şey orta oyunda yavaş bir kayma. Tek bir büy
 
 ## Sırada
 
-Yeni süre planı ve tekrar kuralı bota giriyor. Sırada orta oyun var: aramayı keskinleştirecek birkaç fikir şimdiden maçta. Divana mı girecekler, mezarlığa mı gidecekler, göreceğiz.
+Yeni süre planı ve tekrar kuralı artık botta. Sırada orta oyun var: aramayı keskinleştirecek fikirlerden ilki maçtan geçti ve o da botta; kalanlar sırada. Divana mı girecekler, mezarlığa mı gidecekler, göreceğiz.
 
 Bir de merdivenin kaç basamak olduğunu merak ediyorum. Elimdeki her şeyi bir araya koyup Vezir'in gerçek gücünü ölçen uzun bir test hazırlıyorum. Sonucu bir sonraki sayfada.
 

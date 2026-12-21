@@ -128,7 +128,7 @@ The third thing the losses showed is a slow slide in the middlegame. No single b
 
 ## What's next
 
-The new time plan and the repetition rule are going into the bot. Next up is the middlegame: a few ideas to sharpen the search are already in their matches. Whether they join the council or the graveyard, we'll see.
+The new time plan and the repetition rule are now in the bot. Next up is the middlegame: the first of the ideas to sharpen the search has passed its match and is in the bot too; the rest are queued. Whether they join the council or the graveyard, we'll see.
 
 I'm also curious how many steps this staircase has. I'm putting everything together into a long test that measures Vezir's real strength. The result is on the next page.
 
