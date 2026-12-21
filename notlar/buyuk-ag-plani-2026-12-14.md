@@ -67,4 +67,13 @@ Onay beklerken yapılanlar (Windows'a dokunmadan): bullet eğiticisinin derlenme
 - **A (15 Ara):** 512 CReLU, Leela verisi, 40 superbatch → kendi verimizle eğitilmiş 512'ye karşı **+64,0 ± 18,8 KABUL** (686 oyun, 5+0,05).
 - **B (18 Ara):** 1024 + SCReLU + 8 çıkış kovası, 60 superbatch → Leela verili 512'ye karşı **+85,2 ± 21,1 KABUL** (524 oyun, 5+0,05), yerelde %11 yavaş. Varsayılan ağ: `cengine/nets/cv-nnue-1024-leela.nnue`.
 - İkisi birlikte eski ağa göre kabaca +150 Elo (zincirleme ölçüm, kesin değil).
-- Sıradaki: C (şah kovaları) ya da daha fazla veri (ikinci ay); her biri SPRT.
+- **Daha fazla veri (21 Ara):** aynı 1024 mimarisi, test80-2024 ocak–nisan (4 ay), 160 superbatch → b1024-leela'ya karşı **+19,4 ± 10,3 KABUL** (1688 oyun, 5+0,05). Varsayılan ağ: `cengine/nets/cv-nnue-1024-leela4.nnue`.
+- Sıradaki: C (şah kovaları), aynı 4 aylık veriyle; SPRT.
+
+## 8. Rakip motorlar ve hazır veri (19 Ara)
+
+- Reckless: (tehdit girdileri 79.856 + 768×10 şah kovası → 384)×2 → 16 → 32 → 1, 8 çıkış kovası; kendi self-play verisi. Son ağ güncellemeleri tek tek +2…+5 Elo; tehdit girdileri sabit düğümde +53.
+- PZChessBot: (768×16 aynalı şah kovası + 60.144 tehdit → 768)×2 → (16×2 → 32 → 1)×8; sıfırdan kendi self-play verisi, CCRL blitz ~1900 (Mart 2025) → ~3740.
+- StockDory: (768 aynalı → 1536)×2 → SCReLU → 1.
+- Hazır veri: Leela test80-2024 ayları (her biri 7–12 GB .binpack.zst, ODbL) en iyi seçenek. İnsan oyunları ve puansız motor PGN'leri önerilmez (her konuma puan için yine analiz gerekir).
+- Sıra: daha fazla Leela verisi (yapıldı, KABUL) → şah kovaları + 1536 → tehdit girdileri. Rakip kodları GPL/AGPL: yalnız fikir.
