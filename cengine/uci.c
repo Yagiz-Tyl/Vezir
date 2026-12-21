@@ -39,7 +39,10 @@ static double ponder_budget = 0, ponder_started = 0, ponder_soft = 0, s_start_ma
 
 static void push_line(const char *s) {
   pthread_mutex_lock(&q_mx);
-  if (q_len < QMAX) { queue_[(q_head + q_len) % QMAX] = strdup(s); q_len++; }
+  // Kuyruk doluysa (toplu girişte, ör. dosyadan yüzlerce komut) satır atılmaz, yer açılana dek beklenir;
+  // önceden fazlası sessizce atılıyordu ve sondaki "quit" kaybolunca motor kapanmıyordu.
+  while (q_len >= QMAX) pthread_cond_wait(&q_cv, &q_mx);
+  queue_[(q_head + q_len) % QMAX] = strdup(s); q_len++;
   pthread_cond_broadcast(&q_cv);
   pthread_mutex_unlock(&q_mx);
 }
@@ -47,6 +50,7 @@ static char *pop_line(void) {
   pthread_mutex_lock(&q_mx);
   while (q_len == 0) pthread_cond_wait(&q_cv, &q_mx);
   char *s = queue_[q_head]; q_head = (q_head + 1) % QMAX; q_len--;
+  pthread_cond_broadcast(&q_cv);
   pthread_mutex_unlock(&q_mx);
   return s;
 }

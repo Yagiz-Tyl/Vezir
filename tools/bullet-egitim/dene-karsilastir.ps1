@@ -19,31 +19,35 @@ $fenler = @(Get-Content $fenDosya)
 if ($fenler.Count -eq 0) { throw "veriden örnek konum alınamadı" }
 
 $env:H = "$H"; $env:DENE = $fenDosya; $env:DENE_KAYIT = "$Kayit"
-try { $egitici = @(& $Egitici egit c $Ad 1 $Veri | Where-Object { $_ -match "`t" }) }
+try { $egiticiDeger = @(& $Egitici egit c $Ad 1 $Veri | Where-Object { $_ -match "`t" }) }
 finally { Remove-Item Env:DENE, Env:DENE_KAYIT -ErrorAction SilentlyContinue }
 $ag = (Resolve-Path "$Ad-$Kayit.nnue").Path
 
-$komut = @("uci", "setoption name EvalFile value $ag", "isready")
-foreach ($f in $fenler) { $komut += "position fen $f"; $komut += "eval" }
-$komut += "quit"
-# Komutlar dosyadan verilir (PowerShell borusu yerel exe'yle takılabiliyor); en çok 3 dk beklenir
+# Komutlar dosyadan, 100 konumluk parçalarla verilir (PowerShell borusu yerel exe'yle takılabiliyor; eski
+# exe'lerde komut kuyruğu 256 satırda taşıyordu). Parça başına en çok 3 dk beklenir.
 $komutDosya = Join-Path (Get-Location) 'dene-komut.txt'; $ciktiDosya = Join-Path (Get-Location) 'dene-cikti.txt'
-[IO.File]::WriteAllLines($komutDosya, [string[]]$komut)
-$p = Start-Process -FilePath $Motor -RedirectStandardInput $komutDosya -RedirectStandardOutput $ciktiDosya -NoNewWindow -PassThru
-if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "motor 3 dakikada bitmedi" }
-$cikti = @(Get-Content $ciktiDosya)
+$cikti = @()
+for ($bas = 0; $bas -lt $fenler.Count; $bas += 100) {
+  $komut = @("uci", "setoption name EvalFile value $ag", "isready")
+  foreach ($f in $fenler[$bas..([math]::Min($bas + 99, $fenler.Count - 1))]) { $komut += "position fen $f"; $komut += "eval" }
+  $komut += "quit"
+  [IO.File]::WriteAllLines($komutDosya, [string[]]$komut)
+  $p = Start-Process -FilePath $Motor -RedirectStandardInput $komutDosya -RedirectStandardOutput $ciktiDosya -NoNewWindow -PassThru
+  if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "motor 3 dakikada bitmedi" }
+  $cikti += @(Get-Content $ciktiDosya)
+}
 if ($cikti -match 'EvalFile yuklenemedi') { throw "motor ağı yükleyemedi (exe bu ağın boyutlarıyla derlenmemiş olabilir): $ag" }
 # Her FEN için bir satır: "info string eval N" ya da "info string gecersiz konum" (motorun kabul etmediği konum atlanır)
-$motor = @($cikti | Where-Object { $_ -match '^info string (eval -?\d+|gecersiz konum)' } | ForEach-Object { if ($_ -match 'eval (-?\d+)') { [double]$Matches[1] } else { [double]::NaN } })
-if ($motor.Count -ne $fenler.Count -or $egitici.Count -ne $fenler.Count) { throw "sayı tutmuyor: fen $($fenler.Count), eğitici $($egitici.Count), motor $($motor.Count)" }
+$motorDeger = @($cikti | Where-Object { $_ -match '^info string (eval -?\d+|gecersiz konum)' } | ForEach-Object { if ($_ -match 'eval (-?\d+)') { [double]$Matches[1] } else { [double]::NaN } })
+if ($motorDeger.Count -ne $fenler.Count -or $egiticiDeger.Count -ne $fenler.Count) { throw "sayı tutmuyor: fen $($fenler.Count), eğitici $($egiticiDeger.Count), motor $($motorDeger.Count)" }
 
 $topFark = 0.0; $enFark = 0.0; $topDeger = 0.0
 $n = 0
 for ($i = 0; $i -lt $fenler.Count; $i++) {
-  if ([double]::IsNaN($motor[$i])) { continue }
+  if ([double]::IsNaN($motorDeger[$i])) { continue }
   $n++
-  $e = [double](($egitici[$i] -split "`t")[1])
-  $fark = [math]::Abs($e - $motor[$i])
+  $e = [double](($egiticiDeger[$i] -split "`t")[1])
+  $fark = [math]::Abs($e - $motorDeger[$i])
   $topFark += $fark; $topDeger += [math]::Abs($e)
   if ($fark -gt $enFark) { $enFark = $fark }
 }
