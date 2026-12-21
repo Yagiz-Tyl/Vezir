@@ -1,9 +1,9 @@
 #!/bin/bash
 # Yerel UCI motoru: dist/vezir-uci (Linux) ve dist/vezir-uci.exe (Windows, x86-64; mingw-w64 varsa).
-#   cengine/build-uci.sh [ag.nnue]   (varsayılan: nets/cv-nnue-1024-leela4.nnue, dosyanın içine gömülür; gizli katman boyu ağ başlığından okunur)
+#   cengine/build-uci.sh [ag.nnue]   (varsayılan: nets/cv-nnue-1024k-leela4.nnue, dosyanın içine gömülür; gizli katman boyu ağ başlığından okunur)
 # Hash 2^TT_BITS × 16 bayt (varsayılan 24 → 256 MB), en çok 8 iş parçacığı. ARCH: x86-64-v3 (AVX2, 2015 sonrası işlemciler).
 set -e
-NET=$(realpath "${1:-$(dirname "$0")/nets/cv-nnue-1024-leela4.nnue}")
+NET=$(realpath "${1:-$(dirname "$0")/nets/cv-nnue-1024k-leela4.nnue}")
 H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
 NETDEF="-DNNUE_H=$H"   # "CVN2"+: şah kovası ve ayna, "CVN3"+: çıkış kovası ve aktivasyon da başlıktan ("CVN4": şah kovalı)
 MAGIC=$(head -c4 "$NET")
