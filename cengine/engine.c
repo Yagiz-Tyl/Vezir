@@ -200,12 +200,60 @@ static void nnue_build_persp(i16 *dst, const i16 *src, const NnueDelta *d, int p
     for (int k = 0; k < d->n_sub; k++) acc_sub(dst, nn_feat(persp, d->sub_pc[k], d->sub_sq[k], kc));
   }
 }
+#if NN_FINNY
+// Şah kovası / ayna değişince yenileme önbelleği: iş parçacığı başına, her bakış açısı ve (kova, ayna) için son
+// kurulan akümülatör ve o anki taş bitboard'ları. Yeni akümülatör = önbellekteki + (eklenen − çıkan taşlar);
+// int16 toplama sarmalı olduğundan sonuç baştan hesaplamayla bit bit aynıdır.
+typedef struct { i16 acc[NNUE_H] __attribute__((aligned(32))); U64 bb[16]; } NnFinE;
+typedef struct { NnFinE e[2][NNUE_BUCKETS * 2]; int gen; } NnFinny;
+#if SMP
+#ifndef SMP_TD_MAX
+#define SMP_TD_MAX 4
+#endif
+static NnFinny nn_fin_all[SMP_TD_MAX];
+#else
+static NnFinny nn_fin_all[1];
+#endif
+static TLS NnFinny *nn_fin = &nn_fin_all[0];
+#ifdef NN_FINNY_CHECK
+#include <stdio.h>
+#include <stdlib.h>
+static long nn_finny_checks = 0;
+__attribute__((destructor)) static void nn_finny_report(void) { fprintf(stderr, "NN_FINNY_CHECK: %ld yenileme denetlendi\n", nn_finny_checks); }
+#endif
+static void nnue_refresh_cached(i16 *dst, const Pos *q, int persp, int kc) {
+  NnFinny *F = nn_fin;
+  if (F->gen != nn_gen) { // ağ değişti: tüm girdiler boş tahta (yalnız sapma)
+    for (int c = 0; c < 2; c++) for (int k = 0; k < NNUE_BUCKETS * 2; k++) {
+      MEMCPY(F->e[c][k].acc, NN_B1, sizeof NN_B1); MEMSET(F->e[c][k].bb, 0, sizeof F->e[c][k].bb);
+    }
+    F->gen = nn_gen;
+  }
+  NnFinE *e = &F->e[persp][(kc & 0xFFFF) / 768 * 2 + (kc >> 16 ? 1 : 0)];
+  for (int c = 0; c < 2; c++) for (int t = PAWN; t <= KING; t++) {
+    int pc = PC(t, c);
+    U64 o = e->bb[pc], n = q->bb[pc];
+    if (o == n) continue;
+    for (U64 add = n & ~o; add; add &= add - 1) acc_add(e->acc, nn_feat(persp, pc, lsb(add), kc));
+    for (U64 sub = o & ~n; sub; sub &= sub - 1) acc_sub(e->acc, nn_feat(persp, pc, lsb(sub), kc));
+    e->bb[pc] = n;
+  }
+  MEMCPY(dst, e->acc, NNUE_H * sizeof(i16));
+#ifdef NN_FINNY_CHECK // geliştirme denetimi: önbellekli sonuç baştan hesaplamayla aynı mı
+  i16 ref[NNUE_H]; nnue_refresh_persp(ref, q->board, persp, kc);
+  if (memcmp(ref, dst, sizeof ref)) { fprintf(stderr, "NN_FINNY_CHECK: fark\n"); abort(); }
+  nn_finny_checks++;
+#endif
+}
+#else
+#define nnue_refresh_cached(dst, q, persp, kc) nnue_refresh_persp((dst), (q)->board, (persp), (kc))
+#endif
 static void acc_materialize(Pos *q);
 static void nnue_build(Pos *q, const Pos *p, const NnueDelta *d) {
   if (p->acc_dirty) acc_materialize((Pos *)p);
   for (int persp = 0; persp < 2; persp++) {
     int kcn = nn_kctx(persp, q->ksq[persp]);
-    if (kcn != nn_kctx(persp, p->ksq[persp])) nnue_refresh_persp(q->acc.v[persp], q->board, persp, kcn);
+    if (kcn != nn_kctx(persp, p->ksq[persp])) nnue_refresh_cached(q->acc.v[persp], q, persp, kcn);
     else nnue_build_persp(q->acc.v[persp], p->acc.v[persp], d, persp, kcn);
   }
   q->acc_dirty = 0;
