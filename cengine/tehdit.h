@@ -18,11 +18,14 @@
 
 static int TH_SLOT[12][12];      // [göreli saldıran][göreli hedef] → taban ya da -1; göreli taş = (rakip ? 6 : 0) + tür − 1
 static uint8_t TH_ROW[12][12];   // saldırı satırı: 0–11 göreli taş, 12–23 aynı taşın yalnız büyük karelere saldırıları
-static struct { U64 att; int off; } TH_SQ[24][64]; // boş tahtadaki saldırı kümesi, satır içindeki ilk sıra
-static struct { int slot; uint8_t row, sw; } TH_PV[2][16][16]; // [bakış][saldıran][hedef]; sw: 1 yer değiştir, 2 kare sırasına göre
+static U64 TH_ATT[6][64];        // boş tahtadaki saldırı kümesi (0 kendi piyonu, 1 rakip piyon, 2 at, 3 fil, 4 kale, 5 vezir)
+static uint16_t TH_OFF[2][6][64]; // satır içindeki ilk sıra ([1]: yalnız büyük karelere saldırılar)
+typedef struct { int slot; uint8_t att, half, sw, pad; } ThPv;
+static ThPv TH_PV[2][16][16];    // [bakış][saldıran][hedef]; sw: 1 yer değiştir, 2 kare sırasına göre
 static uint8_t TH_VALID[16][16]; // gerçek taş kodlarıyla: 0 yok, 1 var, 2 karşılıklı çift (yalnız küçük kareden yazılır)
 static int th_dim = 0;
 
+static void th_init_behind(void);
 static void th_init(void) {
   int cnt[24];
   for (int c = 0; c < 2; c++) for (int t = PAWN; t <= KING; t++) for (int half = 0; half < 2; half++) {
@@ -31,10 +34,16 @@ static void th_init(void) {
       U64 a = t == PAWN ? ((RANK_OF(s) == 0 || RANK_OF(s) == 7) ? 0 : PAWN_ATT[c][s]) : t == KNIGHT ? KNIGHT_ATT[s] : t == BISHOP ? bishop_att(s, 0)
             : t == ROOK ? rook_att(s, 0) : t == QUEEN ? (bishop_att(s, 0) | rook_att(s, 0)) : 0;
       if (half) a &= ~((BIT(s) << 1) - 1);
-      TH_SQ[row][s].att = a; TH_SQ[row][s].off = n; n += popcnt(a);
+      if (t != KING && (c == 0 || t == PAWN)) {
+        int k = t == PAWN ? c : t;
+        if (!half) TH_ATT[k][s] = a;
+        TH_OFF[half][k][s] = (uint16_t)n;
+      }
+      n += popcnt(a);
     }
     cnt[row] = n;
   }
+  th_init_behind();
   int off = 0;
   for (int a = 0; a < 12; a++) for (int v = 0; v < 12; v++) {
     int at = a % 6 + 1, vt = v % 6 + 1, same = a / 6 == v / 6, ok = 1, row = a;
@@ -57,28 +66,31 @@ static void th_init(void) {
       int ra = ((a >> 3) == c ? 0 : 6) + at - 1, rv = ((v >> 3) == c ? 0 : 6) + vt - 1, sw = 0;
       if (at == vt && !same && ra >= 6) { int x = ra; ra = rv; rv = x; sw = 1; }
       else if (at == vt && same && at != PAWN) sw = 2;
-      TH_PV[c][a][v].slot = TH_SLOT[ra][rv]; TH_PV[c][a][v].row = TH_ROW[ra][rv]; TH_PV[c][a][v].sw = (uint8_t)sw;
+      TH_PV[c][a][v].slot = TH_SLOT[ra][rv]; TH_PV[c][a][v].sw = (uint8_t)sw;
+      TH_PV[c][a][v].half = TH_ROW[ra][rv] >= 12;
+      TH_PV[c][a][v].att = (uint8_t)(ra % 6 ? ra % 6 + 1 : ra / 6);
     }
   }
 }
 
-// Bir tehdit: saldıran taş/kare, hedef taş/kare (gerçek tahta)
-typedef struct { uint8_t a, as, v, vs; } Th;
-#define TH_MAX 256
-typedef struct { int n; Th t[TH_MAX]; } ThList;
-static inline void th_push(ThList *l, int a, int as, int v, int vs) {
-  int k = TH_VALID[a][v];
-  if (k == 0 || (k == 2 && as > vs)) return;
-  Th *t = &l->t[l->n++]; t->a = (uint8_t)a; t->as = (uint8_t)as; t->v = (uint8_t)v; t->vs = (uint8_t)vs;
-}
 // kxor: karelere uygulanacak dönüşüm (siyah için 56, ayna için 7)
-static inline int th_index(int persp, int kxor, Th t) {
-  int as = t.as ^ kxor, vs = t.vs ^ kxor;
-  int sw = TH_PV[persp][t.a][t.v].sw;
-  sw = (sw & 1) | ((sw >> 1) & (as > vs));
-  int x = (as ^ vs) & -sw; as ^= x; vs ^= x;
-  int row = TH_PV[persp][t.a][t.v].row;
-  return TH_PV[persp][t.a][t.v].slot + TH_SQ[row][as].off + popcnt(TH_SQ[row][as].att & (BIT(vs) - 1));
+static inline int th_index(int persp, int kxor, int a, int as, int v, int vs) {
+  const ThPv *e = &TH_PV[persp][a][v];
+  as ^= kxor; vs ^= kxor;
+  int sw = (e->sw & 1) | ((e->sw >> 1) & (as > vs)), x = (as ^ vs) & -sw;
+  as ^= x; vs ^= x;
+  U64 below = (BIT(vs) - 1) & ~(((BIT(as) << 1) - 1) & (0 - (U64)e->half));
+  return e->slot + TH_OFF[e->half][e->att][as] + popcnt(TH_ATT[e->att][as] & below);
+}
+#define TH_MAX 256
+typedef struct { int n, ix[2][TH_MAX]; } ThList; // iki bakış açısının girdi numaraları
+// Karşılıklı çiftin öbür yarısıysa n artmaz
+static inline void th_push(ThList *l, const int *kx, int a, int as, int v, int vs) {
+  int k = TH_VALID[a][v];
+  if (!k) return;
+  l->ix[0][l->n] = th_index(0, kx[0], a, as, v, vs);
+  l->ix[1][l->n] = th_index(1, kx[1], a, as, v, vs);
+  l->n += (k & 1) | ((k >> 1) & (as < vs));
 }
 static inline U64 th_attacks(int pc, int s, U64 occ) {
   switch (pc & 7) {
@@ -91,41 +103,88 @@ static inline U64 th_attacks(int pc, int s, U64 occ) {
   }
 }
 // Konumdaki tüm tehditler
-static void th_all(const Pos *p, ThList *l) {
+static void th_all(const Pos *p, ThList *l, const int *kx) {
   U64 tgt = p->all & ~(p->bb[PC(KING, 0)] | p->bb[PC(KING, 1)]);
   for (U64 b = tgt; b; b &= b - 1) {
     int s = lsb(b), pc = p->board[s];
-    for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(l, pc, s, p->board[v], v); }
+    for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(l, kx, pc, s, p->board[v], v); }
   }
 }
-// Oynanan/çıkan taşların (sq'daki pc) verdiği ve yerinden oynamayan at/piyonlardan aldığı tehditler
-static inline void th_piece(const Pos *p, ThList *l, int pc, int s, U64 tgt, U64 still) {
-  for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(l, pc, s, p->board[v], v); }
-  if ((pc & 7) == KING) return;
-  U64 in = ((PAWN_ATT[BLACK][s] & p->bb[PC(PAWN, WHITE)]) | (PAWN_ATT[WHITE][s] & p->bb[PC(PAWN, BLACK)]) |
-            (KNIGHT_ATT[s] & (p->bb[PC(KNIGHT, 0)] | p->bb[PC(KNIGHT, 1)]))) & still;
-  for (; in; in &= in - 1) { int a = lsb(in); th_push(l, p->board[a], a, pc, s); }
+// p → q hamlesinin tehdit farkı (d: taş farkı). Hamle, taşları sırayla kaldırıp koyarak izlenir; her karede tek bir
+// "ilk engeller" kümesi (kale + fil ışınları) hem o kareye saldıran uzun menzillileri, hem o karedeki taşın hedeflerini,
+// hem de kare boşalınca/dolunca açılan/kapanan ışınların öbür ucunu verir. Eklenen ve çıkan aynı tehdit birbirini götürür.
+static U64 TH_BEHIND[64][64]; // [s][k]: s'den k'ye giden ışının k'den sonraki kareleri
+static void th_init_behind(void) {
+  for (int s = 0; s < 64; s++) for (int k = 0; k < 64; k++) {
+    U64 l = rook_att(s, 0) & BIT(k) ? rook_att(s, 0) & rook_att(k, BIT(s)) : bishop_att(s, 0) & BIT(k) ? bishop_att(s, 0) & bishop_att(k, BIT(s)) : 0;
+    TH_BEHIND[s][k] = l & ~BETWEEN[s][k] & ~BIT(s) & ~BIT(k); // ortak kareler: ışının tamamı; aradakiler çıkınca k'nin arkası
+  }
 }
-// p → q hamlesinin tehdit farkı (d: taş farkı). Listeler kesişmez.
-static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, ThList *add, ThList *sub) {
-  U64 chg = 0, gone = 0;
-  for (int i = 0; i < d->n_sub; i++) gone |= BIT(d->sub_sq[i]);
-  chg = gone;
-  for (int i = 0; i < d->n_add; i++) chg |= BIT(d->add_sq[i]);
-  const U64 kings_p = p->bb[PC(KING, 0)] | p->bb[PC(KING, 1)], kings_q = q->bb[PC(KING, 0)] | q->bb[PC(KING, 1)];
-  const U64 tp = p->all & ~kings_p, tq = q->all & ~kings_q;
-  for (int i = 0; i < d->n_sub; i++) th_piece(p, sub, d->sub_pc[i], d->sub_sq[i], tp, ~chg);
-  for (int i = 0; i < d->n_add; i++) th_piece(q, add, d->add_pc[i], d->add_sq[i], tq, ~chg);
-  // Yerinden oynamayan uzun menzilliler: eski doluluğa göre değişen karelerden birini görenler
-  const U64 bq = p->bb[PC(BISHOP, 0)] | p->bb[PC(BISHOP, 1)] | p->bb[PC(QUEEN, 0)] | p->bb[PC(QUEEN, 1)];
-  const U64 rq = p->bb[PC(ROOK, 0)] | p->bb[PC(ROOK, 1)] | p->bb[PC(QUEEN, 0)] | p->bb[PC(QUEEN, 1)];
-  U64 sl = 0;
-  for (U64 c = chg; c; c &= c - 1) { int s = lsb(c); sl |= (bishop_att(s, p->all) & bq) | (rook_att(s, p->all) & rq); }
-  for (sl &= ~chg; sl; sl &= sl - 1) {
-    int s = lsb(sl), pc = p->board[s];
-    U64 o = th_attacks(pc, s, p->all) & tp, n = th_attacks(pc, s, q->all) & tq;
-    for (U64 x = o & (~n | chg); x; x &= x - 1) { int v = lsb(x); th_push(sub, pc, s, p->board[v], v); }
-    for (U64 x = n & (~o | chg); x; x &= x - 1) { int v = lsb(x); th_push(add, pc, s, q->board[v], v); }
+// other listesinde aynısı varsa ikisi birden düşer
+static inline void th_cancel(ThList *l, ThList *other, const int *kx, int a, int as, int v, int vs) {
+  int n = l->n;
+  th_push(l, kx, a, as, v, vs);
+  if (l->n == n) return;
+  for (int i = 0; i < other->n; i++) if (other->ix[0][i] == l->ix[0][n]) {
+    other->n--; l->n = n;
+    other->ix[0][i] = other->ix[0][other->n]; other->ix[1][i] = other->ix[1][other->n];
+    return;
+  }
+}
+typedef struct { U64 rl, bl, in, sl; } ThSq; // rl/bl: ilk engeller (kale/fil yönleri), in: kareye saldıran at+piyon, sl: uzun menzilliler
+static inline ThSq th_square(const Pos *b, int s, U64 occ) {
+  ThSq r;
+  r.rl = rook_att(s, occ) & occ; r.bl = bishop_att(s, occ) & occ;
+  U64 q = b->bb[PC(QUEEN, 0)] | b->bb[PC(QUEEN, 1)];
+  r.sl = (r.rl & (q | b->bb[PC(ROOK, 0)] | b->bb[PC(ROOK, 1)])) | (r.bl & (q | b->bb[PC(BISHOP, 0)] | b->bb[PC(BISHOP, 1)]));
+  r.in = ((PAWN_ATT[BLACK][s] & b->bb[PC(PAWN, WHITE)]) | (PAWN_ATT[WHITE][s] & b->bb[PC(PAWN, BLACK)]) |
+          (KNIGHT_ATT[s] & (b->bb[PC(KNIGHT, 0)] | b->bb[PC(KNIGHT, 1)]))) & occ;
+  return r;
+}
+static inline U64 th_targets(const ThSq *x, int pc, int s, U64 occ) {
+  switch (pc & 7) {
+    case PAWN: return PAWN_ATT[pc >> 3][s] & occ;
+    case KNIGHT: return KNIGHT_ATT[s] & occ;
+    case BISHOP: return x->bl;
+    case ROOK: return x->rl;
+    case QUEEN: return x->bl | x->rl;
+    default: return 0;
+  }
+}
+static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *kx, ThList *add, ThList *sub) {
+  U64 occ = p->all;
+  int cap = d->n_sub == 2 && d->sub_sq[0] == d->add_sq[0]; // almada hedef kare hep dolu kalır: ışın açılıp kapanmaz
+  for (int i = d->n_sub - 1; i >= cap; i--) {
+    int pc = d->sub_pc[i], s = d->sub_sq[i];
+    occ &= ~BIT(s);
+    ThSq x = th_square(p, s, occ);
+    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_cancel(sub, add, kx, pc, s, p->board[v], v); }
+    for (U64 a = x.in; a; a &= a - 1) { int k = lsb(a); th_push(sub, kx, p->board[k], k, pc, s); }
+    for (U64 a = x.sl; a; a &= a - 1) {
+      int k = lsb(a), b = p->board[k];
+      th_cancel(sub, add, kx, b, k, pc, s);
+      U64 t = TH_BEHIND[k][s] & (x.rl | x.bl);
+      if (t) { int v = lsb(t); th_push(add, kx, b, k, p->board[v], v); }
+    }
+  }
+  for (int i = 0; i < d->n_add; i++) {
+    int pc = d->add_pc[i], s = d->add_sq[i], old = cap ? d->sub_pc[0] : 0;
+    occ &= ~BIT(s);
+    ThSq x = th_square(q, s, occ);
+    if (old) for (U64 t = th_targets(&x, old, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(sub, kx, old, s, q->board[v], v); }
+    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(add, kx, pc, s, q->board[v], v); }
+    for (U64 a = x.in; a; a &= a - 1) {
+      int k = lsb(a), b = q->board[k];
+      if (old) th_push(sub, kx, b, k, old, s);
+      th_push(add, kx, b, k, pc, s);
+    }
+    for (U64 a = x.sl; a; a &= a - 1) {
+      int k = lsb(a), b = q->board[k];
+      if (old) th_cancel(sub, add, kx, b, k, old, s);
+      else { U64 t = TH_BEHIND[k][s] & (x.rl | x.bl); if (t) { int v = lsb(t); th_cancel(sub, add, kx, b, k, q->board[v], v); } }
+      th_push(add, kx, b, k, pc, s);
+    }
+    occ |= BIT(s);
   }
 }
 
@@ -158,15 +217,12 @@ static inline void th_prefetch(const int *ix, int n) {
   }
 }
 #define TH_KXOR(persp, kc) (((persp) == WHITE ? 0 : 56) ^ ((kc) >> 16))
-static void th_refresh_persp(i16 *dst, const ThList *all, int persp, int kc) {
-  static const i16 zero[NNUE_HT] __attribute__((aligned(32)));
-  int ix[TH_MAX];
-  for (int i = 0; i < all->n; i++) ix[i] = th_index(persp, TH_KXOR(persp, kc), all->t[i]);
-  th_apply(dst, zero, ix, all->n, 0, 0);
-}
+static const i16 th_zero[NNUE_HT] __attribute__((aligned(32)));
 static void th_refresh(Pos *q) {
-  ThList all; all.n = 0; th_all(q, &all);
-  for (int c = 0; c < 2; c++) th_refresh_persp(q->tacc.v[c], &all, c, nn_kctx(c, q->ksq[c]));
+  ThList all; all.n = 0;
+  const int kx[2] = { TH_KXOR(0, nn_kctx(0, q->ksq[0])), TH_KXOR(1, nn_kctx(1, q->ksq[1])) };
+  th_all(q, &all, kx);
+  for (int c = 0; c < 2; c++) th_apply(q->tacc.v[c], th_zero, all.ix[c], all.n, 0, 0);
 }
 #ifdef TH_STATS
 static long th_s_build, th_s_add, th_s_sub, th_s_ref;
@@ -174,35 +230,35 @@ static long th_s_build, th_s_add, th_s_sub, th_s_ref;
 __attribute__((destructor)) static void th_report(void) { fprintf(stderr, "TH_STATS: kurulum %ld, ekle %.2f, cikar %.2f, yenileme %%%.2f\n", th_s_build, (double)th_s_add / th_s_build, (double)th_s_sub / th_s_build, 100.0 * th_s_ref / th_s_build / 2); }
 #endif
 // Kurulum iki adım: th_prepare (fark listesi, satır numaraları, ön yükleme) → taş farkı → th_finish
-typedef struct { int same, na, ns, ref[2], ia[2][TH_MAX], is[2][TH_MAX]; } ThWork;
+typedef struct { int same, ref[2]; ThList add, sub; } ThWork;
 static void th_prepare(ThWork *w, const Pos *q, const Pos *p, const NnueDelta *d) {
   w->same = d->n_sub == 0; // boş hamle
   if (w->same) return;
-  ThList add, sub; add.n = sub.n = 0;
-  th_delta(p, q, d, &add, &sub);
-  w->na = add.n; w->ns = sub.n;
-#ifdef TH_STATS
-  th_s_build++; th_s_add += add.n; th_s_sub += sub.n;
-#endif
+  int kx[2];
   for (int c = 0; c < 2; c++) {
-    int kn = nn_kctx(c, q->ksq[c]), x = TH_KXOR(c, kn);
+    int kn = nn_kctx(c, q->ksq[c]);
+    kx[c] = TH_KXOR(c, kn);
     w->ref[c] = (kn >> 16) != (nn_kctx(c, p->ksq[c]) >> 16);
-    if (w->ref[c]) continue;
-    for (int i = 0; i < add.n; i++) w->ia[c][i] = th_index(c, x, add.t[i]);
-    for (int i = 0; i < sub.n; i++) w->is[c][i] = th_index(c, x, sub.t[i]);
-    th_prefetch(w->ia[c], add.n); th_prefetch(w->is[c], sub.n);
   }
+  w->add.n = w->sub.n = 0;
+  th_delta(p, q, d, kx, &w->add, &w->sub);
+#ifdef TH_STATS
+  th_s_build++; th_s_add += w->add.n; th_s_sub += w->sub.n;
+#endif
+  for (int c = 0; c < 2; c++) if (!w->ref[c]) { th_prefetch(w->add.ix[c], w->add.n); th_prefetch(w->sub.ix[c], w->sub.n); }
 }
 static void th_finish(const ThWork *w, Pos *q, const Pos *p) {
   if (w->same) { q->tacc = p->tacc; return; }
   for (int c = 0; c < 2; c++) {
     if (w->ref[c]) {
-      ThList all; all.n = 0; th_all(q, &all);
-      th_refresh_persp(q->tacc.v[c], &all, c, nn_kctx(c, q->ksq[c]));
+      ThList all; all.n = 0;
+      const int kx[2] = { TH_KXOR(0, nn_kctx(0, q->ksq[0])), TH_KXOR(1, nn_kctx(1, q->ksq[1])) };
+      th_all(q, &all, kx);
+      th_apply(q->tacc.v[c], th_zero, all.ix[c], all.n, 0, 0);
 #ifdef TH_STATS
       th_s_ref++;
 #endif
-    } else th_apply(q->tacc.v[c], p->tacc.v[c], w->ia[c], w->na, w->is[c], w->ns);
+    } else th_apply(q->tacc.v[c], p->tacc.v[c], w->add.ix[c], w->add.n, w->sub.ix[c], w->sub.n);
   }
 #ifdef TH_CHECK // geliştirme denetimi: artımlı sonuç baştan kurmayla aynı mı
   { static long n = 0; Pos r = *q; th_refresh(&r);

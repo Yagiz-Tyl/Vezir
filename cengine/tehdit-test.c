@@ -12,10 +12,10 @@ int main(void) {
   while (fgets(s, sizeof s, stdin)) {
     Pos p; ThList l; l.n = 0;
     if (!parse_fen(&p, s)) { puts("gecersiz"); continue; }
-    th_all(&p, &l);
+    const int kx[2] = { TH_KXOR(0, nn_kctx(0, p.ksq[0])), TH_KXOR(1, nn_kctx(1, p.ksq[1])) };
+    th_all(&p, &l, kx);
     for (int k = 0; k < 2; k++) {
-      int c = p.side ^ k, ix[TH_MAX], kc = nn_kctx(c, p.ksq[c]);
-      for (int i = 0; i < l.n; i++) ix[i] = th_index(c, TH_KXOR(c, kc), l.t[i]);
+      int *ix = l.ix[p.side ^ k];
       qsort(ix, (size_t)l.n, sizeof *ix, cmp);
       for (int i = 0; i < l.n; i++) printf("%d ", ix[i]);
       printf(k ? "\n" : "| ");
