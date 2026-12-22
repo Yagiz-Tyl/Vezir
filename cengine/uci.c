@@ -7,6 +7,15 @@
 #include <string.h>
 #include <pthread.h>
 #include "engine.c"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include "gen/uci-net.h" // uci_net[], uci_net_len (build-uci.sh üretir)
 
 #define VERSION "Vezir 2026.12"
@@ -219,6 +228,30 @@ static void go(const char *s) {
   else out("bestmove %s", best);
 }
 
+// Dosyayı salt okunur eşler: tehdit ağırlıkları yerinde kullanılır ve aynı ağı açan süreçler (maçlarda 10 tane) belleği
+// ve önbelleği paylaşır. Eşleme bilerek kapatılmaz (önceki ağın ağırlıkları hâlâ kullanılıyor olabilir).
+static const uint8_t *map_file(const char *path, int *len) {
+#ifdef _WIN32
+  HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+  if (f == INVALID_HANDLE_VALUE) return 0;
+  LARGE_INTEGER n; HANDLE h = GetFileSizeEx(f, &n) && n.QuadPart > 0 && n.QuadPart < 0x7fffffff ? CreateFileMappingA(f, 0, PAGE_READONLY, 0, 0, 0) : 0;
+  CloseHandle(f);
+  if (!h) return 0;
+  const uint8_t *m = MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0);
+  CloseHandle(h);
+  *len = (int)n.QuadPart;
+  return m;
+#else
+  int f = open(path, O_RDONLY); struct stat st;
+  if (f < 0) return 0;
+  void *m = !fstat(f, &st) && st.st_size > 0 && st.st_size < 0x7fffffff ? mmap(0, (size_t)st.st_size, PROT_READ, MAP_SHARED, f, 0) : MAP_FAILED;
+  close(f);
+  if (m == MAP_FAILED) return 0;
+  *len = (int)st.st_size;
+  return m;
+#endif
+}
+
 static void setoption(const char *s) {
   const char *n = strstr(s, "name "), *v = strstr(s, " value ");
   if (!n) return;
@@ -234,10 +267,11 @@ static void setoption(const char *s) {
   else if (!strcmp(name, "timemanager")) opt_tm_new = !strcmp(val, "new");
   else if (!strcmp(name, "contempt")) opt_contempt = atoi(val);
   else if (!strcmp(name, "evalfile")) { // ağı dosyadan yükle (gizli katman boyu derlemeyle aynı olmalı); boş/<gomulu> = gömülü ağ
-    int n = 0; FILE *f = (*val && strcmp(val, "<gomulu>")) ? fopen(val, "rb") : 0;
-    if (f) { n = (int)fread(net_buf, 1, sizeof net_buf, f); fclose(f); }
-    if (!(f ? cv_net_load(n) : net_load_from(uci_net, (int)uci_net_len))) { net_load_from(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
-    else out("info string ag yuklendi: %s", f ? val : "<gomulu>");
+    int n = 0, ext = *val && strcmp(val, "<gomulu>");
+    const uint8_t *m = ext ? map_file(val, &n) : uci_net;
+    if (!ext) n = (int)uci_net_len;
+    if (!m || !net_load_from(m, n)) { net_load_from(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
+    else out("info string ag yuklendi: %s", ext ? val : "<gomulu>");
   }
   // Hash: tablo boyutu derlemede sabit (TT_BITS); arayüzler gönderdiği için kabul edilir ve yok sayılır
 }
