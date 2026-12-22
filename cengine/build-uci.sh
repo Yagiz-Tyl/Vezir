@@ -7,11 +7,25 @@ NET=$(realpath "${1:-$(dirname "$0")/nets/cv-nnue-1024k-leela4.nnue}")
 H=$(od -An -tu4 -j4 -N4 "$NET" | tr -d ' ')
 NETDEF="-DNNUE_H=$H"   # "CVN2"+: şah kovası ve ayna, "CVN3"+: çıkış kovası ve aktivasyon da başlıktan ("CVN4": şah kovalı)
 MAGIC=$(head -c4 "$NET")
-case "$MAGIC" in CVN2|CVN3|CVN4) NETDEF="$NETDEF -DNNUE_BUCKETS=$(od -An -tu4 -j8 -N4 "$NET" | tr -d ' ') -DNNUE_HM=$(od -An -tu4 -j12 -N4 "$NET" | tr -d ' ')";; esac
-case "$MAGIC" in CVN3|CVN4) NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NET" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NET" | tr -d ' ')";; esac
+case "$MAGIC" in CVN2|CVN3|CVN4|CVN5) NETDEF="$NETDEF -DNNUE_BUCKETS=$(od -An -tu4 -j8 -N4 "$NET" | tr -d ' ') -DNNUE_HM=$(od -An -tu4 -j12 -N4 "$NET" | tr -d ' ')";; esac
+case "$MAGIC" in CVN3|CVN4|CVN5) NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NET" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NET" | tr -d ' ')";; esac
+case "$MAGIC" in CVN5) NETDEF="$NETDEF -DNNUE_THR=$(od -An -tu4 -j56 -N4 "$NET" | tr -d ' ') -DNNUE_HT=$(od -An -tu4 -j60 -N4 "$NET" | tr -d ' ')";; esac   # tehdit girdileri
 cd "$(dirname "$0")"
 mkdir -p gen dist
+if [ "$(uname)" = "Darwin" ]; then
 { echo "static const unsigned char uci_net[] = {"; od -An -v -tu1 "$NET" | awk '{for(i=1;i<=NF;i++) printf "%s,", $i; print ""}'; echo "};"; echo "static const unsigned int uci_net_len = sizeof uci_net;"; } > gen/uci-net.h
+else
+# Linux/Windows: ağ .incbin ile gömülür (büyük ağlarda C dizisi derlemeyi dakikalara çıkarıyor)
+cat > gen/uci-net.h <<NETH
+#ifdef _WIN32
+__asm__(".section .rdata,\"dr\"\n.balign 64\nuci_net:\n.incbin \"$NET\"\nuci_net_end:\n.byte 0\n.text\n");
+#else
+__asm__(".section .rodata\n.balign 64\nuci_net:\n.incbin \"$NET\"\nuci_net_end:\n.byte 0\n.text\n");
+#endif
+extern const unsigned char uci_net[] __attribute__((visibility("hidden"))), uci_net_end[] __attribute__((visibility("hidden")));
+#define uci_net_len ((unsigned int)(uci_net_end - uci_net))
+NETH
+fi
 BASE="-O3 -DSMP=1 -DSMP_TD_MAX=12 -DTT_BITS=${TT_BITS:-24} $NETDEF -fno-strict-aliasing"
 if [ "$(uname)" = "Darwin" ]; then
   # macOS: Xcode komut satırı araçları (clang) gerekir: xcode-select --install

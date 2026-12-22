@@ -180,8 +180,14 @@ typedef struct {
   const void *acc_par;
   NnueDelta acc_d;
   int acc_dirty;
-  Acc acc;         // NNUE akümülatörü (nnue.h); POS_COPY için son alan olmalı
+  Acc acc;         // NNUE akümülatörü (nnue.h); POS_COPY için acc ve sonrası son alanlar olmalı
+#if NNUE_THR
+  struct { i16 v[2][NNUE_HT] __attribute__((aligned(16))); } tacc; // tehdit girdilerinin akümülatörü (tehdit.h)
+#endif
 } Pos;
+#if NNUE_THR
+#include "tehdit.h"
+#endif
 
 // Çocuğun akümülatörü = ebeveynin akümülatörü + fark (tek geçişte; kopyalayıp sonra güncellemek yerine)
 static void nnue_build_persp(i16 *dst, const i16 *src, const NnueDelta *d, int persp, int kc) {
@@ -251,11 +257,17 @@ static void nnue_refresh_cached(i16 *dst, const Pos *q, int persp, int kc) {
 static void acc_materialize(Pos *q);
 static void nnue_build(Pos *q, const Pos *p, const NnueDelta *d) {
   if (p->acc_dirty) acc_materialize((Pos *)p);
+#if NNUE_THR
+  ThWork tw; th_prepare(&tw, q, p, d);
+#endif
   for (int persp = 0; persp < 2; persp++) {
     int kcn = nn_kctx(persp, q->ksq[persp]);
     if (kcn != nn_kctx(persp, p->ksq[persp])) nnue_refresh_cached(q->acc.v[persp], q, persp, kcn);
     else nnue_build_persp(q->acc.v[persp], p->acc.v[persp], d, persp, kcn);
   }
+#if NNUE_THR
+  th_finish(&tw, q, p);
+#endif
   q->acc_dirty = 0;
 }
 static void acc_materialize(Pos *q) { if (q->acc_dirty) nnue_build(q, (const Pos *)q->acc_par, &q->acc_d); }

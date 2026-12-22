@@ -248,7 +248,7 @@ static void search_clear(void) {
 }
 
 static inline int evaluate(Pos *p) {
-  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v, p->side, popcnt(p->all)); }
+  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v NN_TACC(p), p->side, popcnt(p->all)); }
   return hce_eval(p);
 }
 // Deneme (varsayılan kapalı). 6 Aralık kendi kendine maç, 60 ms/hamle, tam geçmiş, gerçek kurallar:
@@ -974,6 +974,9 @@ API int cv_init(void) {
   hp_refresh();
 #endif
   init_attacks(); init_zobrist();
+#if NNUE_THR
+  th_init();
+#endif
   for (int s = 0; s < 64; s++) CASTLE_MASK[s] = 15;
   CASTLE_MASK[4] &= ~3; CASTLE_MASK[0] &= ~2; CASTLE_MASK[7] &= ~1;
   CASTLE_MASK[60] &= ~12; CASTLE_MASK[56] &= ~8; CASTLE_MASK[63] &= ~4;
@@ -1109,7 +1112,7 @@ API int cv_search(double movetime, int maxDepth, double maxNodes, int multipv) {
 }
 API double cv_nodes(void) { return s_nodes; }
 API int cv_eval(void) { return hce_eval(&root_pos); }
-API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v, root_pos.side, popcnt(root_pos.all)) : hce_eval(&root_pos); }
+API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v NN_TACC(&root_pos), root_pos.side, popcnt(root_pos.all)) : hce_eval(&root_pos); }
 API int cv_in_check(void) { return in_check(&root_pos); }
 // io_buf'a yasal hamleleri yazar; dönüş sayıları
 API int cv_legal(void) {
@@ -1133,12 +1136,19 @@ static double perft_rec(Pos *p, int d) {
 }
 API double cv_perft(int d) { return perft_rec(&root_pos, d); }
 // NNUE: ağ baytları cv_net_buf() adresine yazılır, cv_net_load(uzunluk) çağrılır; 0 = HCE'ye dön
-static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + 128];
+static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + 128 + NN_THR_BYTES];
 API uint8_t *cv_net_buf(void) { return net_buf; }
-API int cv_net_load(int len) {
-  if (len <= 0) { nnue_on = 0; return 1; }
-  int ok = nnue_load(net_buf, len);
+// Ağı verilen bellekten yükler (tehdit ağırlıkları yerinde kullanılır: bellek program boyunca durmalı)
+static int net_load_from(const uint8_t *buf, int len) {
+#if NNUE_THR
+  if (th_dim != NNUE_THR) return 0; // derleme başka bir tehdit tanımı için
+#endif
+  int ok = nnue_load(buf, len);
   if (ok) { nnue_refresh(&root_pos); MEMSET(ec_key, 0, sizeof ec_key); }
   return ok;
+}
+API int cv_net_load(int len) {
+  if (len <= 0) { nnue_on = 0; return 1; }
+  return net_load_from(net_buf, len);
 }
 API int cv_net_size(void) { return (int)sizeof net_buf; }

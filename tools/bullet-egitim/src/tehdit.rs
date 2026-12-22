@@ -1,0 +1,176 @@
+//! Tehdit girdileri: "şu karedeki şu taş, şu karedeki şu taşa saldırıyor ya da onu koruyor".
+//! Tanım motorun cengine/tehdit.h dosyasındakiyle birebir aynı olmalı (denetim: `vezir-egit tehdit <fen_dosyasi>` ile
+//! motorun `cengine/tehdit-test.c` çıktısı karşılaştırılır; toplam uyum için dene-karsilastir.ps1).
+
+use bullet_lib::game::formats::bulletformat::ChessBoard;
+
+pub const SAH: usize = 5;
+const TUR_SAYISI: usize = 6;
+
+/// Boş tahtada ya da verilen dolulukta saldırılan kareler. tur: 0 piyon .. 4 vezir; renk 0 yukarı, 1 aşağı gider.
+fn isinlar(kare: usize, dolu: u64, yonler: &[(i32, i32)]) -> u64 {
+    let mut a = 0;
+    for &(df, dr) in yonler {
+        let (mut f, mut r) = ((kare % 8) as i32 + df, (kare / 8) as i32 + dr);
+        while (0..8).contains(&f) && (0..8).contains(&r) {
+            let b = 1u64 << (r * 8 + f);
+            a |= b;
+            if dolu & b != 0 {
+                break;
+            }
+            f += df;
+            r += dr;
+        }
+    }
+    a
+}
+const CAPRAZ: [(i32, i32); 4] = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
+const DUZ: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+fn adimlar(kare: usize, adim: &[(i32, i32)]) -> u64 {
+    let (f, r) = ((kare % 8) as i32, (kare / 8) as i32);
+    adim.iter()
+        .filter(|(df, dr)| (0..8).contains(&(f + df)) && (0..8).contains(&(r + dr)))
+        .fold(0, |a, (df, dr)| a | 1u64 << ((r + dr) * 8 + f + df))
+}
+
+fn bos_tahta(renk: usize, tur: usize, kare: usize) -> u64 {
+    match tur {
+        0 if kare / 8 == 0 || kare / 8 == 7 => 0,
+        0 => adimlar(kare, if renk == 0 { &[(-1, 1), (1, 1)] } else { &[(-1, -1), (1, -1)] }),
+        1 => adimlar(kare, &[(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)]),
+        2 => isinlar(kare, 0, &CAPRAZ),
+        3 => isinlar(kare, 0, &DUZ),
+        4 => isinlar(kare, 0, &CAPRAZ) | isinlar(kare, 0, &DUZ),
+        _ => 0,
+    }
+}
+
+/// Başka bir girdiyle hep aynı bilgiyi taşıyan (ya da hiç öğrenilemeyecek) çiftler yazılmaz
+fn cift_var(saldiran: usize, hedef: usize) -> bool {
+    saldiran != SAH
+        && hedef != SAH
+        && !(saldiran == 0 && (hedef == 2 || hedef == 4))
+        && !((saldiran == 2 || saldiran == 3) && hedef == 4)
+}
+
+#[derive(Clone, Copy, Default)]
+struct Cift {
+    taban: u32,
+    satir: u8,
+}
+
+pub struct Tehditler {
+    cift: [[Cift; 12]; 12],
+    kume: [[(u64, u32); 64]; 24],
+    /// Bir kareden d yönüne tüm ışın (uzun menzilli taşların doluluğa göre saldırısı için)
+    isin: [[u64; 64]; 8],
+    toplam: usize,
+}
+
+const YONLER: [(i32, i32); 8] = [(1, 0), (0, 1), (1, 1), (-1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1)]; // ilk 4: artan kare
+
+impl Tehditler {
+    pub fn new() -> Self {
+        let mut kume = [[(0u64, 0u32); 64]; 24];
+        let mut adet = [0u32; 24];
+        for satir in 0..24 {
+            for kare in 0..64 {
+                let mut a = bos_tahta(satir % 12 / TUR_SAYISI, satir % TUR_SAYISI, kare);
+                if satir >= 12 {
+                    a &= !((1u64 << kare) | ((1u64 << kare) - 1)); // yalnız büyük kareler
+                }
+                kume[satir][kare] = (a, adet[satir]);
+                adet[satir] += a.count_ones();
+            }
+        }
+        let mut cift = [[Cift::default(); 12]; 12];
+        let mut toplam = 0;
+        for a in 0..12 {
+            for h in 0..12 {
+                let (at, ht, ayni_renk) = (a % 6, h % 6, a / 6 == h / 6);
+                if !cift_var(at, ht) || (at == ht && !ayni_renk && a >= 6) {
+                    continue;
+                }
+                let satir = if at == ht && ayni_renk && at != 0 { a + 12 } else { a };
+                cift[a][h] = Cift { taban: toplam, satir: satir as u8 };
+                toplam += adet[satir];
+            }
+        }
+        let isin = std::array::from_fn(|d| std::array::from_fn(|k| isinlar(k, 0, &YONLER[d..d + 1])));
+        Self { cift, kume, isin, toplam: toplam as usize }
+    }
+
+    pub fn sayi(&self) -> usize {
+        self.toplam
+    }
+
+    fn uzun(&self, kare: usize, dolu: u64, yonler: std::ops::Range<usize>) -> u64 {
+        let mut a = 0;
+        for d in yonler {
+            let isin = self.isin[d][kare];
+            let engel = isin & dolu;
+            a |= if engel == 0 {
+                isin
+            } else {
+                let ilk = if d < 4 { engel.trailing_zeros() } else { 63 - engel.leading_zeros() };
+                isin & !self.isin[d][ilk as usize]
+            };
+        }
+        a
+    }
+
+    fn numara(&self, mut a: usize, mut ak: usize, mut h: usize, mut hk: usize) -> usize {
+        if a % 6 == h % 6 {
+            let yer = if a / 6 == h / 6 { a % 6 != 0 && ak > hk } else { a >= 6 };
+            if yer {
+                (a, ak, h, hk) = (h, hk, a, ak);
+            }
+        }
+        let c = self.cift[a][h];
+        let (kume, ilk) = self.kume[c.satir as usize][ak];
+        debug_assert!(kume >> hk & 1 == 1);
+        (c.taban + ilk + (kume & ((1u64 << hk) - 1)).count_ones()) as usize
+    }
+
+    /// Konumdaki her tehdit için (sıradaki tarafın girdisi, rakibin girdisi)
+    pub fn gez(&self, pos: &ChessBoard, mut f: impl FnMut(usize, usize)) {
+        let mut tas = [0u8; 64];
+        let (mut dolu, mut hedefler) = (0u64, 0u64);
+        let mut liste = [(0u8, 0u8); 32];
+        let mut n = 0;
+        for (p, k) in pos.into_iter() {
+            let t = usize::from(p & 7) + if p & 8 != 0 { 6 } else { 0 }; // 0–5 sıradaki taraf, 6–11 rakip
+            tas[usize::from(k)] = t as u8;
+            dolu |= 1 << k;
+            if t % 6 != SAH {
+                hedefler |= 1 << k;
+                liste[n] = (t as u8, k);
+                n += 1;
+            }
+        }
+        let ayna = |sah: u8| if sah % 8 > 3 { 7usize } else { 0 };
+        let (bx, rx) = (ayna(pos.our_ksq()), 56 ^ ayna(pos.opp_ksq()));
+        // f–d eksenleri: YONLER içinde düz = 0,1,4,5; çapraz = 2,3,6,7
+        for &(a, ak) in &liste[..n] {
+            let (a, ak) = (usize::from(a), usize::from(ak));
+            let saldiri = match a % 6 {
+                0 | 1 => self.kume[a][ak].0,
+                2 => self.uzun(ak, dolu, 2..4) | self.uzun(ak, dolu, 6..8),
+                3 => self.uzun(ak, dolu, 0..2) | self.uzun(ak, dolu, 4..6),
+                _ => self.uzun(ak, dolu, 0..8),
+            };
+            let mut kalan = saldiri & hedefler;
+            while kalan != 0 {
+                let hk = kalan.trailing_zeros() as usize;
+                kalan &= kalan - 1;
+                let h = usize::from(tas[hk]);
+                if !cift_var(a % 6, h % 6) || (a % 6 == h % 6 && (a % 6 != 0 || a / 6 != h / 6) && ak > hk) {
+                    continue; // yok, ya da karşılıklı çiftin öbür yarısı
+                }
+                let ters = |t: usize| (t + 6) % 12;
+                f(self.numara(a, ak ^ bx, h, hk ^ bx), self.numara(ters(a), ak ^ rx, ters(h), hk ^ rx));
+            }
+        }
+    }
+}

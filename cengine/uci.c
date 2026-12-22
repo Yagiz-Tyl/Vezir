@@ -235,8 +235,8 @@ static void setoption(const char *s) {
   else if (!strcmp(name, "contempt")) opt_contempt = atoi(val);
   else if (!strcmp(name, "evalfile")) { // ağı dosyadan yükle (gizli katman boyu derlemeyle aynı olmalı); boş/<gomulu> = gömülü ağ
     int n = 0; FILE *f = (*val && strcmp(val, "<gomulu>")) ? fopen(val, "rb") : 0;
-    if (f) { n = (int)fread(net_buf, 1, sizeof net_buf, f); fclose(f); } else { memcpy(net_buf, uci_net, uci_net_len); n = (int)uci_net_len; }
-    if (!cv_net_load(n)) { memcpy(net_buf, uci_net, uci_net_len); cv_net_load((int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
+    if (f) { n = (int)fread(net_buf, 1, sizeof net_buf, f); fclose(f); }
+    if (!(f ? cv_net_load(n) : net_load_from(uci_net, (int)uci_net_len))) { net_load_from(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
     else out("info string ag yuklendi: %s", f ? val : "<gomulu>");
   }
   // Hash: tablo boyutu derlemede sabit (TT_BITS); arayüzler gönderdiği için kabul edilir ve yok sayılır
@@ -245,8 +245,7 @@ static void setoption(const char *s) {
 int main(void) {
   setvbuf(stdout, 0, _IOFBF, 1 << 16);
   cv_init();
-  memcpy(net_buf, uci_net, uci_net_len);
-  if (!cv_net_load((int)uci_net_len)) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
+  if (!net_load_from(uci_net, (int)uci_net_len)) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
   native_info = print_info;
   cv_set_threads(1);
   pthread_t rt;

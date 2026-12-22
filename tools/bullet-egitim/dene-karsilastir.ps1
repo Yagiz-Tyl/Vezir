@@ -1,4 +1,4 @@
-﻿# Şah kovalı ağ (mimari c) için uçtan uca denetim: eğiticinin kendi değerlendirmesi ile motorun aynı ağla verdiği
+﻿# Şah kovalı ağ (mimari c; tehdit girdili t için -Mimari t -HT n) için uçtan uca denetim: eğiticinin kendi değerlendirmesi ile motorun aynı ağla verdiği
 # değer aynı mı? Bir kontrol noktası (checkpoints\<Ad>-<Kayit>) motorun ağına çevrilir, veriden örnek konumlar alınır,
 # iki taraf karşılaştırılır. Eğitim sürerken de çalıştırılabilir (GPU'yu kısa süre paylaşır).
 #   powershell -ExecutionPolicy Bypass -File dene-karsilastir.ps1 -Ad c1536 -Kayit 10 -Veri veri\x.binpack -Motor vezir-uci-c1536.exe -H 1536
@@ -9,6 +9,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Veri,
   [Parameter(Mandatory = $true)][string]$Motor,
   [int]$H = 1024,
+  [int]$HT = 0,
+  [string]$Mimari = "c",
   [string]$Egitici = ".\vezir-egit.exe",
   [int]$Adet = 300
 )
@@ -18,8 +20,8 @@ $fenDosya = "dene-fen.txt"
 $fenler = @(Get-Content $fenDosya)
 if ($fenler.Count -eq 0) { throw "veriden örnek konum alınamadı" }
 
-$env:H = "$H"; $env:DENE = $fenDosya; $env:DENE_KAYIT = "$Kayit"
-try { $egiticiDeger = @(& $Egitici egit c $Ad 1 $Veri | Where-Object { $_ -match "`t" }) }
+$env:H = "$H"; if ($HT -gt 0) { $env:HT = "$HT" }; $env:DENE = $fenDosya; $env:DENE_KAYIT = "$Kayit"
+try { $egiticiDeger = @(& $Egitici egit $Mimari $Ad 1 $Veri | Where-Object { $_ -match "`t" }) }
 finally { Remove-Item Env:DENE, Env:DENE_KAYIT -ErrorAction SilentlyContinue }
 $ag = (Resolve-Path "$Ad-$Kayit.nnue").Path
 
