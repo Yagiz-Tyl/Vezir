@@ -196,6 +196,14 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef HIZ2
 #define HIZ2 0
 #endif
+// KOK: süre bitince yarım kalan derinlikte bulunan daha iyi kök hamlesi atılmaz; pencere daha dar başlar, üstten
+//   taşınca derinlik geçici olarak azalır; geçmiş tabloları hamleden hamleye 1/4 yerine 3/4 taşınır
+#ifndef KOK
+#define KOK 0
+#endif
+#ifndef KOK_PEN
+#define KOK_PEN 14
+#endif
 #ifndef QS2
 #define QS2 0
 #endif
@@ -1008,6 +1016,9 @@ static TLS int azalt_st[MAX_PLY + 12];  // bu düğüme inerken uygulanan azaltm
 static TLS int onc_h[MAX_PLY + 12], onc_c[MAX_PLY + 12], onc_p[MAX_PLY + 12]; // bu düğüme gelen sessiz hamlenin geçmiş girdileri (-1: yok)
 #endif
 
+#if KOK
+static TLS int kok_puan = 0; // bu derinlikte alfayı en son geçen kök hamlesinin puanı
+#endif
 static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int knownCheck CUTP) {
   pv_len[ply] = ply;
   if (((long long)(++s_nodes) & 1023) == 0) check_time();
@@ -1500,6 +1511,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
       if (score > alpha) {
         bestMove = m;
+#if KOK
+        if (ply == 0) kok_puan = score;
+#endif
 #if TM2
         if (ply == 0 && legal > 1) bm_changes++;
 #endif
@@ -1637,8 +1651,13 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
   s_deadline = s_start + movetime;
   s_node_limit = maxNodes > 0 ? maxNodes : 1e18;
   MEMSET(killers, 0, sizeof killers);
+#if KOK
+  for (int i = 0; i < HIST_N; i++) history_t[i] -= history_t[i] / 4;
+  for (int i = 0; i < 16 * 64 * 16 * 64; i++) cont_t[i] -= cont_t[i] / 4;
+#else
   for (int i = 0; i < HIST_N; i++) history_t[i] >>= 2;
   for (int i = 0; i < 16 * 64 * 16 * 64; i++) cont_t[i] >>= 2;
+#endif
   mv_pc[0] = 0;
   int legalM[256], nl = 0, all[256];
   int n = gen_moves(root, all, 0);
@@ -1666,20 +1685,24 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
     bm_changes = 0;
 #endif
     for (int k = 0; k < lines; k++) {
-      int alpha = -INF, beta = INF, delta = 20;
+      int alpha = -INF, beta = INF, delta = KOK ? KOK_PEN : 20, tasma = 0;
       int useWindow = k == 0 && lines == 1 && depth >= 5 && iabs(prevScore) < MATE - 400;
       if (useWindow) { alpha = prevScore - delta; if (alpha < -INF) alpha = -INF; beta = prevScore + delta; if (beta > INF) beta = INF; }
       int score = 0;
       for (;;) {
-        score = negamax(depth, alpha, beta, 0, 0, -1 CUTA(0));
+        score = negamax(KOK && depth - tasma > 0 ? depth - tasma : depth, alpha, beta, 0, 0, -1 CUTA(0));
         if (s_stopped) break;
         if (!useWindow || (score > alpha && score < beta)) break;
-        if (score <= alpha) { beta = (alpha + beta) >> 1; alpha -= delta; if (alpha < -INF) alpha = -INF; }
-        else { beta += delta; if (beta > INF) beta = INF; }
+        if (score <= alpha) { tasma = 0; beta = (alpha + beta) >> 1; alpha -= delta; if (alpha < -INF) alpha = -INF; }
+        else { if (tasma < 3) tasma++; beta += delta; if (beta > INF) beta = INF; }
         delta += delta >> 1;
         if (delta > 500) { alpha = -INF; beta = INF; }
       }
+#if KOK
+      if (s_stopped) { if (lines > 1 || pv_len[0] == 0) break; score = kok_puan; }
+#else
       if (s_stopped) break;
+#endif
       int len = pv_len[0];
       if (len == 0) break;
       int move = pv_table[0];
@@ -1694,7 +1717,7 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
       if (score > MATE - MAX_PLY) { isMate = 1; val = (MATE - score + 1) / 2; }
       else if (score < -MATE + MAX_PLY) { isMate = 1; val = -((MATE + score + 1) / 2); }
       if (s_tid == 0) host_info(depth, k + 1, isMate, val, s_nodes, el, pos_);
-      if (k == 0 && lines == 1 && score > MATE - MAX_PLY && depth >= 2 * (MATE - score) + 4) {
+      if (k == 0 && lines == 1 && score > MATE - MAX_PLY && depth >= 2 * (MATE - score) + 4 && !s_stopped) {
         s_completed = depth; s_last_depth = depth;
         return in_list(legalM, nl, bestmove) ? bestmove : legalM[0];
       }
