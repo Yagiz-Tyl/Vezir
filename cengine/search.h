@@ -740,6 +740,22 @@ static inline void upd_cont_sum(int idx, int bonus, int sum) {
 #endif
 static inline void upd_cap(int idx, int bonus) { int h = caphist[idx], b = bonus * 16; caphist[idx] = (i16)(h + b - ((h * iabs(b)) >> 14)); }
 
+// Hamleden sonraki konumun tablo girdisini erkenden iste (rok hakkı ve terfi yok sayılır: yanlışsa yalnız boş istek)
+static inline void erken_iste(const Pos *p, int m) {
+  int f = M_FROM(m), t = M_TO(m), c = p->board[t];
+  U64 k = p->key ^ Z_PC[p->board[f]][f] ^ Z_PC[p->board[f]][t] ^ Z_SIDE;
+  if (c) k ^= Z_PC[c][t];
+  if (p->ep >= 0) k ^= Z_EP[p->ep & 7];
+  tt_prefetch(k);
+}
+// s[i..n) içindeki en büyüğün (eşitse ilkinin) yeri. İki geçiş: en büyük değer dallanmasız (derleyici vektörler), sonra yeri
+static inline int en_buyuk(const int *s, int i, int n) {
+  int b = s[i];
+  for (int j = i + 1; j < n; j++) b = s[j] > b ? s[j] : b;
+  while (s[i] != b) i++;
+  return i;
+}
+
 static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int counterMove, int ctx2, int ctx4) {
   if (m == ttMove) return 2000000;
   int fl = M_FLAGS(m);
@@ -851,8 +867,7 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   int legal = 0, enIyi = 0, sessiz = 0;
   U64 qpinned = (qd < 6 && !inCheck && n > 1) ? pinned_mask(pos) : ~0ULL;
   for (int i = 0; i < n; i++) {
-    int bi = i;
-    for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+    int bi = en_buyuk(scores, i, n);
     if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
     int m = moves[i], fl = M_FLAGS(m), promo = M_PROMO(m), from = M_FROM(m);
     if (best > -MATE + MAX_PLY) {
@@ -936,8 +951,7 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   // Şah durumu yalnız qd < 6'da biliniyor; bilinmiyorsa her hamle tam yasallık testinden geçer
   U64 qpinned = (qd < 6 && !inCheck && n > 1) ? pinned_mask(pos) : ~0ULL;
   for (int i = 0; i < n; i++) {
-    int bi = i;
-    for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+    int bi = en_buyuk(scores, i, n);
     if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
     int m = moves[i];
     if (!inCheck) {
@@ -1194,8 +1208,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
                     ((M_FLAGS(m) & F_CAP) ? caphist[cap_index(pos, m)] / 8 : 0);
       }
       for (int i = 0; i < pn; i++) {
-        int bi = i;
-        for (int j = i + 1; j < pn; j++) if (scores[j] > scores[bi]) bi = j;
+        int bi = en_buyuk(scores, i, pn);
         if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
         int m = moves[i];
         if (!M_PROMO(m) && !see_ge(pos, m, pb - staticEval)) continue;
@@ -1279,16 +1292,14 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (i >= n) break;
     int bi;
     for (;;) {
-      bi = i;
-      for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+      bi = en_buyuk(scores, i, n);
       int m = moves[bi];
       if (scores[bi] < 1000000 || m == ttMove || M_PROMO(m) || see_ge(pos, m, 0)) break;
       scores[bi] -= 2000000; // zararlı alma: sessizlerden sonraya
     }
 #else
   for (int i = 0; i < n; i++) {
-    int bi = i;
-    for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+    int bi = en_buyuk(scores, i, n);
 #endif
     if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
     int m = moves[i];
@@ -1297,6 +1308,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       if (n_multi_excl && in_list(multi_excl, n_multi_excl, m)) continue;
       if (n_root_excl && in_list(root_excl, n_root_excl, m)) continue;
     }
+    erken_iste(pos, m);
 #if THREATHIST
     cur_thr = threat_bb[ply]; // çocuk düğümler cur_thr'ı değiştirir
 #endif
