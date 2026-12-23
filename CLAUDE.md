@@ -12,4 +12,5 @@ Kısa kurallar:
 - Commit yazarı ve commit'leyen HER ZAMAN Yagiz-Tyl (244790006+Yagiz-Tyl@users.noreply.github.com); Co-Authored-By: Claude satırı eklenmez (Yağız isteği: Contributors'ta yalnız o görünsün). Bulut ortamı varsayılanı `Claude <noreply@anthropic.com>`; ilk commit ya da merge'den önce şunu çalıştır (`.claude/settings.json` kancası da yapar):
   `git config --global user.name Yagiz-Tyl && git config --global user.email 244790006+Yagiz-Tyl@users.noreply.github.com`
   Merge commit'leri dahil. Push'tan önce `git log origin/main..HEAD --format='%an %cn'` ile kontrol et.
+- Kabul edilen güç adımı README.md ve README.en.md tablosuna yazılır, sonra `node tools/elo-grafigi.mjs` grafiği yeniler.
 - Yeni önemli karar ya da durum değişikliğinde HANDOFF.md'yi güncel tut.

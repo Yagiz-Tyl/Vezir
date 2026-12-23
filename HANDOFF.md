@@ -1,4 +1,4 @@
-# Devir notu (6 Aralık 2026)
+# Devir notu (ilk hâli 6 Aralık 2026, en yeni kayıt üstte)
 
 > **24 Ara 2026: yeniden puanlı veriyle sürdürülen ağ KABUL, varsayılan; bot hepsiyle açık.** `cengine/nets/cv-nnue-1024kt-bt4.nnue` (CVN5, 43 MB, SHA-256 6a05e006…2047312): t1024-512'nin 160 → 210 superbatch devamı, BT4 etiketli test80 oca + şub 2024 (HF xushawn/test80-bt4-relabel, ODbL), LR 0,0015 kosinüs (devam noktasında ~2e-4), WDL 0, EVAL_SCALE 400, ~2,5 sa. Önceki ağa karşı **+11,2 ± 7,5 KABUL** (2744 oyun, 727G 639M 1378B, 8+0,08, SPRT [0,5]). **VezirBOT 24 Ara 00:03'ten beri** bu ağ + 23 Ara'nın dört adımıyla 11 iş parçacığı oynuyor (`VezirBOT\vezir-uci.exe` + `vezir-ag.nnue`; önceki exe `vezir-uci-c1024-yedek-2312.exe`).
 
@@ -106,7 +106,7 @@ Gece testlerinde **işe yaramayanlar** (tekrar denemeye gerek yok): düzeltme ge
 
 ## 5. Lichess botu
 
-- Hesap **CLAUDE_BOT-1** (BOT hesabı). Windows masaüstünde, klasör `Masaüstü\vezir-windows\Chess Bot`. **Bot aynı anda yalnız bir bilgisayarda çalışmalı.**
+- Hesap **VezirBOT** (BOT hesabı, 13 Ara'dan beri; eski **CLAUDE_BOT-1** yedek). İletişim hesabı **VezirDEV**. Windows masaüstünde, klasör `Masaüstü\vezir-windows\VezirBOT`. **Bot aynı anda yalnız bir bilgisayarda çalışmalı.**
 - Bağlantı OAuth PKCE, jeton `.lichess-token` dosyasında (git'te değil, asla commit etme; kapsamı yalnız `bot:play`).
 - Ayarlar: 1 oyun × 4 iş parçacığı, 512 MB hash, otomatik davet puanlı ve süreler sırayla 3+2 / 5+3 / 3+2 / 2+1 (7 Ara, `BOT_AUTO_TCS`; eşleşme aralığı ±350, `BOT_RATING_WINDOW`), saatte 30 / günde 180 davet sınırı, ponder, oyun sonu tablosu (7 taş, Lichess tablebase), usta oyunlarından açılış, sohbet komutları (!help, !eval, !engine, !github), QuickEdit kapalı (konsola tıklayınca donmasın).
 - Günlük `bot-gunluk.txt` (tam günlük), `bot-gecmis.pgn` (başlangıçta son 30 oyun), `bot-oyunlar.jsonl` / `bot-oyunlar.pgn`.

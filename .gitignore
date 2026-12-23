@@ -1,9 +1,6 @@
 node_modules
 dist/
 *.zip
-public/engine/*.js
-public/engine/*.wasm
-public/engine/STOCKFISH-LICENSE.txt
 # yerel/özel dosyalar
 .lichess-token*
 .env*

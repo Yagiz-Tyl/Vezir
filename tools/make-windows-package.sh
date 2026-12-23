@@ -5,17 +5,18 @@ set -e
 cd "$(dirname "$0")/.."
 NET=$1; CAND=$2
 OUT=/tmp/out/windows; rm -rf "$OUT"; mkdir -p "$OUT/motorlar"
-export NODE_PATH=/opt/npm-tools/node_modules
+# Araçlar reponun node_modules'ından (önce npm install), yoksa PATH'ten
+BIN=node_modules/.bin; [ -x "$BIN/esbuild" ] || BIN=$(dirname "$(command -v esbuild)")
 cengine/build.sh "$NET" >/dev/null
-/opt/npm-tools/node_modules/.bin/esbuild bot/lichess-bot.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/lichess-bot.mjs --log-level=warning
-/opt/npm-tools/node_modules/.bin/esbuild tools/gece-test.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/gece-test.mjs --log-level=warning
+"$BIN/esbuild" bot/lichess-bot.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/lichess-bot.mjs --log-level=warning
+"$BIN/esbuild" tools/gece-test.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/gece-test.mjs --log-level=warning
 # Veri üretici her zaman el yapımı değerlendirmeyle (ağsız modül) ya da VERI_NET ile verilen ağla
 cengine/build.sh $VERI_NET >/dev/null
-/opt/npm-tools/node_modules/.bin/esbuild tools/veri-uret.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/veri-uret.mjs --log-level=warning
+"$BIN/esbuild" tools/veri-uret.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/veri-uret.mjs --log-level=warning
 cengine/build.sh "$NET" >/dev/null
-/opt/npm-tools/node_modules/.bin/esbuild tools/kayip-analiz.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/kayip-analiz.mjs --log-level=warning
-/opt/npm-tools/node_modules/.bin/esbuild tools/bulmaca-test.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/bulmaca-test.mjs --log-level=warning
-/opt/npm-tools/node_modules/.bin/esbuild tools/analiz-topla.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/analiz-topla.mjs --log-level=warning
+"$BIN/esbuild" tools/kayip-analiz.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/kayip-analiz.mjs --log-level=warning
+"$BIN/esbuild" tools/bulmaca-test.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/bulmaca-test.mjs --log-level=warning
+"$BIN/esbuild" tools/analiz-topla.ts --bundle --platform=node --format=esm --target=node18 --outfile=bot/windows/analiz-topla.mjs --log-level=warning
 cp bot/lichess-bot.mjs bot/windows/gece-test.mjs bot/windows/veri-uret.mjs bot/windows/kayip-analiz.mjs bot/windows/bulmaca-test.mjs bot/windows/analiz-topla.mjs bot/windows/baslat.ps1 bot/windows/*.bat bot/windows/kuyruk.json "$OUT/"
 cp bot/windows/BENIOKU.txt "$OUT/" 2>/dev/null || true
 [ -n "$CAND" ] && cp "$CAND"/*.mjs "$OUT/motorlar/"

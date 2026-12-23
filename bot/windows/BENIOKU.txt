@@ -1,41 +1,46 @@
-﻿VEZİR — WINDOWS PAKETİ (sürüm: C/WebAssembly motoru)
+﻿VEZİR — WINDOWS PAKETİ
 =============================================================
 
-Bu klasördeki programların hiçbiri Claude'a bağlanmaz, Claude kullanımı harcamaz.
+Bu klasördeki programlar yalnız Lichess'e bağlanır (bot ve analiz toplama); başka bir yere bağlanmaz.
 İlk çalıştırmada Node.js'in resmî taşınabilir sürümü bu klasöre indirilir (SHA-256 ile
 doğrulanır). Sistem kurulumu ve yönetici izni gerekmez.
 
-YENİ (1 Aralık 2026): Motor C dilinde yazılıp WebAssembly'ye derlendi (eski JS motorundan
-~3 kat hızlı, maçta +253 ± 47 Elo) ve artık NNUE sinir ağı değerlendirmesi kullanıyor
-(el yapımı değerlendirmeye karşı ilk ölçümde +115 ± 55 Elo).
+Motor: C ile yazılmış, WebAssembly'ye derlenmiş Vezir; değerlendirme kendi eğittiğimiz NNUE
+ağıyla yapılır, arama en çok 12 iş parçacığı kullanır (Lazy SMP).
 
-1) Botu-Baslat.bat  — Lichess botu (CLAUDE_BOT-1)
-   • Aynı anda 1 oyun oynar (4 iş parçacığı, 512 MB hash), rakibin süresinde de düşünür (ponder).
-   • Rakibin süresi 30 sn'nin altındaysa ve bizimki iki katından fazlaysa beraberlikten kaçınır (süre baskısı).
-   • Oyun bitince rakibe teşekkür eder ve takım/turnuva davetlerine açık olduğunu yazar.
-   • Süre yönetimi: varsayılan eski kural. Yeni kural (yumuşak/sert sınır) Cute Chess testini geçince açılacak.
-   • Bot aynı anda yalnızca BİR bilgisayarda çalışmalı.
-   • Üç ayar var (10 Aralık 2026):
+1) Botu-Baslat.bat  — Lichess botu (VezirBOT; eski hesap CLAUDE_BOT-1 yedek)
+   • Üç ayar var:
        Botu-Baslat.bat         → 1 oyun × 4 iş parçacığı (veri üretimi ya da gece testi de çalışacaksa)
        Botu-Baslat-2-Mac.bat   → aynı anda 2 oyun × 4 iş parçacığı (çok maç gereken geceler)
        Botu-Baslat-11.bat      → 1 oyun × 11 iş parçacığı (en güçlü hâl; bilgisayar yalnız bota ayrılınca)
-   • Aynı hesapla ikinci bot açılmaz: açılmaya çalışırsa "DURDU: … başka bir bot zaten çalışıyor" yazıp kapanır.
-     Önce diğer bot penceresini kapat. (Çökmüş botun bıraktığı kilit 2 dakikada kendiliğinden geçersiz olur.)
+     Elle değiştirmek için: Botu-Baslat.bat açılmadan önce  set BOT_THREADS=1  (en çok 12).
+   • Rakibin süresinde de düşünür (ponder); süre yönetimi yumuşak/sert sınırlı yeni kural.
+   • Açılışta usta oyunları istatistiğinden (Lichess açılış kaşifi), oyun sonunda (7 ve daha az taş)
+     Lichess'in oyun sonu tablolarından hamle seçer.
+   • Rakibin süresi 30 sn'nin altındaysa ve bizimki iki katından fazlaysa beraberlikten kaçınır (süre baskısı).
+   • Otomatik davet: puanlı, eşleşme aralığı ±350, süreler sırayla 3+2 / 5+3 / 3+2 / 2+1;
+     saatte en çok 30, günde en çok 180 davet. Lichess kotasına takılırsa en çok 1 saat bekleyip yeniden dener.
+     Gelen davetler her zaman kabul edilir.
+   • Takılan oyun bekçisi: rakip ilk hamlesini yapmazsa oyunu iptal eder, oyunu terk ederse zafer ister.
+   • Bot aynı anda yalnızca BİR bilgisayarda çalışmalı. Aynı bilgisayarda aynı hesapla ikinci bot açılmaz:
+     "DURDU: … başka bir bot zaten çalışıyor" yazıp kapanır. Önce diğer bot penceresini kapat.
+     (Çökmüş botun bıraktığı kilit 2 dakikada kendiliğinden geçersiz olur.)
    • İletişim adı: baslat.ps1 içindeki $iletisim satırı (şu an VezirDEV); oyun başı ve sonu mesajlarında görünür.
 
-2) Gece-Testi-Baslat.bat  — motor testleri
+2) Gece-Testi-Baslat.bat  — motor testleri (SPRT)
    • kuyruk.json'daki motor adaylarını (motorlar klasörü) birbirine karşı oynatır.
    • Sonuçlar "sonuclar" klasörüne yazılır. Kapatırsan, tekrar açınca kaldığı yerden sürer.
    • Varsayılan 5 iş parçacığı kullanır (değiştirmek için: Gece-Testi-Baslat.bat --is 8).
 
 3) Veri-Uret-Baslat.bat  — NNUE (sinir ağı) eğitim verisi
-   • Motor (NNUE ile) kendi kendine oynar; pozisyonlar "veri" klasörüne kaydedilir.
-   • Bu veriyle Claude motorun sinir ağını eğitir. Ne kadar çok veri, o kadar güçlü ağ.
+   • Motor kendi kendine oynar; konumlar "veri" klasörüne kaydedilir.
+   • Bu veriyle motorun sinir ağı eğitilir. Ne kadar çok veri, o kadar güçlü ağ.
    • Varsayılan 5 iş parçacığı. Sabah durması için: Veri-Uret-Baslat.bat --bitis 08:30
 
 4) Kayip-Analiz-Baslat.bat  — kaybedilen oyunların analizi
    • bot-oyunlar.pgn'deki kayıp oyunları motorla inceler; oyunu kaybettiren hamleyi,
      daha iyi hamleyi ve Lichess bağlantısını kayip-analiz.md dosyasına yazar.
+   • Botun adları varsayılan olarak VezirBOT ve CLAUDE_BOT-1 (başka ad için: --bot Ad1,Ad2).
 
 5) Bulmaca-Testi-Baslat.bat  — bulmaca testi (birkaç dakika)
    • İlk seferde Lichess'in açık bulmaca veritabanından 5000 bulmacalık örnek indirir (bulmaca klasörü).
@@ -45,31 +50,21 @@ YENİ (1 Aralık 2026): Motor C dilinde yazılıp WebAssembly'ye derlendi (eski 
                 Bulmaca-Testi-Baslat.bat --motor motorlar\cv-nnue.mjs --motor motorlar\cv-nnue2.mjs
 
 6) Analiz-Topla-Baslat.bat  — botun Stockfish incelemelerini toplar
-   • Lichess'te "Bilgisayar analizi" istenmiş bot oyunlarını indirir; botun hata yaptığı konumları
+   • Lichess'te "Bilgisayar analizi" istenmiş bot oyunlarını indirir (varsayılan hesap VezirBOT;
+     eski hesap için: Analiz-Topla-Baslat.bat --kullanici CLAUDE_BOT-1). Botun hata yaptığı konumları
      bulmaca\hatalarimiz.json'a ekler (Bulmaca-Testi-Baslat.bat hatalarimiz ile denenir).
    • Henüz incelenmemiş oyunların bağlantılarını analiz-iste.txt'ye yazar (önce kayıplar):
      bağlantıyı aç, "Bilgisayar analizi iste"ye bas, sonra bunu yeniden çalıştır.
 
-YENİ (5 Aralık 2026) — bot:
-   • İkinci NNUE ağı (cv-nnue-2): ilk ağa karşı +68 ± 29 Elo (317 oyun, SPRT kabul).
-     Bot, gece testi motoru ve veri üretimi artık bu ağı kullanır.
-
-YENİ (2 Aralık 2026) — bot:
-   • Oyun sonunda (7 ve daha az taş) Lichess'in oyun sonu tablolarını kullanır: kesin en iyi hamle.
-   • Açılışta usta oyunları istatistiğinden (Lichess açılış kaşifi) hamle seçer.
-   • Çok çekirdekli arama: oyun 4 iş parçacığıyla düşünür (2 iş parçacığı 1'e karşı +83 Elo ölçüldü), hash tablosu 512 MB.
-     Değiştirmek için: Botu-Baslat.bat açılmadan önce  set BOT_THREADS=1  (en çok 12).
-   • Davet sınırı: saatte en çok 12, günde en çok 120 davet; Lichess kotasına takılırsa
-     en çok 1 saat bekleyip yeniden dener. Gelen davetler her zaman kabul edilir.
-
-Üçü aynı anda çalışabilir ama bot 4 iş parçacığı kullandığı için bot açıkken test ve veriyi --is 4 ile çalıştırmak daha iyi (bot 4 + test 4 + veri 4 = 12).
+Bot 4 iş parçacığı kullanırken test ve veriyi --is 4 ile çalıştırmak daha iyi (bot 4 + test 4 + veri 4 = 12).
+Botu 11 iş parçacığıyla açtıysan bilgisayarı yalnız bota bırak.
 Pencereler açıkken bilgisayar uyku moduna geçmez (ekran kapanabilir).
 
 Dosyalar
   lichess-bot.mjs, gece-test.mjs, veri-uret.mjs, kayip-analiz.mjs   programlar
   motorlar\                     test edilen motor sürümleri
   veri\                         NNUE eğitim verisi (büyüyebilir, birkaç GB)
-  kaynak-kod.zip                motorun tüm kaynak kodu (yalnız kişisel kullanım)
+  kaynak-kod.zip                motorun kaynak kodu (yalnız kişisel kullanım)
   bot-gunluk.txt, bot-oyunlar.*, bot-davetler.json   botun kayıtları
   .lichess-token                Lichess bağlantı anahtarı — kimseyle paylaşma
   .node\                        indirilen Node.js

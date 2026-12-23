@@ -1282,7 +1282,7 @@ async function login(): Promise<string> {
       }).toString();
       console.log('\nLichess onay sayfası açılıyor. Açılmazsa bu adresi tarayıcına yapıştır:');
       console.log('GIRIS_URL ' + url + '\n');
-      console.log('Sayfada bot hesabınla (ör. CLAUDE_BOT-1) giriş yapıp "Yetkilendir / Authorize" düğmesine bas.');
+      console.log('Sayfada bot hesabınla (ör. VezirBOT) giriş yapıp "Yetkilendir / Authorize" düğmesine bas.');
       if (!process.env.CV_BOT_NO_OPEN) {
         const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
         try { spawn(opener, [url], { stdio: 'ignore', detached: true }).unref(); } catch { /* elle açılır */ }
