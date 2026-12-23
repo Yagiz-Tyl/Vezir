@@ -191,6 +191,11 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #endif
 // QS2: sakin aramada her sonuç tabloya yazılır (beta kesmeleri dahil, hamlesiyle), tablo hamlesi önce, alma geçmişiyle
 //   sıralama, kazançsız almada futility, üçüncü hamleden sonra dur, şahtan kaçışta mat değilse tek sessiz hamle
+// HIZ2: tablo hamlesi hamle üretiminden önce denenir (keserse üretim ve puanlama hiç yapılmaz); almaların değişim
+//   denetimi (SEE) puanlarken değil, sırası gelince
+#ifndef HIZ2
+#define HIZ2 0
+#endif
 #ifndef QS2
 #define QS2 0
 #endif
@@ -653,6 +658,37 @@ static int see(const Pos *p, int m) {
   while (d > 0) { int x = -gain[d - 1]; gain[d - 1] = -(x > gain[d] ? x : gain[d]); d--; }
   return gain[0];
 }
+// see(p, m) >= esik ile aynı cevap, tam değişimi hesaplamadan
+static int see_ge(const Pos *p, int m, int esik) {
+  int from = M_FROM(m), to = M_TO(m), ep = (M_FLAGS(m) & F_EP) != 0, mover = p->board[from];
+  int d = (ep ? 100 : SEE_VAL[p->board[to] & 7]) - esik; // hamleden sonra eşiğin üstünde kalan
+  if (d < 0) return 0;
+  d = SEE_VAL[mover & 7] - d;                            // taşımız geri alınırsa eksik kalan
+  if (d <= 0) return 1;
+  U64 occ = p->all ^ BIT(from);
+  if (ep) occ ^= BIT(to + ((mover >> 3) == WHITE ? -8 : 8));
+  occ |= BIT(to);
+  U64 bq = p->bb[PC(BISHOP, 0)] | p->bb[PC(BISHOP, 1)] | p->bb[PC(QUEEN, 0)] | p->bb[PC(QUEEN, 1)];
+  U64 rq = p->bb[PC(ROOK, 0)] | p->bb[PC(ROOK, 1)] | p->bb[PC(QUEEN, 0)] | p->bb[PC(QUEEN, 1)];
+  U64 att = attackers_to(p, to, occ) & occ & ~BIT(to);
+  int side = mover >> 3, res = 1;
+  for (;;) {
+    side ^= 1;
+    att &= occ;
+    U64 mine = att & p->occ[side];
+    if (!mine) break;
+    res ^= 1;
+    int t; U64 x = 0;
+    for (t = PAWN; t < KING; t++) if ((x = mine & p->bb[PC(t, side)]) != 0) break;
+    if (t == KING) return (att & p->occ[side ^ 1]) ? res ^ 1 : res; // savunulan taşı şah alamaz
+    d = SEE_VAL[t] - d;
+    if (d < res) break;
+    occ ^= x & (0 - x);
+    if (t == PAWN || t == BISHOP || t == QUEEN) att |= bishop_att(to, occ) & bq;
+    if (t == ROOK || t == QUEEN) att |= rook_att(to, occ) & rq;
+  }
+  return res;
+}
 
 #if THREATHIST
 static TLS U64 cur_thr; // bu düğümde rakibin saldırdığı kareler (hist_index için)
@@ -704,7 +740,7 @@ static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int cou
     int attacker = p->board[M_FROM(m)] & 7;
     int mvv = victim * 16 - attacker;
     int ch = caphist[cap_index(p, m)] >> 3;
-    if (victim < attacker && !M_PROMO(m) && see(p, m) < 0) return -1000000 + mvv * 2048 + ch;
+    if (!HIZ2 && victim < attacker && !M_PROMO(m) && !see_ge(p, m, 0)) return -1000000 + mvv * 2048 + ch;
     return 1000000 + mvv * 2048 + ch;
   }
   int promo = M_PROMO(m);
@@ -820,9 +856,9 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
         if (!promo) {
           int f = stand + Q2_FUT + SEE_VAL[victim];
           if (f <= alpha) { if (f > best) best = f; continue; }
-          if (stand + Q2_FUT <= alpha && see(pos, m) < 1) { if (stand + Q2_FUT > best) best = stand + Q2_FUT; continue; }
+          if (stand + Q2_FUT <= alpha && !see_ge(pos, m, 1)) { if (stand + Q2_FUT > best) best = stand + Q2_FUT; continue; }
         }
-        if ((promo || victim < (b[from] & 7)) && see(pos, m) < Q2_SEE) continue;
+        if ((promo || victim < (b[from] & 7)) && !see_ge(pos, m, Q2_SEE)) continue;
       }
     }
     if (!make_move_lx(pos, &stk[ply + 1], m, inCheck || (b[from] & 7) == KING || (fl & F_EP) || (qpinned & BIT(from)))) continue;
@@ -900,10 +936,10 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
       int fl = M_FLAGS(m), promo = M_PROMO(m);
       int victim = (fl & F_EP) ? PAWN : (b[M_TO(m)] & 7);
       if (!promo && stand + SEE_VAL[victim] + 200 < alpha) continue;
-      if (!promo && victim < (b[M_FROM(m)] & 7) && see(pos, m) < 0) continue;
+      if (!promo && victim < (b[M_FROM(m)] & 7) && !see_ge(pos, m, 0)) continue;
 #if QSPLUS
       if (legal >= QS_MC && best > -MATE + MAX_PLY) break;
-      if (!promo && stand + QS_FUT <= alpha && see(pos, m) < 1) continue;
+      if (!promo && stand + QS_FUT <= alpha && !see_ge(pos, m, 1)) continue;
 #endif
     }
     int qfl = M_FLAGS(m), qfrom = M_FROM(m);
@@ -1151,7 +1187,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         for (int j = i + 1; j < pn; j++) if (scores[j] > scores[bi]) bi = j;
         if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
         int m = moves[i];
-        if (!M_PROMO(m) && see(pos, m) < pb - staticEval) continue;
+        if (!M_PROMO(m) && !see_ge(pos, m, pb - staticEval)) continue;
         if (!make_move_lx(pos, &stk[ply + 1], m, 1)) continue;
         mv_pc[ply + 1] = pos->board[M_FROM(m)] & 15; mv_to[ply + 1] = (uint8_t)M_TO(m);
 #if LMR2 || BUDA2 || GERIBAK || KES2
@@ -1186,7 +1222,13 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
   if (ttMove == 0 && depth >= 5 && !pvNode) depth--;
 #endif
 
+#if HIZ2
+  int n = 1, uretildi = 0;
+  if (ttMove && !skipM && sozde_yasal(pos, ttMove)) { moves[0] = ttMove; scores[0] = 2000000; }
+  else { n = gen_moves(pos, moves, 0); uretildi = 1; }
+#else
   int n = gen_moves(pos, moves, 0);
+#endif
   int prevPc = mv_pc[ply];
   int ctx = prevPc ? (prevPc * 64 + mv_to[ply]) * 1024 : -1;
   int counterMove = prevPc ? counter_t[prevPc * 64 + mv_to[ply]] : 0;
@@ -1197,6 +1239,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
 #if THREATHIST
   cur_thr = threat_bb[ply] = threats_by(pos, pos->side ^ 1);
+#endif
+#if HIZ2
+  if (uretildi)
 #endif
   for (int i = 0; i < n; i++) scores[i] = score_move(pos, moves[i], ttMove, ply, ctx, counterMove, ctx2, ctx4);
 
@@ -1209,9 +1254,31 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
   int ttAlma = ttMove && ((M_FLAGS(ttMove) & F_CAP) || M_PROMO(ttMove));
 #endif
 
+#if HIZ2
+  for (int i = 0;; i++) {
+    if (!uretildi && i == 1) { // tablo hamlesi yetmedi: kalanlar üretilir, tablo hamlesi başa alınır
+      uretildi = 1;
+      n = gen_moves(pos, moves, 0);
+#if THREATHIST
+      cur_thr = threat_bb[ply];
+#endif
+      for (int k = 0; k < n; k++) scores[k] = score_move(pos, moves[k], ttMove, ply, ctx, counterMove, ctx2, ctx4);
+      for (int k = 1; k < n; k++) if (moves[k] == ttMove) { moves[k] = moves[0]; moves[0] = ttMove; int t = scores[k]; scores[k] = scores[0]; scores[0] = t; break; }
+    }
+    if (i >= n) break;
+    int bi;
+    for (;;) {
+      bi = i;
+      for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+      int m = moves[bi];
+      if (scores[bi] < 1000000 || m == ttMove || M_PROMO(m) || see_ge(pos, m, 0)) break;
+      scores[bi] -= 2000000; // zararlı alma: sessizlerden sonraya
+    }
+#else
   for (int i = 0; i < n; i++) {
     int bi = i;
     for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+#endif
     if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
     int m = moves[i];
     if (skipM && m == skipM) continue;
@@ -1245,7 +1312,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     // Eşikler aşağıda (yasallık ve şah çekme belli olunca)
 #elif SEE_PRUNE
     if (!pvNode && !inCheck && depth <= 8 && legal > 0 && bestScore > -MATE + MAX_PLY && !M_PROMO(m))
-      badSee = see(pos, m) < (quiet ? -SEE_Q * depth : -SEE_C * depth * depth);
+      badSee = !see_ge(pos, m, quiet ? -SEE_Q * depth : -SEE_C * depth * depth);
 #else
     if (!pvNode && !inCheck && depth <= 6 && legal > 0 && bestScore > -MATE + MAX_PLY) {
       if (quiet) {
@@ -1334,13 +1401,13 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
           if (ld <= B2_FUT_D && f <= alpha) { if (bestScore < f && iabs(bestScore) < MATE - MAX_PLY) bestScore = f; continue; }
         }
         if (ld <= B2_GEC_D && gec < -B2_GEC * depth) continue;
-        if (ld <= 10 && see(pos, m) < -B2_SEE_Q * ld * ld) continue;
+        if (ld <= 10 && !see_ge(pos, m, -B2_SEE_Q * ld * ld)) continue;
       } else {
         if (!inCheck && !givesCheck && ld <= 6 && scores[i] < 0) {
           int f = staticEval + B2_AFUT + B2_AFUT_M * ld + SEE_VAL[(fl & F_EP) ? PAWN : pos->board[mTo] & 7] + gec / 64;
           if (f <= alpha) continue;
         }
-        if (depth <= 12 && scores[i] < 0 && see(pos, m) < -B2_SEE_C * depth - gec / 64) continue;
+        if (depth <= 12 && scores[i] < 0 && !see_ge(pos, m, -B2_SEE_C * depth - gec / 64)) continue;
       }
     }
 #else

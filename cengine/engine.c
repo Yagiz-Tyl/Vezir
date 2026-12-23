@@ -107,6 +107,13 @@ static U64 mask_for(int sq, int rook) {
   return m;
 }
 
+// AVX-512'li işlemcilerde (hepsinde BMI2 hızlı) tablo sırası pext ile bulunur: çarpan aranmaz, saldırı kümeleri aynıdır
+#if defined(__BMI2__) && defined(__AVX512F__) && !defined(__wasm__)
+#include <immintrin.h>
+#define PEXT_TAB 1
+#else
+#define PEXT_TAB 0
+#endif
 static U64 occ_tmp[4096], att_tmp[4096];
 static void find_magic(int sq, int rook) {
   U64 mask = mask_for(sq, rook);
@@ -114,6 +121,11 @@ static void find_magic(int sq, int rook) {
   U64 sub = 0;
   for (int i = 0; i < n; i++) { occ_tmp[i] = sub; att_tmp[i] = slide(sq, sub, rook ? RDF : BDF, rook ? RDR : BDR); sub = (sub - mask) & mask; }
   U64 *tab = rook ? RTAB + ROFF[sq] : BTAB + BOFF[sq];
+#if PEXT_TAB
+  if (rook) RMASK[sq] = mask; else BMASK[sq] = mask;
+  for (int i = 0; i < n; i++) tab[_pext_u64(occ_tmp[i], mask)] = att_tmp[i];
+  return;
+#endif
   for (;;) {
     U64 magic = rng64() & rng64() & rng64();
     if (popcnt((mask * magic) & 0xFF00000000000000ULL) < 6) continue;
@@ -132,8 +144,13 @@ static void find_magic(int sq, int rook) {
   }
 }
 static U64 BETWEEN[64][64]; // iki kare arasındaki kareler (aynı hat/çapraz üzerindeyse)
+#if PEXT_TAB
+static inline U64 rook_att(int sq, U64 occ) { return RTAB[(unsigned)ROFF[sq] + _pext_u64(occ, RMASK[sq])]; }
+static inline U64 bishop_att(int sq, U64 occ) { return BTAB[(unsigned)BOFF[sq] + _pext_u64(occ, BMASK[sq])]; }
+#else
 static inline U64 rook_att(int sq, U64 occ) { return RTAB[ROFF[sq] + (int)(((occ & RMASK[sq]) * RMAGIC[sq]) >> RSHIFT[sq])]; }
 static inline U64 bishop_att(int sq, U64 occ) { return BTAB[BOFF[sq] + (int)(((occ & BMASK[sq]) * BMAGIC[sq]) >> BSHIFT[sq])]; }
+#endif
 
 static void init_attacks(void) {
   for (int s = 0; s < 64; s++) {
@@ -206,12 +223,20 @@ static void nnue_build_persp(i16 *dst, const i16 *src, const NnueDelta *d, int p
   if (d->n_add == 1 && d->n_sub == 1) {
     const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
     const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
+#if NN_VEC
+    for (int i = 0; i < NNUE_H; i += NN_VEC) NN_ST(dst + i, NN_SUB16(NN_ADD16(NN_LD(src + i), NN_LD(wa + i)), NN_LD(ws + i)));
+#else
     for (int i = 0; i < NNUE_H; i++) dst[i] = src[i] + wa[i] - ws[i];
+#endif
   } else if (d->n_add == 1 && d->n_sub == 2) {
     const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
     const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
     const i16 *ws2 = NN_W1 + nn_feat(persp, d->sub_pc[1], d->sub_sq[1], kc) * NNUE_H;
+#if NN_VEC
+    for (int i = 0; i < NNUE_H; i += NN_VEC) NN_ST(dst + i, NN_SUB16(NN_SUB16(NN_ADD16(NN_LD(src + i), NN_LD(wa + i)), NN_LD(ws + i)), NN_LD(ws2 + i)));
+#else
     for (int i = 0; i < NNUE_H; i++) dst[i] = src[i] + wa[i] - ws[i] - ws2[i];
+#endif
   } else {
     MEMCPY(dst, src, NNUE_H * sizeof(i16));
     for (int k = 0; k < d->n_add; k++) acc_add(dst, nn_feat(persp, d->add_pc[k], d->add_sq[k], kc));
@@ -529,6 +554,34 @@ static int gen_moves(const Pos *p, int *out, int caps) {
     }
   }
   return n;
+}
+
+// m bu konumda gen_moves(p, ., 0) listesinde olur muydu (tablo hamlesini üretimsiz denemek için; sahte eşleşmelere karşı tam denetim)
+static int sozde_yasal(const Pos *p, int m) {
+  int us = p->side, from = M_FROM(m), to = M_TO(m), pr = M_PROMO(m), fl = M_FLAGS(m);
+  if (m <= 0 || m >> 19) return 0;
+  int pc = p->board[from], t = pc & 7;
+  if (!t || (pc >> 3) != us || (p->occ[us] & BIT(to))) return 0;
+  int cap = (p->occ[us ^ 1] & BIT(to)) != 0;
+  if (fl == F_CASTLE) {
+    if (t != KING || pr) return 0;
+    int l[256], n = gen_moves(p, l, 0);
+    for (int i = n - 1; i >= 0 && i >= n - 2; i--) if (l[i] == m) return 1;
+    return 0;
+  }
+  if (t == PAWN) {
+    int fwd = us == WHITE ? 8 : -8, r = RANK_OF(from), son = r == (us == WHITE ? 6 : 1);
+    if (fl == (F_CAP | F_EP)) return !pr && p->ep >= 0 && to == p->ep && (PAWN_ATT[us][from] & BIT(to)) != 0;
+    if (son ? pr < KNIGHT || pr > QUEEN : pr != 0) return 0;
+    if (fl == F_CAP) return cap && (PAWN_ATT[us][from] & BIT(to)) != 0;
+    if (cap) return 0;
+    if (fl == 0) return to == from + fwd;
+    return fl == F_DOUBLE && r == (us == WHITE ? 1 : 6) && to == from + 2 * fwd && !(p->all & BIT(from + fwd));
+  }
+  if (pr || fl != (cap ? F_CAP : 0)) return 0;
+  U64 a = t == KNIGHT ? KNIGHT_ATT[from] : t == BISHOP ? bishop_att(from, p->all) : t == ROOK ? rook_att(from, p->all)
+        : t == QUEEN ? bishop_att(from, p->all) | rook_att(from, p->all) : KING_ATT[from];
+  return (a & BIT(to)) != 0;
 }
 
 static void move_uci(int m, char *buf) {
