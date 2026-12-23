@@ -7,7 +7,7 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 ## Öne çıkanlar
 
 - **Motor (C → WebAssembly + yerel):** bitboard ve sihirli bitboard hamle üretimi, PVS ve aspirasyon, null move, LMR/LMP, tam SEE budaması, geçmiş sezgileri, transpozisyon tablosu. WebAssembly derlemesi libc kullanmaz. Doğruluk perft ile birebir.
-- **NNUE değerlendirme:** (768 × 10 şah kovası, yatay aynalı + 53.564 tehdit girdisi → 1024) × 2 → SCReLU → 8 çıkış kovası (taş sayısına göre), int16 nicemleme, artımlı akümülatör (şah kova değiştirince önbellekten yenileme), WASM SIMD çıkarımı. İlk ağlar motorun kendi oyunlarından üretilen yüz milyonlarca konumla, C ile yazılmış kendi eğiticimizle (`cengine/train.c`) eğitildi; güncel ağ (`cv-nnue-1024kt-leela4`) Leela Chess Zero'nun açık verisinden (test80-2024'ün dört aylık bölümü, yaklaşık 40 GB) GPU'da ([bullet](https://github.com/jw1912/bullet), `tools/bullet-egitim`) eğitildi.
+- **NNUE değerlendirme:** (768 × 10 şah kovası, yatay aynalı + 53.564 tehdit girdisi → 1024) × 2 → SCReLU → 8 çıkış kovası (taş sayısına göre), int16 nicemleme, artımlı akümülatör (şah kova değiştirince önbellekten yenileme), WASM SIMD çıkarımı. İlk ağlar motorun kendi oyunlarından üretilen yüz milyonlarca konumla, C ile yazılmış kendi eğiticimizle (`cengine/train.c`) eğitildi; güncel ağ (`cv-nnue-1024kt-bt4`) Leela Chess Zero'nun açık verisinden (test80-2024'ün dört aylık bölümü, yaklaşık 40 GB) GPU'da ([bullet](https://github.com/jw1912/bullet), `tools/bullet-egitim`) eğitildi, son turları Leela'nın büyük BT4 ağıyla yeniden puanlanmış verinin iki aylık bölümüyle sürdürüldü.
 - **Çok çekirdekli arama (Lazy SMP):** WebAssembly'de paylaşımlı bellek ve `Atomics.wait/notify`, yerelde pthread; 12 iş parçacığına kadar.
 - **UCI motoru:** `vezir-uci` (Windows / macOS / Linux), Cute Chess, BanksiaGUI ve fastchess ile kullanılabilir.
 - **Lichess botu:** eşzamanlı oyunlar, rakibin süresinde düşünme, süre yönetimi, oyun sonu tabloları, usta oyunlarından açılış, takılan oyun bekçisi, Lichess istek kotalarına uyum.
@@ -32,6 +32,7 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 | Tek iyi hamleyi derinleştirme (tekil uzatma) | önceki sürüme karşı, SPRT, 442 oyun, 10+0,1 | **+68,5 ± 16,7** |
 | Değerlendirme düzeltme tabloları | önceki sürüme karşı, SPRT, 1652 oyun, 8+0,08 | **+15,8 ± 9,2** |
 | İş parçacığı oylaması (hamleyi bütün iş parçacıkları seçer) | önceki sürüme karşı, SPRT, 1086 oyun, 4 iş parçacığı, 4+0,04 | **+22,4 ± 11,4** |
+| Aynı ağı BT4 ile yeniden puanlanmış veriyle sürdürme | önceki ağa karşı, SPRT, 2744 oyun, 8+0,08 | **+11,2 ± 7,5** |
 
 Denenip ölçümde tutmayan fikirler de not edilir (geçmiş budaması, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
 
@@ -57,9 +58,9 @@ flowchart LR
 
 ## Veri atfı
 
-`cengine/nets/cv-nnue-1024kt-leela4.nnue`, `cv-nnue-1024k-leela4.nnue`, `cv-nnue-1024-leela4.nnue`, `cv-nnue-1024-leela.nnue` ve `cv-nnue-512-leela.nnue` ağları, Leela Chess Zero projesinin eğitim verisinden (Stockfish ile yeniden puanlanmış [test80-2024](https://huggingface.co/datasets/linrock/test80-2024) seti) üretilmiştir. Bu veri [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ve [Database Contents License (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/) ile yayımlanmıştır. Aşağıdaki lisans bu veriyi kapsamaz.
+`cengine/nets/cv-nnue-1024kt-bt4.nnue`, `cv-nnue-1024kt-leela4.nnue`, `cv-nnue-1024k-leela4.nnue`, `cv-nnue-1024-leela4.nnue`, `cv-nnue-1024-leela.nnue` ve `cv-nnue-512-leela.nnue` ağları, Leela Chess Zero projesinin eğitim verisinden (Stockfish ile yeniden puanlanmış [test80-2024](https://huggingface.co/datasets/linrock/test80-2024) seti) üretilmiştir. Bu veri [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ve [Database Contents License (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/) ile yayımlanmıştır. `cv-nnue-1024kt-bt4`'ün son turları aynı verinin BT4 ağıyla yeniden puanlanmış bölümünü ([test80-bt4-relabel](https://huggingface.co/datasets/xushawn/test80-bt4-relabel), ODbL) kullanır. Aşağıdaki lisans bu veriyi kapsamaz.
 
-> *English:* The `cv-nnue-1024kt-leela4`, `cv-nnue-1024k-leela4`, `cv-nnue-1024-leela4`, `cv-nnue-1024-leela` and `cv-nnue-512-leela` networks were produced from Leela Chess Zero training data (the test80-2024 set, rescored with Stockfish), made available under the Open Database License (ODbL) 1.0 and the Database Contents License (DbCL) 1.0.
+> *English:* The `cv-nnue-1024kt-bt4`, `cv-nnue-1024kt-leela4`, `cv-nnue-1024k-leela4`, `cv-nnue-1024-leela4`, `cv-nnue-1024-leela` and `cv-nnue-512-leela` networks were produced from Leela Chess Zero training data (the test80-2024 set, rescored with Stockfish), made available under the Open Database License (ODbL) 1.0 and the Database Contents License (DbCL) 1.0. The final epochs of `cv-nnue-1024kt-bt4` used a part of the same data relabeled with the BT4 network ([test80-bt4-relabel](https://huggingface.co/datasets/xushawn/test80-bt4-relabel), ODbL).
 
 ## Lisans
 

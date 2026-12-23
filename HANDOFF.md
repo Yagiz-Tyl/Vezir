@@ -1,5 +1,7 @@
 # Devir notu (6 Aralık 2026)
 
+> **24 Ara 2026: yeniden puanlı veriyle sürdürülen ağ KABUL, varsayılan; bot hepsiyle açık.** `cengine/nets/cv-nnue-1024kt-bt4.nnue` (CVN5, 43 MB, SHA-256 6a05e006…2047312): t1024-512'nin 160 → 210 superbatch devamı, BT4 etiketli test80 oca + şub 2024 (HF xushawn/test80-bt4-relabel, ODbL), LR 0,0015 kosinüs (devam noktasında ~2e-4), WDL 0, EVAL_SCALE 400, ~2,5 sa. Önceki ağa karşı **+11,2 ± 7,5 KABUL** (2744 oyun, 727G 639M 1378B, 8+0,08, SPRT [0,5]). **VezirBOT 24 Ara 00:03'ten beri** bu ağ + 23 Ara'nın dört adımıyla 11 iş parçacığı oynuyor (`VezirBOT\vezir-uci.exe` + `vezir-ag.nnue`; önceki exe `vezir-uci-c1024-yedek-2312.exe`).
+
 > **23 Ara 2026: hız paketi + tek iyi hamle + düzeltme tabloları + iş parçacığı oylaması KABUL, varsayılan.** Hepsi Windows'ta, her biri öncekinin üstüne (`guc-23ara\sonuclar\ozet.txt`):
 > - **Hız paketi** +40,5 ± 14,0 (758 oyun, 8+0,08, SPRT [-3,1]): 2 MB büyük sayfa (`cengine/buyuk-sayfa.h`), tablo girdisini önceden okuma, profille derleme (`PGO=<profil dosyası> cengine/build-uci.sh`). Düğümler aynı; tek başına %7,6, 11 iş parçacığında %10,5 hız. 10 oyun yan yana oynanırken bellek darlığı yüzünden kazanç daha büyük, botta bu kadarını bekleme. Windows'ta "bellekteki sayfaları kilitle" izni gerekir (`tools/buyuk-sayfa/Buyuk-Sayfa-Izni.bat`, bir kez + yeniden başlatma; Yağız yaptı). İzin yoksa motor normal sayfayla çalışır; `uci` cevabında "buyuk sayfa: tablo acik…" yazar.
 > - **Tek iyi hamle uzatması** (SINGULAR, doğru kurulum) +68,5 ± 16,7 (442 oyun, 10+0,1, SPRT [0,5]).
