@@ -10,12 +10,12 @@ if [ -n "$NETARG" ]; then
   [ "$H" != "256" ] && export EXTRA="-DNNUE_H=$H $EXTRA"
   # "CVN2"+: şah kovası ve ayna; "CVN3"+: çıkış kovası ve aktivasyon da başlıktan ("CVN4": şah kovalı)
   MAGIC=$(head -c4 "$NETARG")
-  case "$MAGIC" in CVN2|CVN3|CVN4|CVN5)
+  case "$MAGIC" in CVN2|CVN3|CVN4|CVN5|CVN6)
     export EXTRA="-DNNUE_BUCKETS=$(od -An -tu4 -j8 -N4 "$NETARG" | tr -d ' ') -DNNUE_HM=$(od -An -tu4 -j12 -N4 "$NETARG" | tr -d ' ') $EXTRA";; esac
-  case "$MAGIC" in CVN3|CVN4|CVN5)
+  case "$MAGIC" in CVN3|CVN4|CVN5|CVN6)
     export EXTRA="-DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NETARG" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NETARG" | tr -d ' ') $EXTRA";; esac
   # "CVN5": tehdit girdileri (ağ çok büyür; WASM paketi için uygun olup olmadığı ayrıca ölçülmeli)
-  case "$MAGIC" in CVN5)
+  case "$MAGIC" in CVN5|CVN6)
     export EXTRA="-DNNUE_THR=$(od -An -tu4 -j56 -N4 "$NETARG" | tr -d ' ') -DNNUE_HT=$(od -An -tu4 -j60 -N4 "$NETARG" | tr -d ' ') $EXTRA";; esac
 fi
 ./build-wasm.sh dist/cvengine.wasm >/dev/null

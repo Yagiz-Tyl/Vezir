@@ -10,6 +10,9 @@
 //!               t  = c + tehdit girdileri (hangi taş neye saldırıyor/koruyor, src/tehdit.rs) (CVN5; H varsayılan 1024).
 //!                    HT: tehditlerin bağlandığı nöron sayısı (gizli katmanın başından, varsayılan H; daha küçüğü motorda
 //!                    daha hızlı). ESLEME: girdileri çıkaran iş parçacığı (varsayılan 6).
+//!               k  = t'nin girdileri + çok katmanlı çıkış: her bakışta ilk yarı × ikinci yarı → 16 → 32 → 1 (CVN6, motorda
+//!                    cengine/katman.h). HT, H/2 (varsayılan) ya da H olmalı. SEYREK: ilk çarpım katmanının ortalamasına
+//!                    eklenen ceza (varsayılan 0; >0 ise motorda daha çok sıfır atlanır).
 //!       Ortam değişkenleri: H, WDL (sonucun ağırlığı, varsayılan 0.25), LR (0.001), EVAL_SCALE (400),
 //!       OLCEK (çıkış katmanını çarpar, puan ölçeğini motora uydurmak için; varsayılan 1.0),
 //!       IS (veri okuma iş parçacığı, varsayılan 2), KAYIT (kaç superbatch'te bir kayıt, varsayılan 10),
@@ -17,6 +20,7 @@
 //!       Bir superbatch = 6104 × 16384 ≈ 100 M konum (PARTI ile superbatch başına yığın sayısı değişir; deneme için).
 //!       DENE=<fen_dosyasi> (yalnız c ve t): eğitim bitince her FEN için eğiticinin kendi değerlendirmesini yazar
 //!       (motor santipiyonu ölçeğinde, ham çıktı × 154); motorun aynı ağla verdiği değerle karşılaştırmak için.
+//!       t ve k'de superbatch 0 verilirse eğitim yapılmaz: rastgele başlangıç ağı yazılır (uzun eğitimden önce uyum denetimi).
 //!       DENE_KAYIT=N ile eğitim yapılmaz: checkpoints/<ad>-N yüklenir, DENE değerleri yazılır, <ad>-N.nnue üretilir
 //!       (motorun UCI "eval" komutuyla karşılaştırma: tools/bullet-egitim/dene-karsilastir.ps1).
 //!   vezir-egit ornek <veri.binpack> <adet> [atla]   → "FEN;puan;sonuç" satırları (filtreden geçenler, sıradaki taraf açısından)
@@ -64,6 +68,9 @@ use sfbinpack::CompressedTrainingDataEntryReader;
 const QA: i16 = 255;
 const QB: i16 = 64;
 const CIKIS_KOVA: usize = 8;
+/// k mimarisinin çıkış katmanları (motorda NNUE_K1, NNUE_K2)
+const K1: usize = 16;
+const K2: usize = 32;
 
 /// Varsayılan şah kovası düzeni (10 kova): kendi 1. yatayında her dosya ayrı, 2. yatayda ikişer, sonra yataylar
 /// gruplanır. Sıra: 1. yatay a..d, 2. yatay a..d, ... 8. yatay a..d (şah e–h dosyalarındaysa tahta aynalanır).
@@ -154,9 +161,12 @@ fn say(yol: &str, en_cok: u64) {
 const EN_COK_TEHDIT: usize = 96;
 
 /// c mimarisi + tehdit girdileri. Tehditler ayrı bir seyrek girdi: ağırlıkları int8'e sığsın diye ±127/255 ile kırpılır.
-fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String]) {
+/// katmanli: k mimarisi (çok katmanlı çıkış); girdiler, veri ve eğitim düzeni t ile aynı.
+fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
     let h: usize = sayi("H", 1024);
-    let ht: usize = sayi("HT", h);
+    let ht: usize = sayi("HT", if katmanli { h / 2 } else { h });
+    assert!(!katmanli || ht == h || ht == h / 2, "k mimarisinde HT, H ya da H/2 olmalı");
+    let seyrek: f32 = sayi("SEYREK", 0.0);
     assert!(ht > 0 && ht <= h, "HT 1..H arasında olmalı");
     let wdl_orani: f32 = sayi("WDL", 0.25);
     let lr0: f32 = sayi("LR", 0.001);
@@ -171,7 +181,8 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String]) {
     let tehditler = Arc::new(tehdit::Tehditler::new());
     let nt = tehditler.sayi();
     eprintln!(
-        "mimari t, H={h}, HT={ht}, tehdit={nt}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}, ESLEME={esleme}"
+        "mimari {}, H={h}, HT={ht}, tehdit={nt}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}, ESLEME={esleme}, SEYREK={seyrek}",
+        if katmanli { "k" } else { "t" }
     );
     eprintln!("şah kovaları: {nk} {duzen:?}");
 
@@ -187,8 +198,36 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String]) {
         let l0f = builder.new_weights("l0f", Shape::new(h, 768), InitSettings::Zeroed);
         let ortak = l0f.repeat(nk);
         let mut l0 = builder.new_affine("l0", 768 * nk, h);
+        if katmanli {
+            // Çarpımda iki yarı da sıfıra yakın başlarsa gradyan söner: ağırlıklar etkin girdi sayısına göre başlatılır
+            l0.init_with_effective_input_size(32);
+        }
         l0.weights = l0.weights + ortak;
         let l0t = builder.new_weights("l0t", Shape::new(ht, nt), InitSettings::Zeroed);
+        if katmanli {
+            let l1 = builder.new_affine("l1", h, CIKIS_KOVA * K1);
+            let l2 = builder.new_affine("l2", 2 * K1, CIKIS_KOVA * K2);
+            let l3 = builder.new_affine("l3", K2, CIKIS_KOVA);
+            let carpim = |tas, teh| {
+                let (bas, son) = (l0.slice(0, h / 2).forward(tas), l0.slice(h / 2, h).forward(tas));
+                if ht == h {
+                    let t = l0t.matmul(teh);
+                    (bas + t.slice_rows(0, h / 2)).crelu() * (son + t.slice_rows(h / 2, h)).crelu()
+                } else {
+                    (bas + l0t.matmul(teh)).crelu() * son.crelu()
+                }
+            };
+            let x = carpim(stm, stm_t).concat(carpim(ntm, ntm_t));
+            let y = l1.forward(x).select(kova);
+            let y = y.concat(y.abs_pow(2.0)).crelu();
+            let z = l2.forward(y).select(kova).crelu();
+            let cikti = l3.forward(z).select(kova);
+            let mut kayip = cikti.sigmoid().squared_error(hedef);
+            if seyrek > 0.0 {
+                kayip = kayip + seyrek * (x.reduce_sum_rows() / (h as f32));
+            }
+            return (Some(kayip.reduce_sum_batch()), vec![("output".to_string(), cikti)]);
+        }
         let l1 = builder.new_affine("l1", 2 * h, CIKIS_KOVA);
         let katman = |tas, teh| {
             let t = l0t.matmul(teh);
@@ -253,7 +292,7 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String]) {
     );
 
     let carp = move |_: &_, w: Vec<f32>| w.into_iter().map(|x| x * olcek).collect::<Vec<f32>>();
-    let bicim = vec![
+    let mut bicim = vec![
         SavedFormat::id("l0w")
             .transform(move |store, w| {
                 let ortak = store.get("l0f").values.f32().repeat(nk);
@@ -262,17 +301,33 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String]) {
             .round()
             .quantise::<i16>(QA),
         SavedFormat::id("l0b").round().quantise::<i16>(QA),
-        SavedFormat::id("l1w").transform(carp).round().quantise::<i16>(QB).transpose(),
-        SavedFormat::id("l1b").transform(carp).round().quantise::<i32>(QA as i32 * QB as i32),
-        SavedFormat::id("l0t").round().quantise::<i8>(QA),
     ];
+    if katmanli {
+        bicim.extend([
+            SavedFormat::id("l1w").round().quantise::<i8>(QB).transpose(),
+            SavedFormat::id("l1b"),
+            SavedFormat::id("l2w").transpose(),
+            SavedFormat::id("l2b"),
+            SavedFormat::id("l3w").transform(carp).transpose(),
+            SavedFormat::id("l3b").transform(carp),
+        ]);
+    } else {
+        bicim.extend([
+            SavedFormat::id("l1w").transform(carp).round().quantise::<i16>(QB).transpose(),
+            SavedFormat::id("l1b").transform(carp).round().quantise::<i32>(QA as i32 * QB as i32),
+        ]);
+    }
+    bicim.push(SavedFormat::id("l0t").round().quantise::<i8>(QA));
 
     let dene_kayit: usize = sayi("DENE_KAYIT", 0);
     let yukle = if dene_kayit > 0 { dene_kayit } else { devam };
     if yukle > 0 {
         egitici.load_from_checkpoint(&format!("checkpoints/{ad}-{yukle}/optimiser_state")).expect("kayıt yüklenemedi");
     }
-    if dene_kayit == 0 {
+    if superbatch == 0 {
+        // eğitimsiz ağ: uzun eğitimden önce eğitici ↔ motor uyumunu denemek için (DENE ile birlikte)
+        save_to_checkpoint(&mut egitici, &bicim, &format!("checkpoints/{ad}-0"));
+    } else if dene_kayit == 0 {
         let _ = std::fs::create_dir("checkpoints");
         let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
         let okuyucu = SfBinpackLoader::new_concat_multiple(&yollar, 1024, is, filtre);
@@ -322,7 +377,7 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String]) {
     }
     let son = if dene_kayit > 0 { dene_kayit } else { superbatch };
     let cikis = if dene_kayit > 0 { format!("{ad}-{dene_kayit}.nnue") } else { format!("{ad}.nnue") };
-    cevir("t", h, &format!("checkpoints/{ad}-{son}"), &cikis);
+    cevir(if katmanli { "k" } else { "t" }, h, &format!("checkpoints/{ad}-{son}"), &cikis);
 }
 
 /// Her FEN için sıralı tehdit girdi numaraları: sıradaki taraf | rakip (motordaki cengine/tehdit-test.c ile aynı biçim)
@@ -352,10 +407,10 @@ fn tehdit_yaz(yol: &str) {
 }
 
 fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
-    if mimari == "t" {
-        return egit_tehdit(ad, superbatch, veri);
+    if mimari == "t" || mimari == "k" {
+        return egit_tehdit(ad, superbatch, veri, mimari == "k");
     }
-    assert!(matches!(mimari, "a" | "b" | "c"), "mimari a, b, c ya da t olmalı");
+    assert!(matches!(mimari, "a" | "b" | "c"), "mimari a, b, c, t ya da k olmalı");
     let b = mimari == "b";
     let h: usize = sayi("H", if mimari == "a" { 512 } else { 1024 });
     let wdl_orani: f32 = sayi("WDL", 0.25);
@@ -503,27 +558,38 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
     cevir(mimari, h, &format!("checkpoints/{ad}-{superbatch}"), &format!("{ad}.nnue"));
 }
 
-/// bullet kontrol noktasındaki quantised.bin'i motorun ağ dosyasına ("CVN1", "CVN3", "CVN4" ya da "CVN5") çevirir.
+/// bullet kontrol noktasındaki quantised.bin'i motorun ağ dosyasına ("CVN1", "CVN3"–"CVN6") çevirir.
 fn cevir(mimari: &str, h: usize, kayit_dizini: &str, cikis: &str) {
     let q = std::fs::read(format!("{kayit_dizini}/quantised.bin")).expect("quantised.bin bulunamadı");
     let duzen = kovalar();
-    let nk = if matches!(mimari, "c" | "t") { get_num_buckets(&duzen) } else { 1 };
-    let (nt, ht) = if mimari == "t" { (tehdit::Tehditler::new().sayi(), sayi("HT", h)) } else { (0, 0) };
+    let nk = if matches!(mimari, "c" | "t" | "k") { get_num_buckets(&duzen) } else { 1 };
+    let (nt, ht) = match mimari {
+        "t" => (tehdit::Tehditler::new().sayi(), sayi("HT", h)),
+        "k" => (tehdit::Tehditler::new().sayi(), sayi("HT", h / 2)),
+        _ => (0, 0),
+    };
     let govde = match mimari {
         "a" => 2 * (768 * h + h + 2 * h) + 4,
+        "k" => 2 * (768 * nk * h + h) + CIKIS_KOVA * (K1 * h + 4 * (K1 + 2 * K1 * K2 + 2 * K2 + 1)) + nt * ht,
         _ => 2 * (768 * nk * h + h + 2 * h * CIKIS_KOVA) + 4 * CIKIS_KOVA + nt * ht,
     };
     assert!(q.len() >= govde, "quantised.bin beklenenden kısa ({} < {govde})", q.len());
     let mut dosya = Vec::new();
-    if mimari == "t" {
+    if mimari == "t" || mimari == "k" {
         // "CVN5": CVN4 başlığı + int32 tehdit sayısı + int32 HT; tehdit ağırlıkları (int8) en sonda
-        dosya.extend_from_slice(b"CVN5");
-        for v in [h as i32, nk as i32, 1, CIKIS_KOVA as i32, 1] {
+        // "CVN6": aktivasyon 2, CVN5 başlığından sonra int32 K1, int32 K2, 56 bayt boş; çıkış katmanları cengine/katman.h'de
+        dosya.extend_from_slice(if mimari == "k" { b"CVN6" } else { b"CVN5" });
+        for v in [h as i32, nk as i32, 1, CIKIS_KOVA as i32, if mimari == "k" { 2 } else { 1 }] {
             dosya.extend_from_slice(&v.to_le_bytes());
         }
         dosya.extend(duzen.iter().map(|&k| k as u8));
         dosya.extend_from_slice(&(nt as i32).to_le_bytes());
         dosya.extend_from_slice(&(ht as i32).to_le_bytes());
+        if mimari == "k" {
+            dosya.extend_from_slice(&(K1 as i32).to_le_bytes());
+            dosya.extend_from_slice(&(K2 as i32).to_le_bytes());
+            dosya.extend_from_slice(&[0u8; 56]);
+        }
     } else if mimari == "c" {
         // "CVN4": int32 H, int32 şah kovası, int32 ayna (1), int32 çıkış kovası, int32 aktivasyon (1), uint8 düzen[32]
         dosya.extend_from_slice(b"CVN4");
@@ -552,13 +618,13 @@ fn main() {
         Some("egit") if a.len() >= 6 => egit(&a[2], &a[3], a[4].parse().expect("superbatch sayı olmalı"), &a[5..]),
         Some("ornek") if a.len() >= 4 => ornek(&a[2], a[3].parse().unwrap(), a.get(4).and_then(|s| s.parse().ok()).unwrap_or(1)),
         Some("cevir") if a.len() >= 5 => {
-            assert!(matches!(a[2].as_str(), "a" | "b" | "c" | "t"), "mimari a, b, c ya da t olmalı");
+            assert!(matches!(a[2].as_str(), "a" | "b" | "c" | "t" | "k"), "mimari a, b, c, t ya da k olmalı");
             cevir(&a[2], sayi("H", if a[2] == "a" { 512 } else { 1024 }), &a[3], &a[4])
         }
         Some("tehdit") if a.len() >= 3 => tehdit_yaz(&a[2]),
         Some("say") if a.len() >= 3 => say(&a[2], a.get(3).and_then(|s| s.parse().ok()).unwrap_or(u64::MAX)),
         _ => {
-            eprintln!("kullanım:\n  vezir-egit egit <a|b|c|t> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]\n  vezir-egit cevir <a|b|c> <kayit_dizini> <cikis.nnue>");
+            eprintln!("kullanım:\n  vezir-egit egit <a|b|c|t|k> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]\n  vezir-egit cevir <a|b|c|t|k> <kayit_dizini> <cikis.nnue>");
             std::process::exit(2);
         }
     }

@@ -8,6 +8,7 @@
 //   tutulan yenileme önbelleğinden (kova × ayna başına son akümülatör + taş bitboard'ları) yalnız farkla kurulur.
 // "CVN5": CVN4 başlığı + int32 tehdit girdisi sayısı + int32 HT; gövde CVN4 gibi, en sonda int8 WT[tehdit][HT]. Tehdit girdileri
 //   (hangi taş neye saldırıyor) tehdit.h'de; ayrı akümülatörde (Pos.tacc) tutulur, değerlendirmede ilk HT nörona eklenir.
+// "CVN6": CVN5 başlığı + çok katmanlı çıkış (aktivasyon 2); ayrıntı katman.h'de.
 #ifndef NNUE_H
 #define NNUE_H 256
 #endif
@@ -21,7 +22,7 @@
 #define NNUE_OUT 1       // çıkış kovası sayısı (taş sayısına göre)
 #endif
 #ifndef NNUE_ACT
-#define NNUE_ACT 0       // 0 = CReLU, 1 = SCReLU (kare kırpılmış ReLU)
+#define NNUE_ACT 0       // 0 = CReLU, 1 = SCReLU (kare kırpılmış ReLU), 2 = çok katmanlı çıkış (katman.h)
 #endif
 #ifndef NNUE_THR
 #define NNUE_THR 0       // tehdit girdisi sayısı (ağ başlığındaki; 0 = yok). tehdit.h'deki tanımın boyutuna eşit olmalı
@@ -48,8 +49,10 @@ static const i16 *NN_W1; // ağ dosyasının içinde yerinde (bellek program boy
 static i16 NN_W1[NNUE_IN * NNUE_H] __attribute__((aligned(16)));
 #endif
 static i16 NN_B1[NNUE_H] __attribute__((aligned(16)));
+#if NNUE_ACT != 2
 static i16 NN_W2[NNUE_OUT * 2 * NNUE_H] __attribute__((aligned(16)));
 static int32_t NN_B2[NNUE_OUT];
+#endif
 #if NNUE_THR
 static const int8_t *nn_wt = 0; // tehdit ağırlıkları: ağ arabelleğinin içinde, kopyalanmaz (arabellek yaşamalı)
 #define NN_THR_BYTES ((unsigned long)NNUE_THR * NNUE_HT)
@@ -177,7 +180,14 @@ static void nnue_refresh_impl(i16 acc[2][NNUE_H], const uint8_t *board, const in
 #define nnue_refresh(p) do { (p)->acc_dirty = 0; if (nnue_on) nnue_refresh_impl((p)->acc.v, (p)->board, (p)->ksq); } while (0)
 #endif
 
-#ifdef __wasm_simd128__
+#if NNUE_ACT == 2
+#if NN_VEC && NNUE_THR
+#define NN_VSUM(k, i) ((i) < NNUE_HT ? NN_ADD16(NN_LD(acc[k] + (i)), NN_LD(tacc[k] + (i))) : NN_LD(acc[k] + (i)))
+#elif NN_VEC
+#define NN_VSUM(k, i) NN_LD(acc[k] + (i))
+#endif
+#include "katman.h"
+#elif defined(__wasm_simd128__)
 #include <wasm_simd128.h>
 #if NNUE_THR
 #define NN_VSUM(k, i) ((i) < NNUE_HT ? wasm_i16x8_add(wasm_v128_load(acc[k] + (i)), wasm_v128_load(tacc[k] + (i))) : wasm_v128_load(acc[k] + (i)))
@@ -273,7 +283,7 @@ static int nnue_eval_acc(i16 acc[2][NNUE_H] NN_TPAR, int side, int npieces) {
 // Ağı bayt dizisinden yükler; başarıda 1. "CVN1": int32 H (kova 1, ayna yok); "CVN2": int32 H, int32 kova, int32 ayna;
 // "CVN3": CVN2 + int32 çıkış kovası + int32 aktivasyon; "CVN4": CVN3 + uint8 şah kovası haritası[32]; "CVN5": CVN4 + int32 tehdit sayısı + int32 HT. Derlemedeki NNUE_* ayarlarıyla uyuşmayan ağ reddedilir.
 static int nnue_load(const uint8_t *buf, int len) {
-  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '5') return 0;
+  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '6') return 0;
   int ver = buf[3] - '0';
 #define RD32(o) (int32_t)(buf[o] | (buf[(o) + 1] << 8) | (buf[(o) + 2] << 16) | ((uint32_t)buf[(o) + 3] << 24))
   int h = RD32(4);
@@ -283,8 +293,18 @@ static int nnue_load(const uint8_t *buf, int len) {
   if (ver >= 4) off = 56;
   int thr = 0;
   if (ver >= 5) { if (len < 64) return 0; thr = RD32(56); if (RD32(60) != NNUE_HT) return 0; off = 64; }
+#if NNUE_ACT == 2
+  if (ver != 6 || len < 128 || RD32(64) != NNUE_K1 || RD32(68) != NNUE_K2) return 0;
+  off = 128;
+#else
+  if (ver >= 6) return 0;
+#endif
 #undef RD32
+#if NNUE_ACT == 2
+  int need = off + 2 * (NNUE_IN * NNUE_H + NNUE_H) + (int)KT_BYTES + (int)NN_THR_BYTES;
+#else
   int need = off + 2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + (int)NN_THR_BYTES;
+#endif
   if (thr != NNUE_THR || h != NNUE_H || b != NNUE_BUCKETS || hm != NNUE_HM || ob != NNUE_OUT || act != NNUE_ACT || len < need) return 0;
   if (ver >= 4) {
     if (NNUE_BUCKETS > 1 && !NNUE_HM) return 0;
@@ -302,8 +322,12 @@ static int nnue_load(const uint8_t *buf, int len) {
   for (int i = 0; i < NNUE_IN * NNUE_H; i++, q += 2) NN_W1[i] = (i16)(q[0] | (q[1] << 8));
 #endif
   for (int i = 0; i < NNUE_H; i++, q += 2) NN_B1[i] = (i16)(q[0] | (q[1] << 8));
+#if NNUE_ACT == 2
+  q = kt_load(q);
+#else
   for (int i = 0; i < NNUE_OUT * 2 * NNUE_H; i++, q += 2) NN_W2[i] = (i16)(q[0] | (q[1] << 8));
   for (int k = 0; k < NNUE_OUT; k++, q += 4) NN_B2[k] = (int32_t)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24));
+#endif
 #if NNUE_THR
   nn_wt = (const int8_t *)q;
 #endif
