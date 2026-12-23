@@ -39,6 +39,8 @@ const opt = (k: string, d: string) => { const i = args.indexOf('--' + k); return
 
 // Kabul edilen tempolar: bullet / blitz / rapid / classical (yazışmalı ve "ultraBullet" hayır)
 const SPEEDS = new Set(['bullet', 'blitz', 'rapid', 'classical']);
+// BOT_MIN_BULLET_INC=1: artışı 1 sn'den az bullet davetleri (1+0, ½+0) reddedilir. Varsayılan 0: hepsi kabul.
+export const MIN_BULLET_INC = Number(process.env.BOT_MIN_BULLET_INC ?? 0);
 
 const LOG_TXT = process.env.BOT_LOG_TXT ?? path.join(HERE, 'bot-gunluk.txt');
 const PGN_FILE = process.env.BOT_PGN ?? path.join(HERE, 'bot-oyunlar.pgn');
@@ -173,11 +175,29 @@ export function thinkTime(remainingMs: number, incMs: number, ply: number, overh
 }
 /**
  * Süre planı. "old": tek sınır (thinkTime, arama tam o anda kesilir). "new": yumuşak + sert sınır; yumuşak sınır
- * geçince yeni iterasyona başlanmaz, sert sınır yalnız uzayan son iterasyonu keser (daha çok süre, daha az yarım iterasyon).
+ * BOT_TM ile seçilir (varsayılan tm2: 20 Ara 2026 SPRT 10+0,1 +11,4 ± 7,6, 10+0 +40,6 ± 15,8; BOT_TM=new önceki, BOT_TM=old en eski).
  * BOT_TM ile seçilir (varsayılan new: 6 Ara 2026 UCI maçı 1+0.1, 140 oyun, +159 ± 49 Elo, SPRT KABUL; BOT_TM=old eskisi).
  */
-export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : 'new';
+export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_TM === 'new' ? 'new' : 'tm2';
+/**
+ * "tm2" (aday, BOT_TM=tm2; motor -DTM2=1 ile derlenmiş olmalı): cengine/uci.c time_plan_new (TM2) ile aynı formül.
+ * Yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i, 20.'de ~%3,7, 40.'ta ~%5) + artışın %75'i; motor bunu
+ * her iterasyon sonunda kararlılığa göre 0,4–2,5 kat ölçekler. Artışsız oyunda ufuk 30 + hamle/2; sert sınır yumuşağın
+ * en çok 3 katı ve kalan sürenin en çok %40'ı. Gerekçe: güçlü rakiplere karşı 40. hamlede saatimizin %20'si
+ * kalıyordu (onlarınki %50–70) ve yenilgiler 46. hamleden sonra az saatte geldi (notlar/kayip-rakip-dersleri-2026-12-19.md).
+ */
+export function timePlanTm2(remainingMs: number, incMs: number, ply: number, overheadMs = 300): { soft: number; hard: number } {
+  const avail = Math.max(1, remainingMs - overheadMs);
+  const fm = Math.floor(ply / 2) + 1;
+  let soft = (0.0594 - 0.0492 * Math.exp(-0.0386 * fm)) * avail + 0.75 * incMs;
+  if (incMs <= 0) soft = Math.min(soft, avail / (30 + fm / 2));
+  let hard = Math.min(avail * 0.4, soft * 3);
+  soft = Math.max(10, Math.min(soft, avail * 0.4));
+  hard = Math.max(soft, hard);
+  return { soft: Math.floor(soft), hard: Math.floor(hard) };
+}
 export function timePlan(remainingMs: number, incMs: number, ply: number, overheadMs = 300, mode = TIME_MODE): { soft: number; hard: number } {
+  if (mode === 'tm2') return timePlanTm2(remainingMs, incMs, ply, overheadMs);
   if (mode !== 'new') return { soft: 0, hard: thinkTime(remainingMs, incMs, ply, overheadMs) };
   const movesLeft = Math.max(20, 35 - Math.floor(ply / 5));
   let soft = remainingMs / movesLeft + incMs * 0.8 - overheadMs;
@@ -185,6 +205,10 @@ export function timePlan(remainingMs: number, incMs: number, ply: number, overhe
   soft = Math.max(20, soft);
   const hard = Math.max(30, Math.min(soft * 2.5, remainingMs * 0.25 - overheadMs));
   return { soft: Math.floor(Math.min(soft, hard)), hard: Math.floor(hard) };
+}
+/** Tablo sorgusunun bekleme sınırı: sorgu süresi saatten gider; artışsız ve az saatte daha sıkı. */
+export function tbTimeoutMs(remainingMs: number, incMs: number): number {
+  return Math.round(Math.min(1500, incMs < 1000 && remainingMs < 20_000 ? remainingMs / 40 : remainingMs / 20));
 }
 /** Süre baskısı: rakibin süresi azken (ve bizimki çok fazlayken) beraberliğe razı olma; oyunu uzat. */
 export const CONTEMPT_CP = Number(process.env.BOT_CONTEMPT ?? 40);
@@ -205,6 +229,49 @@ export function contemptFor(myMs: number, oppMs: number, ratingDiff = 0, perHund
   return ratingContempt(ratingDiff, perHundred);
 }
 
+/**
+ * Erken beraberlik: yalnız en az 100 puan güçlü rakibe karşı, 15–30. hamleler arasında, son iki değerlendirmemiz
+ * eşitken (|cp| ≤ 15) beraberlik teklif edilir ve rakibin teklifi kabul edilir. Zayıf ya da denk rakibe karşı hiç.
+ * Dayanak (2026-12-13, bot kayıtlarında 499 oyun): 15–30. hamlede eşit konumda güçlü rakibe karşı puanımız %24
+ * (70 oyun, 3G 28B 39M), denk rakibe %44, zayıfa %69. BOT_EARLY_DRAW=0 kapatır.
+ */
+export const EARLY_DRAW = process.env.BOT_EARLY_DRAW !== '0';
+export const EARLY_DRAW_RULE = { minOppEdge: 100, fromMove: 15, toMove: 30, maxCp: Number(process.env.BOT_EARLY_DRAW_CP ?? 15), evals: 2, maxOffers: 2, offerGapPlies: 10 };
+/** ratingDiff = bizim puanımız − rakibinki; fullMove = oyunun hamle numarası; recentCp = kendi hamlelerimizdeki değerlendirmeler (bizim açımızdan, kitap/tablo hamlesinde null). */
+export function earlyDrawOk(ratingDiff: number, fullMove: number, recentCp: (number | string | null)[], rule = EARLY_DRAW_RULE): boolean {
+  if (!(ratingDiff <= -rule.minOppEdge)) return false;
+  if (fullMove < rule.fromMove || fullMove > rule.toMove) return false;
+  const last = recentCp.slice(-rule.evals);
+  return last.length === rule.evals && last.every((v) => typeof v === 'number' && Math.abs(v) <= rule.maxCp);
+}
+
+/**
+ * Saat beraberliği: saatte gerideyken kazanılamayan oyun sonunda beraberlik teklif edilir / rakibinki kabul edilir.
+ *  (a) Tablo son bakışta "beraberlik" dedi (o zamandan beri taş alınmadı, piyon sürülmedi) ve saatimiz rakibinkinin
+ *      1,2 katını geçmiyor (geçiyorsa rakibin süresini bitirme şansı var: oynamaya devam).
+ *  (b) Tablo yoksa: artış ≤ 0,5 sn, saatimiz < 10 sn ve rakibinkinin %60'ından az, en çok 12 taş, son iki değerlendirme |cp| ≤ 100.
+ * Dayanak: 2026-12-19 FpqTJpXQ (1+0, HalucynekBOT 2874): F+2P – F+P aynı renk filler, tablo beraberlik, biz 7 sn rakip 15 sn;
+ * rakip 10 kez beraberlik teklif etti, hepsi yok sayıldı; 38 hamle daha karıştırıp süreden kaybettik (−28 puan).
+ * BOT_CLOCK_DRAW=0 kapatır.
+ */
+export const CLOCK_DRAW = process.env.BOT_CLOCK_DRAW !== '0';
+export const CLOCK_DRAW_RULE = { tbMaxRatio: 1.2, maxIncMs: 500, maxMyMs: 10_000, maxRatio: 0.6, maxPieces: 12, maxCp: 100, evals: 2, maxOffers: 3, offerGapPlies: 6 };
+export function clockDrawOk(s: { tbDraw: boolean; myMs: number; oppMs: number; incMs: number; pieces: number; recentCp: (number | string | null)[] }, rule = CLOCK_DRAW_RULE): boolean {
+  if (!(s.myMs > 0) || !(s.oppMs > 0)) return false;
+  if (s.tbDraw) return s.myMs <= s.oppMs * rule.tbMaxRatio;
+  if (s.incMs > rule.maxIncMs || s.myMs >= rule.maxMyMs || s.myMs >= s.oppMs * rule.maxRatio || s.pieces > rule.maxPieces) return false;
+  const last = s.recentCp.slice(-rule.evals);
+  return last.length === rule.evals && last.every((v) => typeof v === 'number' && Math.abs(v) <= rule.maxCp);
+}
+/** FEN'deki taş sayısı (şahlar dahil). */
+export const pieceCount = (fen: string): number => fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
+/** Tablonun "beraberlik" dediği konumdan bu yana taş alınmadı / piyon sürülmediyse (yarım hamle sayacı ve taş sayısı) hâlâ geçerli say. */
+export function tbDrawStill(mark: { ply: number; pieces: number } | null, fen: string, ply: number): boolean {
+  if (!mark) return false;
+  const halfmove = Number(fen.split(' ')[4]) || 0;
+  return pieceCount(fen) === mark.pieces && halfmove >= ply - mark.ply;
+}
+
 // ------------------------------------------------------------------ Motor iş parçacığı
 // Her oyun kendi worker'ında (ayrı çekirdekte) düşünür; ana iş parçacığı ağ akışlarına ve diğer oyunlara açık kalır.
 // Aynı dosya worker olarak da çalışır (workerData.role === 'search').
@@ -222,7 +289,8 @@ export function makeSearcher(now?: () => number): Eng {
 }
 /** Oyun başına arama iş parçacığı (Lazy SMP). 2 iş parçacığı 1e karşı +83 Elo (166 oyun, 60 ms). BOT_THREADS ile değişir. */
 export const THREADS = Math.max(1, Math.min(12, Number(process.env.BOT_THREADS ?? 2))); // motor SMP derlemesi en çok 12
-export const engineName = () => (process.env.BOT_JS_ENGINE ? 'JS' : (hasNet() ? 'C/WASM + NNUE' : 'C/WASM') + (THREADS > 1 && smpAvailable() ? `, oyun başına ${THREADS} iş parçacığı` : ''));
+export const engineName = () => (process.env.BOT_JS_ENGINE ? 'JS' : uciEnginePath() ? `C + NNUE, native, ${THREADS} threads per game`
+  : (hasNet() ? 'C/WASM + NNUE' : 'C/WASM') + (THREADS > 1 && smpAvailable() ? `, oyun başına ${THREADS} iş parçacığı` : ''));
 
 // ------------------------------------------------------------------ Sohbet komutları
 // Rakip ya da izleyiciler oyun sohbetine "!komut" yazınca bot kısa bir cevap verir; başka hiçbir zaman yazmaz (selam hariç).
@@ -279,7 +347,7 @@ export function chatReply(text: string, ctx: ChatCtx): string | null {
     return `Eval (from my side): ${txt}${ctx.depth ? `, depth ${ctx.depth}` : ''}.`;
   }
   if (cmd === 'engine' || cmd === 'motor' || cmd === 'info' || cmd === 'name')
-    return `${ctx.version}. Own engine written from scratch in C/WebAssembly (${ctx.engine}), made in Turkey. ${REPO_TEXT}`;
+    return `${ctx.version}. Own engine written from scratch in C (${ctx.engine}), made in Turkey. ${REPO_TEXT}`;
   if (cmd === 'github' || cmd === 'source' || cmd === 'kod') return `Source code: ${REPO_TEXT}`;
   if (cmd === 'contact' || cmd === 'iletisim' || cmd === 'iletişim' || cmd === 'invite')
     return CONTACT ? `Team & tournament invites: message @${CONTACT} on Lichess.` : `Team & tournament invites welcome! ${REPO_TEXT}`;
@@ -331,7 +399,7 @@ if (!isMainThread && (workerData as { role?: string } | null)?.role === 'search'
 }
 
 /** Bir oyunun motoru: worker açılamazsa (ör. paketlenmemiş .ts ile çalışırken) aynı iş parçacığında düşünür (o zaman ponder yok). */
-class GameEngine {
+class GameEngine implements BotEngine {
   private w: Worker | null = null;
   private local: Eng | null = null;
   private seq = 0;
@@ -376,6 +444,154 @@ class GameEngine {
   close(): void { const w = this.w; this.w = null; void w?.terminate(); }
 }
 
+// ------------------------------------------------------------------ Yerel UCI motoru (vezir-uci.exe)
+// WASM motoruyla aynı C kodu, ama yerel derleme (AVX2): aynı sürede daha çok düğüm. Bot klasöründe vezir-uci.exe
+// (ya da vezir-uci) varsa o kullanılır; BOT_UCI=<yol> başka dosya, BOT_UCI=0 WASM'e döner. Her oyun kendi sürecinde.
+// Vezir'e özel go eklentileri (cengine/uci.c): "softtime <ms>" (yumuşak sınır) ve sondaki "excludemoves m1 m2 ...".
+export function uciEnginePath(env = process.env.BOT_UCI, dir = HERE): string | null {
+  if (env === '0') return null;
+  if (env) return existsSync(env) ? env : null;
+  for (const n of ['vezir-uci.exe', 'vezir-uci']) { const p = path.join(dir, n); if (existsSync(p)) return p; }
+  return null;
+}
+const UCI_PATH = process.env.BOT_JS_ENGINE ? null : uciEnginePath();
+/** "info depth .. score cp|mate .. pv .." satırı → derinlik, değerlendirme (WASM'deki gibi mat "M3"), PV. */
+export function parseUciInfo(line: string): { depth: number; cp: number | string; pv: string[] } | null {
+  const t = line.trim().split(/\s+/);
+  if (t[0] !== 'info') return null;
+  const di = t.indexOf('depth'), si = t.indexOf('score'), pi = t.indexOf('pv');
+  if (di < 0 || si < 0 || pi < 0) return null;
+  const v = Number(t[si + 2]);
+  return { depth: Number(t[di + 1]), cp: t[si + 1] === 'mate' ? `M${v}` : v, pv: t.slice(pi + 1) };
+}
+/** UCI "go" satırı (bot isteğinden). */
+export function uciGoLine(q: { ms: number; soft?: number; exclude?: string[] }): string {
+  return `go movetime ${Math.max(1, Math.round(q.ms))}` + (q.soft ? ` softtime ${Math.max(1, Math.round(q.soft))}` : '') +
+    (q.exclude?.length ? ` excludemoves ${q.exclude.join(' ')}` : '');
+}
+interface BotEngine {
+  readonly canPonder: boolean;
+  start(q: Omit<SearchReq, 'id'>): { id: number; done: Promise<SearchRes> };
+  search(q: Omit<SearchReq, 'id'>): Promise<SearchRes>;
+  stopAt(id: number, atMs: number): void;
+  close(): void;
+}
+export class UciGameEngine implements BotEngine {
+  private p: ReturnType<typeof spawn> | null = null;
+  private buf = '';
+  private ready: Promise<void>;
+  private chain: Promise<unknown> = Promise.resolve();
+  private seq = 0;
+  private done = 0; // biten son aramanın numarası
+  private stops = new Map<number, number>(); // henüz başlamamış aramalar için durdurma anı
+  private cur: { id: number; resolve: (r: SearchRes) => void; depth: number; cp: number | string; pv: string[]; timer?: ReturnType<typeof setTimeout> } | null = null;
+  private contempt: number | null = null;
+  private fallback: GameEngine | null = null;
+  private dead = false;
+  constructor(exe: string) {
+    let readyOk: () => void = () => {};
+    this.ready = new Promise<void>((res) => { readyOk = res; });
+    try {
+      const p = spawn(exe, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+      this.p = p;
+      p.stdout!.setEncoding('utf8');
+      p.stdout!.on('data', (d: string) => {
+        this.buf += d;
+        let i;
+        while ((i = this.buf.indexOf('\n')) >= 0) {
+          const line = this.buf.slice(0, i).replace(/\r$/, ''); this.buf = this.buf.slice(i + 1);
+          if (line === 'readyok') readyOk();
+          else this.onLine(line);
+        }
+      });
+      p.on('error', (e) => this.die('yerel motor açılamadı: ' + e.message, readyOk));
+      p.on('exit', (code) => { if (this.p) this.die(`yerel motor kapandı (${code})`, readyOk); });
+      p.stdin!.on('error', () => { /* süreç kapanırken yazma hatası: exit olayı ele alır */ });
+      this.send('uci');
+      this.send(`setoption name Threads value ${THREADS}`);
+      this.send('setoption name Move Overhead value 0'); // bot payı timePlan'de zaten düşüyor
+      this.send('isready');
+    } catch (e) { this.die('yerel motor açılamadı: ' + (e as Error).message, readyOk); }
+  }
+  get canPonder(): boolean { return true; }
+  private send(s: string): void { if (this.p && !this.dead) this.p.stdin!.write(s + '\n'); }
+  private die(msg: string, readyOk: () => void): void {
+    if (this.dead) return;
+    log(msg + '; bu oyun WASM motoruyla sürdürülecek');
+    this.dead = true; this.p = null;
+    readyOk();
+    const c = this.cur; this.cur = null;
+    if (c) { clearTimeout(c.timer); c.resolve({ id: c.id, bestmove: null, depth: 0, cp: 0, pv: [], error: msg }); }
+  }
+  private onLine(line: string): void {
+    const c = this.cur;
+    if (!c) return;
+    if (line.startsWith('bestmove')) {
+      const b = line.split(/\s+/)[1];
+      const best = b && b !== '0000' && b !== '(none)' ? b : null;
+      clearTimeout(c.timer); this.cur = null; this.done = c.id;
+      c.resolve({ id: c.id, bestmove: best, depth: c.depth, cp: c.cp, pv: best && c.pv[0] === best ? c.pv : [] });
+      return;
+    }
+    const info = parseUciInfo(line);
+    if (info) { c.depth = info.depth; c.cp = info.cp; c.pv = info.pv; }
+  }
+  start(q: Omit<SearchReq, 'id'>): { id: number; done: Promise<SearchRes> } {
+    const id = ++this.seq;
+    const done = this.chain.then(() => this.run(id, q));
+    this.chain = done.catch(() => undefined);
+    return { id, done };
+  }
+  private async run(id: number, q: Omit<SearchReq, 'id'>): Promise<SearchRes> {
+    await this.ready;
+    const stopAt = this.stops.get(id); this.stops.delete(id);
+    if (!this.dead && stopAt !== undefined && stopAt <= Date.now() && q.ms >= PONDER_MAX_MS) {
+      this.done = id; // başlamadan iptal edilmiş ponder
+      return { id, bestmove: null, depth: 0, cp: 0, pv: [] };
+    }
+    if (this.dead) {
+      this.fallback ??= new GameEngine();
+      const r = await this.fallback.search(q);
+      return { ...r, id };
+    }
+    const r = await new Promise<SearchRes>((resolve) => {
+      this.cur = { id, resolve, depth: 0, cp: 0, pv: [] };
+      const ct = q.contempt ?? 0;
+      if (ct !== this.contempt) { this.send(`setoption name Contempt value ${ct}`); this.contempt = ct; }
+      this.send(`position fen ${q.fen}${q.moves.length ? ' moves ' + q.moves.join(' ') : ''}`);
+      this.send(uciGoLine(q));
+      if (stopAt !== undefined) this.scheduleStop(stopAt);
+    });
+    if (r.error) { // süreç arama sırasında öldü: aynı isteği WASM ile yeniden dene
+      this.fallback ??= new GameEngine();
+      return { ...(await this.fallback.search(q)), id };
+    }
+    return r;
+  }
+  search(q: Omit<SearchReq, 'id'>): Promise<SearchRes> { return this.start(q).done; }
+  private scheduleStop(atMs: number): void {
+    const c = this.cur;
+    if (!c) return;
+    clearTimeout(c.timer);
+    const d = atMs - Date.now();
+    if (d <= 0) this.send('stop');
+    else c.timer = setTimeout(() => { if (this.cur === c) this.send('stop'); }, d);
+  }
+  /** Süren (ya da sıradaki) bir aramayı en geç `atMs` (Date.now() ölçeğinde) anında bitirir. */
+  stopAt(id: number, atMs: number): void {
+    if (this.dead && this.fallback) return; // WASM'e düşülen aramalar kendi bütçesiyle biter
+    if (this.cur?.id === id) this.scheduleStop(atMs);
+    else if (id > this.done) this.stops.set(id, atMs);
+  }
+  close(): void {
+    const c = this.cur; if (c) clearTimeout(c.timer);
+    const p = this.p; this.p = null; this.dead = true;
+    if (p) { try { p.stdin!.write('quit\n'); } catch { /* yok */ } setTimeout(() => { try { p.kill(); } catch { /* yok */ } }, 2000).unref(); }
+    this.fallback?.close();
+  }
+}
+const makeGameEngine = (): BotEngine => (UCI_PATH ? new UciGameEngine(UCI_PATH) : new GameEngine());
+
 /** Rakibin süresinde düşünme (ponder). BOT_PONDER=0 ile kapatılır. */
 const PONDER = process.env.BOT_PONDER !== '0';
 const PONDER_MAX_MS = 10 * 60_000;
@@ -383,8 +599,10 @@ const PONDER_MAX_MS = 10 * 60_000;
  * Ponder isabetinde bu hamle için ne kadar daha düşünülür: normal bütçeden önceden düşünülen süre düşülür,
  * ama en az bütçenin %20'si (arama zaten derin; kalan süre saate kalır).
  */
-export function ponderHitExtra(budgetMs: number, ponderedMs: number): number {
-  return Math.max(Math.round(budgetMs * 0.2), Math.min(budgetMs, budgetMs - ponderedMs));
+export function ponderHitExtra(budgetMs: number, ponderedMs: number, mode = TIME_MODE): number {
+  // tm2: önceden düşünülen süre tamamen sayılır, en az 30 ms (IronRook PonderKeep: 1+0'da süre kaybı 41 → 0, +7,5 Elo)
+  const floor = mode === 'tm2' ? 30 : Math.round(budgetMs * 0.2);
+  return Math.max(floor, Math.min(budgetMs, budgetMs - ponderedMs));
 }
 let ponderHits = 0, ponderTries = 0;
 
@@ -457,7 +675,7 @@ export function stallAction(s: StallInfo): StallAction {
 
 async function playGame(gameId: string): Promise<void> {
   active.add(gameId);
-  const engine = new GameEngine();
+  const engine = makeGameEngine();
   const seed = Math.floor(Math.random() * 2 ** 31); // her oyunda farklı açılış, oyun içinde sabit
   let myColor: 0 | 1 = 0;
   let startFen = START_FEN;
@@ -466,10 +684,15 @@ async function playGame(gameId: string): Promise<void> {
   let contempt = 0; // süre baskısı (rakibin süresi azken) ya da puan farkı (BOT_RATING_CONTEMPT): beraberlikten kaçın
   let ratingDiff = 0; // bizim puanımız − rakibin puanı (gameFull'dan)
   let lastEval: { cp?: number | string; depth?: number; source?: string } = {};
+  const evalHist: (number | string | null)[] = []; // kendi hamlelerimizdeki değerlendirme (erken beraberlik için)
+  let drawOffers = 0, lastOfferPly = -99, drawAnswered = -1;
+  let clockOffers = 0, lastClockOfferPly = -99;
+  let tbDrawMark: { ply: number; pieces: number } | null = null; // tablonun son "beraberlik" dediği konum (saat beraberliği için)
   let chatReplies = 0, lastChatAt = 0;
   let names = { white: '?', black: '?' };
   // Ağ/işlem kaybı ölçümü: kendi saatimizin hamle başına gerçekten ne kadar düştüğü
-  let overhead = 300, prevRemaining = -1, prevThink = 0, prevInc = 0;
+  // (kayıp = saatin düştüğü − motorun gerçekten düşündüğü süre: ağ gidiş-dönüşü, tablo/açılış sorguları, Lichess gecikmesi)
+  let overhead = 300, prevRemaining = -1, prevSearch = 0, prevInc = 0, prevPly = -1;
   // Rakibin süresinde düşünülen konum: tahmin edilen cevap + o aramanın kimliği
   let ponder: { predicted: string; plyCount: number; startedAt: number; id: number; done: Promise<SearchRes> } | null = null;
   const stopPonder = () => { if (ponder) { engine.stopAt(ponder.id, 0); ponder = null; } };
@@ -532,6 +755,25 @@ async function playGame(gameId: string): Promise<void> {
       oppClockMs = Number(myColor === 0 ? st.btime : st.wtime) || 0;
     }
     oppToMove = pos.turn !== myColor && pos.status().kind === 'ongoing';
+    // Rakip beraberlik teklif ediyorsa: kural uyuyorsa kabul et; uymuyorsa yok say (hamle yapmak teklifi reddeder)
+    const oppOffers = !!(myColor === 0 ? st.bdraw : st.wdraw);
+    if (oppOffers && drawAnswered !== moves.length && pos.status().kind === 'ongoing') {
+      drawAnswered = moves.length;
+      const fenNow = pos.toFen();
+      const fullMove = Number(fenNow.split(' ')[5]) || Math.floor(moves.length / 2) + 1;
+      const myMs = Number(myColor === 0 ? st.wtime : st.btime) || 0, oppMs = Number(myColor === 0 ? st.btime : st.wtime) || 0;
+      const tbDrawNow = tbDrawStill(tbDrawMark, fenNow, moves.length);
+      const early = EARLY_DRAW && earlyDrawOk(ratingDiff, fullMove, evalHist);
+      const byClock = !early && CLOCK_DRAW && clockDrawOk({ tbDraw: tbDrawNow, myMs, oppMs, incMs: Number(myColor === 0 ? st.winc : st.binc) || 0, pieces: pieceCount(fenNow), recentCp: evalHist });
+      if (early || byClock) {
+        const r = await api('POST', `/api/bot/game/${gameId}/draw/yes`);
+        const why = early ? `rakip ${-ratingDiff} puan güçlü` : `${tbDrawNow ? 'tablo: beraberlik' : 'kazanılamayan oyun sonu'}, saatim ${(myMs / 1000).toFixed(1)} sn, rakibin ${(oppMs / 1000).toFixed(1)} sn`;
+        log(`oyun ${gameId}: rakibin beraberlik teklifi kabul edildi (hamle ${fullMove}, ${why}, son değerlendirmeler ${evalHist.slice(-2).join(', ')})${r.ok ? '' : ` ama istek başarısız (HTTP ${r.status})`}`);
+        if (r.ok) return;
+      } else {
+        log(`oyun ${gameId}: rakibin beraberlik teklifi yok sayıldı (hamle ${fullMove})`);
+      }
+    }
     if (pos.turn !== myColor || moves.length === lastPlayedFor) return;
     if (pos.status().kind !== 'ongoing') return;
     lastPlayedFor = moves.length;
@@ -547,11 +789,15 @@ async function playGame(gameId: string): Promise<void> {
         : timeMode ? `rakibin süresi az (${(oppRemaining / 1000).toFixed(0)} sn): beraberlikten kaçınılıyor (contempt ${contempt})`
         : `rakip ${ratingDiff} puan düşük: beraberlikten kaçınılıyor (contempt ${contempt})`}`);
     }
-    if (prevRemaining > 0) {
-      const lost = prevRemaining + prevInc - remaining - prevThink; // düşünme dışı kayıp
+    // Her iki tarafın ilk hamlesinde Lichess saati işletmez ve artış eklemez: o hamleden sonra ölçüm yapılmaz (yoksa artış kadar sahte kayıp)
+    if (prevRemaining > 0 && prevPly >= 2) {
+      // Düşünme dışı kayıp. Eskiden duvar saatiyle (hamle POST'u dönene dek) ölçülüyordu: saat düşüşüyle hep eşit çıkıp
+      // ≈0 ölçülüyor, kayıp alt sınırda (150) takılı kalıyordu; oysa az saatte hamle başına 0,1–0,25 sn arama dışı gidiyordu.
+      const lost = prevRemaining + prevInc - remaining - prevSearch;
       if (lost > -2000 && lost < 10_000) overhead = Math.min(3000, Math.max(150, Math.round(overhead * 0.6 + Math.max(0, lost) * 0.4 + 50)));
     }
     const turnStart = Date.now();
+    let searchMs = 0; // bu hamlede motorun saatimizden düşündüğü süre (kayıp ölçümü için)
     let uci: string | null = null;
     let info = '';
     // Ponder: tahmin tuttuysa süren aramayı kısa sürede bitir; tutmadıysa hemen durdur
@@ -566,6 +812,7 @@ async function playGame(gameId: string): Promise<void> {
         const pondered = Date.now() - p.startedAt;
         engine.stopAt(p.id, Date.now() + ponderHitExtra(budget, pondered));
         const r = await p.done;
+        searchMs = Date.now() - turnStart;
         if (r.bestmove && !r.error) { fromPonder = r; ponderHits++; }
       } else {
         engine.stopAt(p.id, 0);
@@ -586,7 +833,7 @@ async function playGame(gameId: string): Promise<void> {
     // 1) Oyun sonu tablosu (≤7 taş): kesin sonuç bilinen konumda en iyi hamle
     const fenNow = pos.toFen();
     const tb = mateNow ? { uci: mateNow, outcome: 'kazanç' as const, detail: 'mat' }
-      : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, Math.min(1500, remaining / 20), fromPonder?.bestmove, repeats) : null;
+      : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, tbTimeoutMs(remaining, inc), fromPonder?.bestmove, repeats) : null;
     // 2) Açılış: usta oyunları istatistiği, yoksa yerel kitap
     const ex = !tb && !fromPonder && startFen === START_FEN && remaining > 10_000
       ? await explorerMove(moves, myColor === 0, seededRandom(seed + moves.length * 7919), TOKEN, Math.min(1500, remaining / 30), log)
@@ -597,6 +844,8 @@ async function playGame(gameId: string): Promise<void> {
     // (2026-12-05 id4TBrbY: +2 üstünken tablo konumuna girince listedeki ilk beraberlik hamlesi oynanıp berabere kalındı.)
     const tbDraw = !!tb && !mateNow && tb.outcome === 'beraberlik';
     const tbLosing = tbDraw ? (tb!.losing ?? []).filter((u) => legalNow.includes(u)) : [];
+    if (tbDraw) tbDrawMark = { ply: moves.length, pieces: pieceCount(fenNow) };
+    else if (tb) tbDrawMark = null;
     if (tb && !tbDraw && legalNow.includes(tb.uci)) {
       uci = tb.uci;
       info = mateNow ? 'tek hamlede mat' : `oyun sonu tablosu: ${tb.outcome}${tb.detail ? ', ' + tb.detail : ''}`;
@@ -610,9 +859,13 @@ async function playGame(gameId: string): Promise<void> {
     } else if (bp) { uci = bp.uci; info = 'kitap'; }
     else {
       const plan = timePlan(remaining, inc, moves.length, overhead);
+      // Tablo beraberlik diyorsa ve artış yoksa uzun düşünmenin getirisi yok, saati korumak önemli: bütçenin üçte biri
+      if (tbDraw && inc < 1000) { plan.soft = plan.soft ? Math.max(20, Math.floor(plan.soft / 3)) : 0; plan.hard = Math.max(30, Math.floor(plan.hard / 3)); }
       const ms = plan.hard;
       const exclude = tbLosing.length && tbLosing.length < legalNow.length ? tbLosing : undefined;
+      const searchStart = Date.now();
       const out = await engine.search({ fen: startFen, moves, ms, soft: plan.soft, contempt, ...(exclude ? { exclude } : {}) });
+      searchMs += Date.now() - searchStart;
       if (out.error) log(`oyun ${gameId}: motor hatası: ${out.error}`);
       searched = out;
       uci = out.bestmove;
@@ -621,15 +874,27 @@ async function playGame(gameId: string): Promise<void> {
     }
     lastEval = searched ? { cp: searched.cp, depth: searched.depth } : { source: mateNow && uci === mateNow ? 'a mate in one' : tb && uci === tb.uci ? 'the endgame tablebase' : ex && uci === ex ? 'the masters opening explorer' : 'my opening book' };
     if (!uci) return;
+    evalHist.push(searched && !searched.error ? searched.cp : null);
+    // Erken beraberlik teklifi (bkz. earlyDrawOk): hamleyle birlikte gönderilir, oyun başına en çok 2 kez
+    const fullMove = Number(pos.toFen().split(' ')[5]) || Math.floor(moves.length / 2) + 1;
+    const offerEarly = EARLY_DRAW && drawOffers < EARLY_DRAW_RULE.maxOffers && moves.length - lastOfferPly >= EARLY_DRAW_RULE.offerGapPlies
+      && earlyDrawOk(ratingDiff, fullMove, evalHist);
+    // Saat beraberliği teklifi (bkz. clockDrawOk): oyun başına en çok 3 kez, 6 yarım hamle arayla
+    const tbDrawNow = tbDraw || tbDrawStill(tbDrawMark, fenNow, moves.length);
+    const offerClock = !offerEarly && CLOCK_DRAW && clockOffers < CLOCK_DRAW_RULE.maxOffers && moves.length - lastClockOfferPly >= CLOCK_DRAW_RULE.offerGapPlies
+      && clockDrawOk({ tbDraw: tbDrawNow, myMs: remaining, oppMs: oppRemaining, incMs: inc, pieces: pieceCount(fenNow), recentCp: evalHist });
+    const offerDraw = offerEarly || offerClock;
     // Göndermeden önce yasallık denetimi; Lichess reddederse o hamle hariç tutularak hemen yeniden denenir
     const legal = pos.legalMoves().map((m) => moveToUci(m));
     const rejected: string[] = [];
     for (let attempt = 0; attempt < 3 && uci; attempt++) {
       if (!legal.includes(uci)) { log(`oyun ${gameId}: motor yasadışı hamle önerdi (${uci}); yasal bir hamle seçiliyor`); uci = legal.find((u) => !rejected.includes(u)) ?? null; if (!uci) break; }
-      const r = await api('POST', `/api/bot/game/${gameId}/move/${uci}`);
+      const r = await api('POST', `/api/bot/game/${gameId}/move/${uci}${offerDraw ? '?offeringDraw=true' : ''}`);
       if (r.ok) {
+        if (offerEarly) { drawOffers++; lastOfferPly = moves.length; info += `, beraberlik teklif edildi (rakip ${-ratingDiff} puan güçlü)`; }
+        if (offerClock) { clockOffers++; lastClockOfferPly = moves.length; info += `, beraberlik teklif edildi (${tbDrawNow ? 'tablo: beraberlik' : 'kazanılamayan oyun sonu'}, rakibin saati ${(oppRemaining / 1000).toFixed(1)} sn)`; }
         log(`oyun ${gameId}: ${uci} (${info}, saat ${(remaining / 1000).toFixed(1)} sn, kayıp ≈${overhead} ms)`);
-        prevRemaining = remaining; prevInc = inc; prevThink = Date.now() - turnStart;
+        prevRemaining = remaining; prevInc = inc; prevSearch = searchMs; prevPly = moves.length;
         startPonder(moves, uci, searched);
         return;
       }
@@ -700,6 +965,7 @@ async function playGame(gameId: string): Promise<void> {
             myColor = o.white?.id === botId ? 0 : 1;
             const opp = myColor === 0 ? o.black : o.white;
             oppIsBot = !opp || opp.title === 'BOT' || !!opp.aiLevel;
+            if (opp?.title === 'BOT') noteVsBotGame(gameId);
             startFen = !o.initialFen || o.initialFen === 'startpos' ? START_FEN : o.initialFen;
             names = { white: o.white?.name ?? o.white?.id ?? '?', black: o.black?.name ?? o.black?.id ?? '?' };
         const mine = Number((myColor === 0 ? o.white : o.black)?.rating), theirs = Number(opp?.rating);
@@ -771,9 +1037,46 @@ function cancelPending(why: string): void {
   if (p.id) void api('POST', `/api/challenge/${encodeURIComponent(p.id)}/cancel`, undefined, { essential: false }).catch(() => {});
   log(`${p.target} daveti geri çekildi (${why})`);
 }
+// BOT_UNTIL (ör. 2026-12-18T15:10:00+03:00): bu saatten sonra yeni oyun yok; süren oyun bitince bot kapanır.
+const UNTIL_MS = process.env.BOT_UNTIL ? Date.parse(process.env.BOT_UNTIL) : NaN;
+const pastUntil = (now = Date.now()): boolean => Number.isFinite(UNTIL_MS) && now >= UNTIL_MS;
+// ------------------------------------------------------------------ Günlük bot-bot oyun sınırı
+// Son 24 saatte bota karşı en çok BOT_DAILY_BOT_GAMES oyun (varsayılan 100; 0 kapatır). Dolunca botlardan gelen davetler
+// "later" ile reddedilir, kendi davetlerimiz durur; ilk oyunun üstünden 24 saat geçince yer açılır. İnsanlara sınır yok.
+// (Yağız, 18 Ara: Goldfish-Engine gibi; Lichess de onu "100 games against other bots today, please wait until …" diye kesiyordu.)
+// Sayaç dosyada tutulur (bot yeniden açılınca sıfırlanmasın).
+export const DAILY_BOT_GAMES = Number(process.env.BOT_DAILY_BOT_GAMES ?? 100);
+const VSBOT_FILE = process.env.BOT_VSBOT_FILE ?? path.join(HERE, 'bot-botlara-karsi.json');
+const DAY_MS = 86_400_000;
+/** Sınır doluysa yerin açılacağı an (ms), değilse null. starts: bota karşı oyunların başlangıç anları. */
+export function vsBotWaitUntil(starts: number[], now: number, limit = DAILY_BOT_GAMES): number | null {
+  if (!(limit > 0)) return null;
+  const recent = starts.filter((t) => now - t < DAY_MS).sort((a, b) => a - b);
+  return recent.length < limit ? null : recent[recent.length - limit] + DAY_MS;
+}
+let vsBotGames: { id: string; at: number }[] = (() => {
+  try {
+    const j = JSON.parse(readFileSync(VSBOT_FILE, 'utf8'));
+    return Array.isArray(j) ? j.filter((g) => g && typeof g.id === 'string' && Number.isFinite(g.at)) : [];
+  } catch { return []; }
+})();
+const vsBotWait = (now = Date.now()): number | null => vsBotWaitUntil(vsBotGames.map((g) => g.at), now);
+function noteVsBotGame(id: string): void {
+  if (vsBotGames.some((g) => g.id === id)) return; // akış yeniden bağlanınca gameFull yine gelir
+  const now = Date.now();
+  vsBotGames = [...vsBotGames.filter((g) => now - g.at < DAY_MS), { id, at: now }];
+  try { writeFileSync(VSBOT_FILE, JSON.stringify(vsBotGames)); } catch { /* yok say */ }
+  const until = vsBotWait(now);
+  if (until) log(`günlük bot oyunu sınırı doldu (son 24 saatte ${DAILY_BOT_GAMES} oyun): botlardan gelen davetler ${new Date(until).toLocaleString('tr-TR')} saatine kadar reddedilecek, kendi davetlerimiz duruyor`);
+}
+const fmtUntil = (t: number) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
 function declineReason(c: Record<string, any>): string | null {
+  if (pastUntil()) return 'later';
+  if (c.challenger?.title === 'BOT' && vsBotWait()) return 'later';
   if (c.variant?.key !== 'standard') return 'standard';
   if (!SPEEDS.has(c.speed)) return c.speed === 'correspondence' ? 'timeControl' : 'tooFast';
+  if (c.speed === 'bullet' && MIN_BULLET_INC > 0 && (Number(c.timeControl?.increment) || 0) < MIN_BULLET_INC) return 'timeControl';
   if (slotsUsed() >= MAX_GAMES) return 'later';
   return null;
 }
@@ -784,7 +1087,8 @@ async function onEvent(e: Record<string, any>): Promise<void> {
     if (c.challenger?.id === botId) return; // kendi gönderdiğimiz
     const reason = declineReason(c);
     if (reason) {
-      log(`meydan okuma ${c.id} (${c.challenger?.name}, ${c.speed}) reddedildi: ${reason}`);
+      const until = reason === 'later' && c.challenger?.title === 'BOT' ? vsBotWait() : null;
+      log(`meydan okuma ${c.id} (${c.challenger?.name}, ${c.speed}) reddedildi: ${reason}${until ? ` (günlük ${DAILY_BOT_GAMES} bot oyunu doldu, ${fmtUntil(until)}'e kadar)` : ''}`);
       await api('POST', `/api/challenge/${c.id}/decline`, { reason });
     } else {
       // Gelen davet önceliklidir: bekleyen kendi davetimiz varsa geri çekilir (iki oyun aynı anda başlamasın)
@@ -881,7 +1185,14 @@ async function autoTick(): Promise<void> {
 
 async function autoTickInner(): Promise<void> {
   const now = Date.now();
+  if (pastUntil(now)) { if (pending) cancelPending('bitiş saati geldi'); return; }
   if (now < autoPausedUntil || now < pausedUntil) return;
+  const vsBotUntil = vsBotWait(now);
+  if (vsBotUntil) {
+    if (pending) cancelPending('günlük bot oyunu sınırı doldu');
+    if (now - capLoggedAt > 30 * 60_000) { capLoggedAt = now; log(`günlük bot oyunu sınırı dolu (${DAILY_BOT_GAMES}/24 sa): yeni davet ${fmtUntil(vsBotUntil)}'den sonra`); }
+    return;
+  }
   if (slotsUsed(now) >= MAX_GAMES) { if (pending) cancelPending('yer doldu'); return; }
   if (pending && now - pending.at < PENDING_MS) return;
   if (pending) { declinedAt.set(pending.target, now); cancelPending(`${Math.round(PENDING_MS / 1000)} sn cevap gelmedi`); } // cevapsız kaldı
@@ -916,7 +1227,7 @@ async function autoTickInner(): Promise<void> {
     rated: 'true', 'clock.limit': String(Math.round(tc.min * 60)), 'clock.increment': String(tc.inc), variant: 'standard', color: 'random',
   }, { essential: false });
   if (r.status === 429) return; // duraklama api() içinde ayarlandı
-  if (!r.ok) { declinedAt.set(t.id, now); log(`${t.username} davet edilemedi (HTTP ${r.status})`); return; }
+  if (!r.ok) { declinedAt.set(t.id, now); const why = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160); log(`${t.username} davet edilemedi (HTTP ${r.status})${why ? ': ' + why : ''}`); return; }
   autoStreak429 = 0;
   const j = (await r.json().catch(() => ({}))) as { id?: string; challenge?: { id?: string } };
   pending = { id: j.id ?? j.challenge?.id ?? '', target: t.id, at: now };
@@ -1111,6 +1422,12 @@ async function main(): Promise<void> {
     log(r.ok ? `${target} adlı oyuncuya meydan okundu.` : `meydan okuma gönderilemedi: HTTP ${r.status}`);
   }
 
+  if (Number.isFinite(UNTIL_MS)) {
+    log(`bitiş saati: ${new Date(UNTIL_MS).toLocaleString('tr-TR')}; sonra yeni oyun yok, süren oyun bitince bot kapanır`);
+    setInterval(() => {
+      if (pastUntil() && slotsUsed() === 0 && !pending) { log('bitiş saati geldi, oyun yok: bot kapanıyor'); process.exit(0); }
+    }, 20_000).unref();
+  }
   if (AUTO) {
     log(`otomatik eşleşme açık: boştayken puanı yakın botlara puanlı davet, süreler sırayla ${AUTO_TCS.map(tcText).join(', ')} (puanım ≈ ${myRating})`);
     setInterval(() => { void autoTick().catch((e) => log('eşleşme hatası: ' + (e as Error).message)); }, Number(process.env.BOT_AUTO_TICK_MS ?? 15_000));

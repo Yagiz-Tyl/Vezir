@@ -1,0 +1,51 @@
+# Vezir'in GPU ağ eğiticisi (bullet, CUDA) için Windows derlemesi: tools/bullet-egitim → vezir-egit.exe
+# CUDA DLL'leri pakete konmaz; Windows'ta tools/bullet-egitim/cuda-dll-indir.ps1 NVIDIA'dan indirir.
+name: bullet-egitici
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/bullet-egitim/**'
+      - '.github/workflows/bullet-egitici.yml'
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Jimver/cuda-toolkit@v0.2.36
+        id: cuda
+        with:
+          cuda: '12.9.1'
+          method: network
+          sub-packages: '["cudart", "nvrtc", "nvrtc_dev", "cublas", "cublas_dev"]'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Derle
+        working-directory: tools/bullet-egitim
+        shell: pwsh
+        run: |
+          echo "CUDA_PATH=$env:CUDA_PATH"
+          Get-ChildItem "$env:CUDA_PATH\lib\x64" | Select-Object -ExpandProperty Name
+          $env:RUSTFLAGS = "-C target-cpu=x86-64-v3"
+          cargo build --release --features cuda
+          New-Item -ItemType Directory -Force paket | Out-Null
+          Copy-Item target\release\vezir-egit.exe paket\
+          Copy-Item cuda-dll-indir.ps1 paket\
+          Copy-Item dene-karsilastir.ps1 paket\
+          Get-ChildItem paket
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vezir-egit-windows
+          path: tools/bullet-egitim/paket/
+      # main → gpu-egitici; diğer dallar → gpu-egitici-dal (main'in eğiticisi dal denemeleriyle ezilmesin)
+      - name: Surume yukle (gpu-egitici / gpu-egitici-dal)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME -eq 'main') { 'gpu-egitici' } else { 'gpu-egitici-dal' }
+          Compress-Archive -Path tools/bullet-egitim/paket/* -DestinationPath vezir-egit-windows.zip -Force
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --prerelease --title "GPU ag egiticisi (Windows) $tag" --notes "vezir-egit.exe (bullet, CUDA 12.9). CUDA DLL'leri icin cuda-dll-indir.ps1. Dal: $env:GITHUB_REF_NAME" --target $env:GITHUB_SHA }
+          gh release upload $tag vezir-egit-windows.zip --clobber

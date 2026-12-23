@@ -1,0 +1,126 @@
+--- /home/user/vezir/cengine/search.h	2026-12-14 16:46:16.529895635 +0000
++++ search.h	2026-12-14 18:11:01.496484768 +0000
+@@ -124,6 +124,9 @@
+ static int16_t corr_t[2][16384];
+ static U64 keys[2048 + MAX_PLY + 8];
+ #endif
++#if EXP_STATS
++static double st_cut=0, st_cut1=0, st_cutq=0, st_nodes_nm=0, st_ttcut=0, st_rfp=0, st_nmp=0, st_nmp_try=0, st_qs=0, st_evalreq=0, st_lmr_re=0, st_lmr=0;
++#endif
+ static TLS int sp = 0; // keys[0..sp-1]: önceki konumların anahtarları (oyun geçmişi + arama yolu)
+ 
+ static TLS double s_nodes, s_node_limit, s_deadline, s_start;
+@@ -381,11 +384,18 @@
+     if (alpha >= beta) return alpha;
+   }
+   int inCheck = knownCheck >= 0 ? knownCheck : in_check(pos);
++#if !EXP_NOCHK
+   if (inCheck) depth++;
++#elif EXP_NOCHK == 2
++  if (inCheck && depth <= 6) depth++;
++#endif
+   if (depth <= 0 || ply >= MAX_PLY - 8) return quiesce(alpha, beta, ply, 0, inCheck);
+ 
+   int pvNode = beta - alpha > 1;
+   int ttMove = 0;
++#if EXP_STATS
++  st_nodes_nm++;
++#endif
+   TTE *e = &tt[pos->key & (TT_SIZE - 1)];
+   uint32_t k32 = (uint32_t)(pos->key >> 32);
+   int skipM = skip_move[ply];
+@@ -396,6 +406,9 @@
+       int s = e->score;
+       if (s > MATE - MAX_PLY) s -= ply; else if (s < -MATE + MAX_PLY) s += ply;
+       int fl = e->flag;
++#if EXP_STATS
++      if (fl == EXACT || (fl == LOWER && s >= beta) || (fl == UPPER && s <= alpha)) st_ttcut++;
++#endif
+       if (fl == EXACT) return s;
+       if (fl == LOWER && s >= beta) return s;
+       if (fl == UPPER && s <= alpha) return s;
+@@ -421,11 +434,21 @@
+       if (s_stopped) return 0;
+       if (q <= alpha) return q;
+     }
++#if EXP_RFP
++    if (depth <= 10 && staticEval - 85 * (depth - improving) >= beta && iabs(beta) < MATE - 200)
++      return (staticEval + beta) / 2;
++#else
+     if (depth <= 6 && staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth >= beta && iabs(beta) < MATE - 200)
+       return staticEval - (improving ? RFP_MARGIN_IMP : RFP_MARGIN) * depth;
++#endif
+     if (allowNull && depth >= 3 && staticEval >= beta && has_npm(pos, pos->side)) {
++#if EXP_NMP
++      int ex = (staticEval - beta) / 175; if (ex > 3) ex = 3;
++      int R = 4 + depth / 5 + ex;
++#else
+       int ex = (staticEval - beta) / 200; if (ex > 2) ex = 2;
+       int R = 2 + (depth >= 6) + (depth >= 10) + ex;
++#endif
+       make_null(pos, &stk[ply + 1]);
+       push_key(pos);
+       mv_pc[ply + 1] = 0;
+@@ -436,7 +459,11 @@
+     }
+   }
+ 
++#if EXP_IIR
++  if (ttMove == 0 && depth >= 4) depth--;
++#else
+   if (ttMove == 0 && depth >= 5 && !pvNode) depth--;
++#endif
+ 
+   int *moves = mbuf[ply], *scores = sbuf[ply];
+   int n = gen_moves(pos, moves, 0);
+@@ -512,6 +539,12 @@
+     if (badSee && !givesCheck) continue;
+     if (quiet && !pvNode && !inCheck && !givesCheck && depth <= 4 && legal > 1 && bestScore > -MATE + MAX_PLY &&
+         legal > ((3 + depth * depth) >> (improving ? 0 : 1))) continue;
++#if EXP_FUT
++    if (quiet && !pvNode && !inCheck && !givesCheck && depth > 4 && depth <= 7 && legal > 1 && bestScore > -MATE + MAX_PLY &&
++        legal > ((3 + depth * depth) >> (improving ? 0 : 1))) continue;
++    if (quiet && !pvNode && !inCheck && !givesCheck && depth > FUT_DEPTH && depth <= 8 && legal > 1 &&
++        bestScore > -MATE + MAX_PLY && staticEval + 100 + 100 * depth <= alpha) continue;
++#endif
+     if (quiet && !pvNode && !inCheck && !givesCheck && depth <= FUT_DEPTH && legal > 1 &&
+         bestScore > -MATE + MAX_PLY && staticEval + FUT_BASE + FUT_MUL * depth <= alpha) continue;
+     if (!made) make_move_x(pos, child, m, 0);
+@@ -534,6 +567,9 @@
+         if (r > depth - 2) r = depth - 2;
+       }
+       score = -negamax(depth - 1 - r, -alpha - 1, -alpha, ply + 1, 1, givesCheck);
++#if EXP_STATS
++      if (r > 0) { st_lmr++; if (score > alpha) st_lmr_re++; }
++#endif
+       if (score > alpha && r > 0) score = -negamax(depth - 1, -alpha - 1, -alpha, ply + 1, 1, givesCheck);
+       if (score > alpha && score < beta) score = -negamax(depth - 1, -beta, -alpha, ply + 1, 1, givesCheck);
+     }
+@@ -551,6 +587,9 @@
+         for (int k = ply + 1; k < cl; k++) pv_table[base + k] = pv_table[(ply + 1) * MAX_PLY + k];
+         pv_len[ply] = cl;
+         if (score >= beta) {
++#if EXP_STATS
++          st_cut++; if (legal == 1) st_cut1++; if (quiet) st_cutq++;
++#endif
+           if (quiet) {
+             if (killers[ply * 2] != m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; }
+             int bonus = depth * depth; if (bonus > 400) bonus = 400;
+@@ -805,10 +844,17 @@
+   if (smp_threads > 1) smp_finish();
+ #endif
+   sp = base_sp;
++#if EXP_STATS
++  { void stats_print_(void); stats_print_(); }
++#endif
+   if (best) move_uci(best, io_buf); else io_buf[0] = 0;
+   return s_last_depth;
+ }
+ API double cv_nodes(void) { return s_nodes; }
++#if EXP_STATS
++#include <stdio.h>
++void stats_print_(void){ fprintf(stderr, "negamax %.0f ttcut %.3f cut %.0f first %.3f quietcut %.3f lmr %.0f lmr_re %.3f\n", st_nodes_nm, st_ttcut/st_nodes_nm, st_cut, st_cut1/st_cut, st_cutq/st_cut, st_lmr, st_lmr_re/st_lmr); }
++#endif
+ API int cv_eval(void) { return hce_eval(&root_pos); }
+ API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v, root_pos.side) : hce_eval(&root_pos); }
+ API int cv_in_check(void) { return in_check(&root_pos); }

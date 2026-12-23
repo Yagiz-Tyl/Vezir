@@ -11,6 +11,15 @@
 typedef uint64_t U64;
 typedef int16_t i16;
 
+// CORRHIST: ağın benzer konumlardaki yanılgısını aramadan öğrenip durağan değere ekler (search.h corr_get). SPRT KABUL (23 Ara 2026).
+#ifndef CORRHIST
+#define CORRHIST 1
+#endif
+// BUYUK_SAYFA: TT, arama tabloları ve ağ program açılırken ayrılan büyük sayfalı belleğe konur (yalnız uci.c; buyuk-sayfa.h)
+#ifndef BUYUK_SAYFA
+#define BUYUK_SAYFA 0
+#endif
+
 // Çok iş parçacıklı arama (Lazy SMP): -DSMP=1 ile arama durumu iş parçacığına özel olur, TT ortaktır.
 #ifndef SMP
 #define SMP 0
@@ -175,20 +184,124 @@ typedef struct {
   int side, castle, ep, half, full;
   int ksq[2];
   U64 key, pkey;   // tam anahtar, piyon anahtarı
-  Acc acc;         // NNUE akümülatörü (nnue.h)
+#if CORRHIST
+  U64 npk[2];      // renk başına piyon dışı taşların anahtarı (düzeltme geçmişi)
+#endif
+  // Tembel akümülatör: acc_dirty ise acc henüz hesaplanmadı; gerektiğinde acc_par'ın akümülatörüne acc_d farkı
+  // eklenerek hesaplanır (acc_materialize). Yalnız aramada (ebeveyn stk[] içinde yaşarken) kullanılır.
+  const void *acc_par;
+  NnueDelta acc_d;
+  int acc_dirty;
+  Acc acc;         // NNUE akümülatörü (nnue.h); POS_COPY için acc ve sonrası son alanlar olmalı
+#if NNUE_THR
+  struct { i16 v[2][NNUE_HT] __attribute__((aligned(16))); } tacc; // tehdit girdilerinin akümülatörü (tehdit.h)
+#endif
 } Pos;
+#if NNUE_THR
+#include "tehdit.h"
+#endif
+
+// Çocuğun akümülatörü = ebeveynin akümülatörü + fark (tek geçişte; kopyalayıp sonra güncellemek yerine)
+static void nnue_build_persp(i16 *dst, const i16 *src, const NnueDelta *d, int persp, int kc) {
+  if (d->n_add == 1 && d->n_sub == 1) {
+    const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
+    const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
+    for (int i = 0; i < NNUE_H; i++) dst[i] = src[i] + wa[i] - ws[i];
+  } else if (d->n_add == 1 && d->n_sub == 2) {
+    const i16 *wa = NN_W1 + nn_feat(persp, d->add_pc[0], d->add_sq[0], kc) * NNUE_H;
+    const i16 *ws = NN_W1 + nn_feat(persp, d->sub_pc[0], d->sub_sq[0], kc) * NNUE_H;
+    const i16 *ws2 = NN_W1 + nn_feat(persp, d->sub_pc[1], d->sub_sq[1], kc) * NNUE_H;
+    for (int i = 0; i < NNUE_H; i++) dst[i] = src[i] + wa[i] - ws[i] - ws2[i];
+  } else {
+    MEMCPY(dst, src, NNUE_H * sizeof(i16));
+    for (int k = 0; k < d->n_add; k++) acc_add(dst, nn_feat(persp, d->add_pc[k], d->add_sq[k], kc));
+    for (int k = 0; k < d->n_sub; k++) acc_sub(dst, nn_feat(persp, d->sub_pc[k], d->sub_sq[k], kc));
+  }
+}
+#if NN_FINNY
+// Şah kovası / ayna değişince yenileme önbelleği: iş parçacığı başına, her bakış açısı ve (kova, ayna) için son
+// kurulan akümülatör ve o anki taş bitboard'ları. Yeni akümülatör = önbellekteki + (eklenen − çıkan taşlar);
+// int16 toplama sarmalı olduğundan sonuç baştan hesaplamayla bit bit aynıdır.
+typedef struct { i16 acc[NNUE_H] __attribute__((aligned(32))); U64 bb[16]; } NnFinE;
+typedef struct { NnFinE e[2][NNUE_BUCKETS * 2]; int gen; } NnFinny;
+#if SMP
+#ifndef SMP_TD_MAX
+#define SMP_TD_MAX 4
+#endif
+static NnFinny nn_fin_all[SMP_TD_MAX];
+#else
+static NnFinny nn_fin_all[1];
+#endif
+static TLS NnFinny *nn_fin = &nn_fin_all[0];
+#ifdef NN_FINNY_CHECK
+#include <stdio.h>
+#include <stdlib.h>
+static long nn_finny_checks = 0;
+__attribute__((destructor)) static void nn_finny_report(void) { fprintf(stderr, "NN_FINNY_CHECK: %ld yenileme denetlendi\n", nn_finny_checks); }
+#endif
+static void nnue_refresh_cached(i16 *dst, const Pos *q, int persp, int kc) {
+  NnFinny *F = nn_fin;
+  if (F->gen != nn_gen) { // ağ değişti: tüm girdiler boş tahta (yalnız sapma)
+    for (int c = 0; c < 2; c++) for (int k = 0; k < NNUE_BUCKETS * 2; k++) {
+      MEMCPY(F->e[c][k].acc, NN_B1, sizeof NN_B1); MEMSET(F->e[c][k].bb, 0, sizeof F->e[c][k].bb);
+    }
+    F->gen = nn_gen;
+  }
+  NnFinE *e = &F->e[persp][(kc & 0xFFFF) / 768 * 2 + (kc >> 16 ? 1 : 0)];
+  for (int c = 0; c < 2; c++) for (int t = PAWN; t <= KING; t++) {
+    int pc = PC(t, c);
+    U64 o = e->bb[pc], n = q->bb[pc];
+    if (o == n) continue;
+    for (U64 add = n & ~o; add; add &= add - 1) acc_add(e->acc, nn_feat(persp, pc, lsb(add), kc));
+    for (U64 sub = o & ~n; sub; sub &= sub - 1) acc_sub(e->acc, nn_feat(persp, pc, lsb(sub), kc));
+    e->bb[pc] = n;
+  }
+  MEMCPY(dst, e->acc, NNUE_H * sizeof(i16));
+#ifdef NN_FINNY_CHECK // geliştirme denetimi: önbellekli sonuç baştan hesaplamayla aynı mı
+  i16 ref[NNUE_H]; nnue_refresh_persp(ref, q->board, persp, kc);
+  if (memcmp(ref, dst, sizeof ref)) { fprintf(stderr, "NN_FINNY_CHECK: fark\n"); abort(); }
+  nn_finny_checks++;
+#endif
+}
+#else
+#define nnue_refresh_cached(dst, q, persp, kc) nnue_refresh_persp((dst), (q)->board, (persp), (kc))
+#endif
+static void acc_materialize(Pos *q);
+static void nnue_build(Pos *q, const Pos *p, const NnueDelta *d) {
+  if (p->acc_dirty) acc_materialize((Pos *)p);
+#if NNUE_THR
+  ThWork tw; th_prepare(&tw, q, p, d);
+#endif
+  for (int persp = 0; persp < 2; persp++) {
+    int kcn = nn_kctx(persp, q->ksq[persp]);
+    if (kcn != nn_kctx(persp, p->ksq[persp])) nnue_refresh_cached(q->acc.v[persp], q, persp, kcn);
+    else nnue_build_persp(q->acc.v[persp], p->acc.v[persp], d, persp, kcn);
+  }
+#if NNUE_THR
+  th_finish(&tw, q, p);
+#endif
+  q->acc_dirty = 0;
+}
+static void acc_materialize(Pos *q) { if (q->acc_dirty) nnue_build(q, (const Pos *)q->acc_par, &q->acc_d); }
 
 static int CASTLE_MASK[64];
+static inline void tt_prefetch(U64 key); // search.h
+
+#if CORRHIST
+#define NPK_XOR(p, pc, s) ((p)->npk[(pc) >> 3] ^= Z_PC[pc][s])
+#else
+#define NPK_XOR(p, pc, s) ((void)0)
+#endif
 
 static inline void put(Pos *p, int pc, int s) {
   p->board[s] = (uint8_t)pc; p->bb[pc] |= BIT(s); p->occ[pc >> 3] |= BIT(s); p->all |= BIT(s);
   p->key ^= Z_PC[pc][s];
-  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s];
+  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s]; else NPK_XOR(p, pc, s);
 }
 static inline void del(Pos *p, int pc, int s) {
   p->board[s] = 0; p->bb[pc] &= ~BIT(s); p->occ[pc >> 3] &= ~BIT(s); p->all &= ~BIT(s);
   p->key ^= Z_PC[pc][s];
-  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s];
+  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s]; else NPK_XOR(p, pc, s);
 }
 
 static int attacked(const Pos *p, int sq, int by) {
@@ -265,8 +378,9 @@ static int parse_fen(Pos *p, const char *fen) {
 }
 
 // Hamle yapar (kopyala-yap): q = p + hamle. Yasadışıysa 0.
-#define POS_COPY(q, p) MEMCPY((q), (p), nnue_on ? sizeof(Pos) : __builtin_offsetof(Pos, acc))
-static int make_move_x(const Pos *p, Pos *q, int m, int checkLegal) {
+// Akümülatör kopyalanmaz: çocukta ya hemen ebeveyn + farktan kurulur ya da (lazy) gerektiğinde.
+#define POS_COPY(q, p) MEMCPY((q), (p), __builtin_offsetof(Pos, acc))
+static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, int lazy) {
   POS_COPY(q, p);
   int from = M_FROM(m), to = M_TO(m), promo = M_PROMO(m), fl = M_FLAGS(m);
   int us = p->side, them = us ^ 1;
@@ -305,11 +419,17 @@ static int make_move_x(const Pos *p, Pos *q, int m, int checkLegal) {
   if (us == BLACK) q->full++;
   q->side = them;
   q->key ^= Z_SIDE;
-  nnue_update(p, q, &nd, (pc & 7) == KING);
+  if (lazy) tt_prefetch(q->key); // çocuğun tablo girdisi, akümülatör hesaplanırken belleğe gelsin
+  if (nnue_on) {
+    if (lazy) { q->acc_par = p; q->acc_d = nd; q->acc_dirty = 1; }
+    else nnue_build(q, p, &nd);
+  }
   return 1;
 }
-
+static int make_move_x(const Pos *p, Pos *q, int m, int checkLegal) { return make_move_core(p, q, m, checkLegal, 0); }
 static inline int make_move(const Pos *p, Pos *q, int m) { return make_move_x(p, q, m, 1); }
+// Arama içi (ebeveyn stk[] içinde kalır): akümülatör değerlendirme gerekince hesaplanır
+static int make_move_lx(const Pos *p, Pos *q, int m, int checkLegal) { return make_move_core(p, q, m, checkLegal, 1); }
 
 // Kendi şahına açmazlı taşlar
 static U64 pinned_mask(const Pos *p) {
@@ -346,8 +466,10 @@ static int gives_check(const Pos *p, int m) {
 
 static void make_null(const Pos *p, Pos *q) {
   POS_COPY(q, p);
+  if (nnue_on) { q->acc_par = p; q->acc_d.n_add = q->acc_d.n_sub = 0; q->acc_dirty = 1; }
   if (q->ep >= 0) { q->key ^= Z_EP[q->ep & 7]; q->ep = -1; }
   q->side ^= 1; q->key ^= Z_SIDE; q->half++;
+  tt_prefetch(q->key);
 }
 
 // Sözde-yasal hamle üretimi. caps: yalnız almalar + vezir terfileri (sakin arama).

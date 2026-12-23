@@ -5,8 +5,8 @@ Bu klasördeki programlar yalnız Lichess'e bağlanır (bot ve analiz toplama); 
 İlk çalıştırmada Node.js'in resmî taşınabilir sürümü bu klasöre indirilir (SHA-256 ile
 doğrulanır). Sistem kurulumu ve yönetici izni gerekmez.
 
-Motor: C ile yazılmış, WebAssembly'ye derlenmiş Vezir; değerlendirme 512 gizli katmanlı NNUE ağı
-(cv-nnue-512), tam SEE budaması, Lazy SMP (en çok 12 iş parçacığı).
+Motor: C ile yazılmış, WebAssembly'ye derlenmiş Vezir; değerlendirme kendi eğittiğimiz NNUE
+ağıyla yapılır, arama en çok 12 iş parçacığı kullanır (Lazy SMP).
 
 1) Botu-Baslat.bat  — Lichess botu (VezirBOT; eski hesap CLAUDE_BOT-1 yedek)
    • Üç ayar var:

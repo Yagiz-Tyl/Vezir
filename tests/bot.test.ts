@@ -25,10 +25,10 @@ test('bot süre yönetimi: 3+2 oyunda 2 sn gecikmeyle bile 90. hamlede saat 15 s
 
 test('ponder isabetinde ek süre: önceden düşünülen süre düşülür, en az bütçenin %20si', async () => {
   const { ponderHitExtra } = await import('../bot/lichess-bot.ts');
-  assert.equal(ponderHitExtra(1000, 0), 1000);
-  assert.equal(ponderHitExtra(1000, 300), 700);
-  assert.equal(ponderHitExtra(1000, 5000), 200);
-  assert.ok(ponderHitExtra(5000, 4500) >= 1000);
+  assert.equal(ponderHitExtra(1000, 0, 'new'), 1000);
+  assert.equal(ponderHitExtra(1000, 300, 'new'), 700);
+  assert.equal(ponderHitExtra(1000, 5000, 'new'), 200);
+  assert.ok(ponderHitExtra(5000, 4500, 'new') >= 1000);
 });
 
 test('yeni süre planı: yumuşak ≤ sert, sert kalan sürenin %25\'ini aşmaz', async () => {
@@ -121,6 +121,105 @@ test('puan farkına göre contempt: varsayılan kapalı, açıkken farkla orant�
   assert.equal(contemptFor(120_000, 20_000, 163, 10), 40, 'süre baskısı önce gelir');
 });
 
+test('erken beraberlik: yalnız güçlü rakibe karşı, 15–30. hamle, son iki değerlendirme eşit', async () => {
+  const { earlyDrawOk } = await import('../bot/lichess-bot.ts');
+  assert.equal(earlyDrawOk(-150, 20, [5, -10]), true);
+  assert.equal(earlyDrawOk(-99, 20, [5, -10]), false, 'rakip 100 puandan az güçlü');
+  assert.equal(earlyDrawOk(150, 20, [0, 0]), false, 'zayıf rakip');
+  assert.equal(earlyDrawOk(0, 20, [0, 0]), false, 'puan bilinmiyor');
+  assert.equal(earlyDrawOk(-150, 14, [0, 0]), false, '15. hamleden önce');
+  assert.equal(earlyDrawOk(-150, 31, [0, 0]), false, '30. hamleden sonra');
+  assert.equal(earlyDrawOk(-150, 20, [40, 0, 5]), true, 'yalnız son ikisi sayılır');
+  assert.equal(earlyDrawOk(-150, 20, [0, 16]), false, '|cp| 15ten büyük');
+  assert.equal(earlyDrawOk(-150, 20, [0, null]), false, 'kitap/tablo hamlesi');
+  assert.equal(earlyDrawOk(-150, 20, [0, 'M5']), false, 'mat');
+  assert.equal(earlyDrawOk(-150, 20, [0]), false, 'tek değerlendirme yetmez');
+});
+
+test('saat beraberliği: tablo beraberlikte saatte gerideyken, ya da artışsız az saatte kazanılamayan oyun sonunda', async () => {
+  const { clockDrawOk, tbDrawStill, pieceCount, tbTimeoutMs } = await import('../bot/lichess-bot.ts');
+  const base = { tbDraw: false, myMs: 7_000, oppMs: 15_000, incMs: 0, pieces: 7, recentCp: [83, 84] as (number | string | null)[] };
+  // 2026-12-19 FpqTJpXQ: tablo beraberlik, biz 7 sn, rakip 15 sn, değerlendirme +0,8 → kabul edilmeliydi
+  assert.equal(clockDrawOk({ ...base, tbDraw: true }), true);
+  assert.equal(clockDrawOk({ ...base, tbDraw: true, myMs: 30_000, oppMs: 20_000 }), false, 'saatte öndeyiz: rakibin süresini bitirmeye oyna');
+  assert.equal(clockDrawOk({ ...base, tbDraw: true, incMs: 2_000, myMs: 20_000, oppMs: 20_000 }), true, 'artışlı oyunda da tablo beraberliği');
+  // Tablo yok: artışsız, < 10 sn, rakibin %60'ından az, ≤ 12 taş, son iki |cp| ≤ 100
+  assert.equal(clockDrawOk(base), true);
+  assert.equal(clockDrawOk({ ...base, myMs: 11_000, oppMs: 30_000 }), false, '10 sn ve üstü');
+  assert.equal(clockDrawOk({ ...base, oppMs: 10_000 }), false, 'saat farkı küçük');
+  assert.equal(clockDrawOk({ ...base, incMs: 1_000 }), false, 'artış var');
+  assert.equal(clockDrawOk({ ...base, pieces: 13 }), false, 'oyun sonu değil');
+  assert.equal(clockDrawOk({ ...base, recentCp: [83, 150] }), false, 'açık üstünlük');
+  assert.equal(clockDrawOk({ ...base, recentCp: [83, 'M7'] }), false, 'mat görülüyor');
+  assert.equal(clockDrawOk({ ...base, recentCp: [83] }), false, 'tek değerlendirme yetmez');
+  assert.equal(clockDrawOk({ ...base, oppMs: 0 }), false, 'saat bilinmiyor');
+  // Tablo işareti: taş alınmadıkça / piyon sürülmedikçe geçerli
+  assert.equal(pieceCount('8/6B1/K7/P5b1/p1k5/1p6/8/8 w - - 4 70'), 7);
+  const mark = { ply: 130, pieces: 7 };
+  assert.equal(tbDrawStill(mark, '8/6B1/K7/P5b1/p1k5/1p6/8/8 w - - 6 72', 134), true);
+  assert.equal(tbDrawStill(mark, '8/6B1/K7/P5b1/p1k5/1p6/8/8 w - - 1 72', 134), false, 'arada piyon sürüldü');
+  assert.equal(tbDrawStill(mark, '8/6B1/K7/P7/p1k5/1p6/8/8 w - - 0 72', 134), false, 'taş alındı');
+  assert.equal(tbDrawStill(null, '8/8/8/8/8/8/8/K1k5 w - - 9 72', 134), false);
+  // Tablo sorgusu bekleme sınırı
+  assert.equal(tbTimeoutMs(7_000, 0), 175);
+  assert.equal(tbTimeoutMs(60_000, 0), 1500);
+  assert.equal(tbTimeoutMs(7_000, 2_000), 350);
+});
+
+test('günlük bot-bot oyun sınırı: son 24 saatte sınır kadar oyun varsa yer, en eskisinin üstünden 24 saat geçince açılır', async () => {
+  const { vsBotWaitUntil } = await import('../bot/lichess-bot.ts');
+  const H = 3_600_000, now = 100 * H;
+  assert.equal(vsBotWaitUntil([now - 5 * H, now - H], now, 3), null, 'sınırın altında');
+  assert.equal(vsBotWaitUntil([now - 25 * H, now - 5 * H, now - H], now, 3), null, '24 saatten eski sayılmaz');
+  assert.equal(vsBotWaitUntil([now - H, now - 5 * H, now - 2 * H], now, 3), now - 5 * H + 24 * H, 'en eski taze oyun + 24 saat');
+  assert.equal(vsBotWaitUntil([now - 6 * H, now - 5 * H, now - 2 * H, now - H], now, 3), now - 5 * H + 24 * H, 'fazlası varsa sınırı aşan kadar beklenir');
+  assert.equal(vsBotWaitUntil([now - H, now - H, now - H], now, 0), null, '0 kapatır');
+});
+
+test('yerel UCI motoru: info satırı, go satırı ve exe yolu', async () => {
+  const { parseUciInfo, uciGoLine, uciEnginePath } = await import('../bot/lichess-bot.ts');
+  assert.deepEqual(parseUciInfo('info depth 14 score cp -11 nodes 4 time 2 nps 9 pv e7e6 d2d4'), { depth: 14, cp: -11, pv: ['e7e6', 'd2d4'] });
+  assert.deepEqual(parseUciInfo('info depth 9 score mate -3 nodes 1 time 1 nps 1 pv a1a2'), { depth: 9, cp: 'M-3', pv: ['a1a2'] });
+  assert.equal(parseUciInfo('info string merhaba'), null);
+  assert.equal(uciGoLine({ ms: 1234.4 }), 'go movetime 1234');
+  assert.equal(uciGoLine({ ms: 2000, soft: 700, exclude: ['e2e4', 'd2d4'] }), 'go movetime 2000 softtime 700 excludemoves e2e4 d2d4');
+  assert.equal(uciEnginePath('0'), null);
+  assert.equal(uciEnginePath('/yok/boyle/bir/dosya'), null);
+  assert.equal(uciEnginePath(undefined, '/tmp/vezir-bos-klasor-yok'), null);
+});
+
+const UCI_EXE = new URL('../cengine/dist/vezir-uci', import.meta.url).pathname;
+test('yerel UCI motoru: arama, kök dışlama, ponder durdurma (cengine/build-uci.sh derlemesi gerekir)', { skip: !(await import('node:fs')).existsSync(UCI_EXE) }, async () => {
+  const { UciGameEngine } = await import('../bot/lichess-bot.ts');
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const e = new UciGameEngine(UCI_EXE);
+  try {
+    const r = await e.search({ fen: START, moves: ['e2e4'], ms: 400 });
+    assert.ok(r.bestmove && /^[a-h][1-8][a-h][1-8]/.test(r.bestmove), String(r.bestmove));
+    assert.ok(r.depth > 3 && typeof r.cp === 'number');
+    assert.equal(r.pv[0], r.bestmove);
+    const ex = await e.search({ fen: START, moves: ['e2e4'], ms: 300, exclude: [r.bestmove!] });
+    assert.ok(ex.bestmove && ex.bestmove !== r.bestmove, `dışlanan hamle oynanmamalı: ${ex.bestmove}`);
+    // Ponder: çok uzun bütçeyle başlar, stopAt ile erken biter; sıradaki arama ondan sonra çalışır
+    const t0 = Date.now();
+    const p = e.start({ fen: START, moves: [], ms: 10 * 60_000 });
+    const next = e.start({ fen: START, moves: ['d2d4'], ms: 200 });
+    setTimeout(() => e.stopAt(p.id, Date.now() + 100), 200);
+    const pr = await p.done;
+    assert.ok(pr.bestmove, 'ponder sonucu');
+    assert.ok(Date.now() - t0 < 3000, `ponder geç durdu: ${Date.now() - t0} ms`);
+    const nr = await next.done;
+    assert.ok(nr.bestmove && nr.id === next.id);
+    // Başlamadan iptal edilen ponder hemen boş döner
+    const busy = e.start({ fen: START, moves: ['c2c4'], ms: 300 });
+    const q = e.start({ fen: START, moves: ['g1f3'], ms: 10 * 60_000 });
+    e.stopAt(q.id, 0);
+    await busy.done;
+    const qr = await q.done;
+    assert.equal(qr.bestmove, null);
+  } finally { e.close(); }
+});
+
 test('iletişim adı: tek ayardan, geçersiz ad yok sayılır, oyun sonu mesajı 140 karakteri aşmaz', async () => {
   const { contactName, goodbyeText, profileText, greetingText, CONTACT } = await import('../bot/lichess-bot.ts');
   assert.equal(contactName('@VezirDev'), 'VezirDev');
@@ -139,3 +238,19 @@ test('iletişim adı: tek ayardan, geçersiz ad yok sayılır, oyun sonu mesajı
   assert.ok(!/https?:\/\//.test(long), 'sohbette link yok (Lichess siler)');
   assert.ok(profileText('VezirDev').includes('message @VezirDev'));
 });
+
+test('tm2 süre planı: açılışta az, oyun ilerledikçe çok; artışsızda tavan; ponder isabetinde süre tam sayılır', async () => {
+  const { timePlanTm2, ponderHitExtra } = await import('../bot/lichess-bot.ts');
+  const early = timePlanTm2(120_000, 1_000, 2, 150), mid = timePlanTm2(120_000, 1_000, 60, 150);
+  assert.ok(early.soft < mid.soft, `${early.soft} < ${mid.soft}`);
+  assert.ok(early.soft < 120_000 * 0.02 + 1000, 'açılışta kalanın ~%1\'i + artış');
+  for (const [rem, inc, ply] of [[60_000, 0, 10], [60_000, 0, 120], [3_000, 0, 150], [5_000, 1_000, 80], [180_000, 2_000, 40]]) {
+    const q = timePlanTm2(rem, inc, ply, 150);
+    assert.ok(q.soft >= 10 && q.soft <= q.hard, JSON.stringify(q));
+    assert.ok(q.hard <= Math.max(10, (rem - 150) * 0.4) + 1, `sert sınır kalanın %40'ını aşmaz ${JSON.stringify(q)}`);
+    assert.ok(q.hard <= q.soft * 3 + 3);
+  }
+  assert.equal(ponderHitExtra(1000, 5000, 'tm2'), 30);
+  assert.equal(ponderHitExtra(1000, 300, 'tm2'), 700);
+});
+

@@ -1,0 +1,9 @@
+# GitHub dil çubuğu motoru göstersin: testler, yardımcı araçlar ve üretilmiş veri tabloları sayılmaz.
+tests/** linguist-detectable=false
+tools/** linguist-detectable=false
+notlar/** linguist-detectable=false
+bot/fake-*.mjs linguist-detectable=false
+src/engine/pstTuned.ts linguist-generated=true
+cengine/params_rt.h linguist-generated=true
+cengine/params_texel.h linguist-generated=true
+*.nnue binary

@@ -6,8 +6,23 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
+#ifndef BUYUK_SAYFA
+#define BUYUK_SAYFA 1
+#endif
 #include "engine.c"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include "gen/uci-net.h" // uci_net[], uci_net_len (build-uci.sh üretir)
+#if BUYUK_SAYFA
+#include "buyuk-sayfa.h"
+#endif
 
 #define VERSION "Vezir 2026.12"
 #define AUTHOR "Yagiz-Tyl (github.com/Yagiz-Tyl/vezir)"
@@ -39,7 +54,10 @@ static double ponder_budget = 0, ponder_started = 0, ponder_soft = 0, s_start_ma
 
 static void push_line(const char *s) {
   pthread_mutex_lock(&q_mx);
-  if (q_len < QMAX) { queue_[(q_head + q_len) % QMAX] = strdup(s); q_len++; }
+  // Kuyruk doluysa (toplu girişte, ör. dosyadan yüzlerce komut) satır atılmaz, yer açılana dek beklenir;
+  // önceden fazlası sessizce atılıyordu ve sondaki "quit" kaybolunca motor kapanmıyordu.
+  while (q_len >= QMAX) pthread_cond_wait(&q_cv, &q_mx);
+  queue_[(q_head + q_len) % QMAX] = strdup(s); q_len++;
   pthread_cond_broadcast(&q_cv);
   pthread_mutex_unlock(&q_mx);
 }
@@ -47,6 +65,7 @@ static char *pop_line(void) {
   pthread_mutex_lock(&q_mx);
   while (q_len == 0) pthread_cond_wait(&q_cv, &q_mx);
   char *s = queue_[q_head]; q_head = (q_head + 1) % QMAX; q_len--;
+  pthread_cond_broadcast(&q_cv);
   pthread_mutex_unlock(&q_mx);
   return s;
 }
@@ -121,6 +140,27 @@ static double think_time(double remaining, double inc, int ply, int movestogo) {
   if (remaining < 20000) { double t2 = remaining / 40 + inc * 0.5 - opt_overhead; if (t2 < t) t = t2; }
   return t < 10 ? 10 : t;
 }
+#if TM2
+#include <math.h>
+/**
+ * TM2 süre planı (bottaki timePlan "tm2" ile aynı): yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i,
+ * 20.'de ~%3,7, 40.'ta ~%5), arama bunu iterasyon sonunda 0,4–2,5 kat ölçekler (search.h TM2). Artışsız oyunda ufuk
+ * 30 + hamle/2 hamle. Sert sınır yumuşağın en çok 3 katı ve kalan sürenin en çok %40'ı.
+ */
+static void time_plan_new(double remaining, double inc, int ply, int movestogo, double *soft, double *hard) {
+  double avail = remaining - opt_overhead; if (avail < 1) avail = 1;
+  double fm = ply / 2 + 1;
+  double s = (0.0594 - 0.0492 * exp(-0.0386 * fm)) * avail + 0.75 * inc;
+  if (movestogo > 0) { double c = avail / (movestogo + 1) + 0.75 * inc; if (c < s || movestogo <= 2) s = c; }
+  if (inc <= 0) { double c = avail / (30 + fm / 2); if (c < s) s = c; }
+  double h = avail * (movestogo == 1 ? 0.8 : 0.4);
+  if (h > s * 3) h = s * 3; // iterasyon taşmasını sınırla (çarpan en çok 2,5)
+  if (s > avail * 0.4) s = avail * 0.4;
+  if (s < 10) s = 10;
+  if (h < s) h = s;
+  *soft = s; *hard = h;
+}
+#else
 /** Yeni süre planı (bottaki timePlan "new" ile aynı): yumuşak sınır + sert sınır. */
 static void time_plan_new(double remaining, double inc, int ply, int movestogo, double *soft, double *hard) {
   double movesLeft = 35 - ply / 5; if (movesLeft < 20) movesLeft = 20;
@@ -134,6 +174,7 @@ static void time_plan_new(double remaining, double inc, int ply, int movestogo, 
   if (s > h) s = h;
   *soft = s; *hard = h;
 }
+#endif
 
 static double num_after(const char *s, const char *key, double def) {
   size_t n = strlen(key);
@@ -149,13 +190,14 @@ static void go(const char *s) {
   double winc = num_after(s, "winc", 0), binc = num_after(s, "binc", 0);
   int movestogo = (int)num_after(s, "movestogo", 0);
   double movetime = num_after(s, "movetime", -1);
+  double softtime = num_after(s, "softtime", -1); // Vezir'e özel: movetime ile birlikte yumuşak sınır (bot kullanır)
   int depth = (int)num_after(s, "depth", 64);
   double nodes = num_after(s, "nodes", 0);
   int isPonder = strstr(s, " ponder") || !strncmp(s, "go ponder", 9);
   int isInf = strstr(s, "infinite") != 0;
   double rem = white ? wtime : btime, inc = white ? winc : binc;
   double budget, soft = 0;
-  if (movetime > 0) budget = movetime - opt_overhead;
+  if (movetime > 0) { budget = movetime - opt_overhead; if (softtime > 0) soft = softtime - opt_overhead > 1 ? softtime - opt_overhead : 1; }
   else if (rem < 0) budget = 1e18;
   else if (opt_tm_new) time_plan_new(rem, inc, pos_ply, movestogo, &soft, &budget);
   else budget = think_time(rem, inc, pos_ply, movestogo);
@@ -170,7 +212,10 @@ static void go(const char *s) {
   searching = 1;
   pthread_mutex_unlock(&q_mx);
 
+  // Vezir'e özel: "excludemoves m1 m2 ..." (komutun sonunda) kökte aranmayacak hamleler (bot: tabloya göre kaybettirenler, tekrar)
   io_buf[0] = 0;
+  const char *ex = strstr(s, " excludemoves ");
+  if (ex) { strncpy(io_buf, ex + 14, sizeof io_buf - 1); io_buf[sizeof io_buf - 1] = 0; }
   double mt = (isPonder || isInf) ? 1e18 : budget;
   cv_search(mt, depth < 1 ? 1 : depth > 64 ? 64 : depth, nodes, 1);
   char best[16]; strncpy(best, io_buf, sizeof best - 1); best[sizeof best - 1] = 0;
@@ -189,6 +234,60 @@ static void go(const char *s) {
   else out("bestmove %s", best);
 }
 
+// Dosyayı salt okunur eşler: tehdit ağırlıkları yerinde kullanılır ve aynı ağı açan süreçler (maçlarda 10 tane) belleği
+// ve önbelleği paylaşır. Eşleme bilerek kapatılmaz (önceki ağın ağırlıkları hâlâ kullanılıyor olabilir).
+static const uint8_t *map_file(const char *path, int *len) {
+#ifdef _WIN32
+  HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+  if (f == INVALID_HANDLE_VALUE) return 0;
+  LARGE_INTEGER n; HANDLE h = GetFileSizeEx(f, &n) && n.QuadPart > 0 && n.QuadPart < 0x7fffffff ? CreateFileMappingA(f, 0, PAGE_READONLY, 0, 0, 0) : 0;
+  CloseHandle(f);
+  if (!h) return 0;
+  const uint8_t *m = MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0);
+  CloseHandle(h);
+  *len = (int)n.QuadPart;
+  return m;
+#else
+  int f = open(path, O_RDONLY); struct stat st;
+  if (f < 0) return 0;
+  void *m = !fstat(f, &st) && st.st_size > 0 && st.st_size < 0x7fffffff ? mmap(0, (size_t)st.st_size, PROT_READ, MAP_SHARED, f, 0) : MAP_FAILED;
+  close(f);
+  if (m == MAP_FAILED) return 0;
+  *len = (int)st.st_size;
+  return m;
+#endif
+}
+
+#if BUYUK_SAYFA
+static int bs_tt, bs_td, bs_net; // büyük sayfa alınabildi mi (tablo, arama tabloları, ağ)
+#endif
+// Ağı (varsa büyük sayfalı belleğe alarak) yükler
+static int net_yukle(const uint8_t *buf, int len) {
+#if BUYUK_SAYFA
+  buf = bs_ag(buf, len, &bs_net);
+#endif
+  return net_load_from(buf, len);
+}
+
+/** Ağsız (gömülü ağı boş) derlemede exe'nin yanındaki vezir-ag.nnue yüklenir; bot kopyası böyle küçük kalır. */
+static int yandaki_ag(void) {
+  char yol[1100]; int n = 0;
+#ifdef _WIN32
+  DWORD k = GetModuleFileNameA(0, yol, 1024);
+  if (k == 0 || k >= 1024) return 0;
+#else
+  ssize_t k = readlink("/proc/self/exe", yol, 1023);
+  if (k <= 0) return 0;
+#endif
+  yol[k] = 0;
+  char *a = strrchr(yol, '/'), *b = strrchr(yol, '\\');
+  if (b > a) a = b;
+  if (!a) return 0;
+  strcpy(a + 1, "vezir-ag.nnue");
+  const uint8_t *m = map_file(yol, &n);
+  return m && net_yukle(m, n);
+}
+
 static void setoption(const char *s) {
   const char *n = strstr(s, "name "), *v = strstr(s, " value ");
   if (!n) return;
@@ -203,14 +302,25 @@ static void setoption(const char *s) {
   else if (!strcmp(name, "clear hash")) cv_clear();
   else if (!strcmp(name, "timemanager")) opt_tm_new = !strcmp(val, "new");
   else if (!strcmp(name, "contempt")) opt_contempt = atoi(val);
+  else if (!strcmp(name, "evalfile")) { // ağı dosyadan yükle (gizli katman boyu derlemeyle aynı olmalı); boş/<gomulu> = gömülü ağ
+    int n = 0, ext = *val && strcmp(val, "<gomulu>");
+    const uint8_t *m = ext ? map_file(val, &n) : uci_net;
+    if (!ext) n = (int)uci_net_len;
+    if (!m || !net_yukle(m, n)) { net_yukle(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
+    else out("info string ag yuklendi: %s", ext ? val : "<gomulu>");
+  }
   // Hash: tablo boyutu derlemede sabit (TT_BITS); arayüzler gönderdiği için kabul edilir ve yok sayılır
 }
 
 int main(void) {
   setvbuf(stdout, 0, _IOFBF, 1 << 16);
+#if BUYUK_SAYFA
+  tt = bs_ayir(sizeof(TTE) * TT_SIZE, &bs_tt);
+  td_all = bs_ayir(sizeof(ThreadData) * SMP_TD_MAX, &bs_td);
+  td = &td_all[0];
+#endif
   cv_init();
-  memcpy(net_buf, uci_net, uci_net_len);
-  if (!cv_net_load((int)uci_net_len)) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
+  if (!net_yukle(uci_net, (int)uci_net_len) && !yandaki_ag()) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
   native_info = print_info;
   cv_set_threads(1);
   pthread_t rt;
@@ -227,16 +337,26 @@ int main(void) {
       out("option name Clear Hash type button");
       out("option name TimeManager type combo default new var old var new");
       out("option name Contempt type spin default 0 min -200 max 200");
+      out("option name EvalFile type string default <gomulu>");
+#if BUYUK_SAYFA
+      out("info string buyuk sayfa: tablo %s, arama %s, ag %s", bs_tt ? "acik" : "kapali", bs_td ? "acik" : "kapali", bs_net ? "acik" : "kapali");
+#endif
       out("uciok");
     } else if (starts(s, "isready")) out("readyok");
     else if (starts(s, "ucinewgame")) cv_clear();
     else if (starts(s, "position")) set_position(s);
     else if (starts(s, "go")) go(s);
     else if (starts(s, "setoption")) setoption(s);
+    else if (starts(s, "eval")) { // ağın durağan değerlendirmesi (sıradaki taraf, cp), son "position" konumunda
+      if (load_root()) out("info string eval %d", cv_eval_net()); else out("info string gecersiz konum");
+    }
     else if (starts(s, "quit")) { free(s); break; }
     // stop/ponderhit arama dışında gelirse yok sayılır
     free(s);
   }
   fflush(stdout);
+#ifdef PGO_GEN
+  exit(0); // profil dosyası çıkışta yazılır
+#endif
   _Exit(0);
 }
