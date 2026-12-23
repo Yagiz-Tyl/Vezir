@@ -22,13 +22,13 @@ Her yazı için `lichess/<dil>/<yazı>.md` dosyasını aç:
 4. Çizginin altındaki her şeyi gövdeye yapıştır. Tek satırda duran `https://lichess.org/xxxxxxxx` oyun linkleri Lichess'te tahta olarak görünür.
 5. Konular: Chess engine, Chess bot, Software Development. Dil: Türkçe ya da English.
 
-Yazılar bir seri; sırayla (I → V) yayımlamak en iyisi.
+İki blog var: **Vezir'in Divanı** (`tr/`, `en/` → `docs/`, Bölüm I–VI, kapandı) ve **Vezir'in Seferi** (`sefer/tr/`, `sefer/en/` → `docs/sefer/`, VezirBOT ile başlayan yeni blog, kendi Bölüm I'inden). Seferi'nin Lichess metinleri `lichess-sefer/`, kapakları `kapaklar/sNN-*.jpg` (kaynak `kapak-kaynak/kapak-sNN.js`).
 
 ## Yeniden üretme
 
 ```
-node blog/kapak-kaynak/render.js 01 02 03 04 05                 # Türkçe kapaklar
-KAPAK_DIL=en node blog/kapak-kaynak/render.js 01 02 03 04 05    # İngilizce kapaklar
+node blog/kapak-kaynak/render.js 01 02 03 04 05 06 s01                 # Türkçe kapaklar
+KAPAK_DIL=en node blog/kapak-kaynak/render.js 01 02 03 04 05 06 s01    # İngilizce kapaklar
 node blog/site.js                                               # docs/ + lichess/
 ```
 
@@ -40,4 +40,4 @@ GitHub Pages: Settings → Pages → Branch `main`, klasör `/docs` → https://
 
 - Yazılarda ve sitede projenin bir yapay zekâ asistanıyla yapıldığı yazmaz.
 - Her sayı ölçülmüş bir sonuçtan gelir (HANDOFF.md ve `notlar/`). Uydurma sayı yok.
-- Yeni yazı: `tr/06-...md` + `en/06-...md`, yeni kapak `kapak-kaynak/kapak-06.js`.
+- Yeni yazı (Seferi): `sefer/tr/02-...md` + `sefer/en/02-...md`, `seri: 2`, yeni kapak `kapak-kaynak/kapak-s02.js` (adı `s02-...`). Divan kapandı, ona yazı eklenmez.

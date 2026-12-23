@@ -17,7 +17,7 @@ const T = {
     heroTitle: ['Vezir’in', 'Divanı'],
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
     heroCta: 'İlk yazıdan başla',
-    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. İlk seri altı bölümde tamamlandı; yenisi yolda.',
+    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. Bu blog altı bölümde tamamlandı; hikâye yeni blogda, <a href="sefer/index.html">Vezir’in Seferi</a>’nde sürüyor.', ogBase: 'https://yagiz-tyl.github.io/vezir/',
     read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', gameH: 'Bu oyun Lichess’te', gameP: 'Hamle hamle izlemek için tahtaya dokunun.', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
@@ -28,11 +28,20 @@ const T = {
     heroTitle: ['The Vizier’s', 'Divan'],
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
     heroCta: 'Start with the first post',
-    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. The first series is complete in six parts; the next one is on its way.',
+    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. This blog is complete in six parts; the story continues in the new blog, <a href="../sefer/en/index.html">The Vizier’s Campaign</a>.', ogBase: 'https://yagiz-tyl.github.io/vezir/',
     read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', gameH: 'This game is on Lichess', gameP: 'Tap the board to replay it move by move.', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
+};
+// İkinci blog: Vezir'in Seferi (VezirBOT hesabıyla başlayan yeni hikâye). Kaynak blog/sefer/<dil>/, çıktı docs/sefer/.
+const T_SEFER = {
+  tr: { ...T.tr, site: 'Vezir’in Seferi', heroTitle: ['Vezir’in', 'Seferi'], ogBase: 'https://yagiz-tyl.github.io/vezir/sefer/',
+    heroText: 'Vezir’in yeni hesabı VezirBOT ile başlayan hikâye: sıfırdan 2800’e ve ötesine. Her adım yine maçla ölçülmüş hâliyle burada.',
+    listNote: 'Yazılar bir seri, sırayla okunmak için yazıldı. Vezir’in ilk altı bölümü <a href="../index.html">Vezir’in Divanı</a>’nda.' },
+  en: { ...T.en, site: 'The Vizier’s Campaign', heroTitle: ['The Vizier’s', 'Campaign'], ogBase: 'https://yagiz-tyl.github.io/vezir/sefer/',
+    heroText: 'The story that begins with Vezir’s new account, VezirBOT: from zero to 2800 and beyond. Every step measured in games, as before.',
+    listNote: 'The posts are a series, written to be read in order. Vezir’s first six parts are in <a href="../../en/index.html">The Vizier’s Divan</a>.' },
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
@@ -142,8 +151,8 @@ function markdown(src, t) {
 }
 
 // ------------------------------------------------------------------ Yazılar
-function load(lang) {
-  const dir = path.join(__dirname, lang);
+function load(root, lang) {
+  const dir = path.join(root, lang);
   return fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((f) => {
     const raw = fs.readFileSync(path.join(dir, f), 'utf8');
     const m = raw.match(/^---\n([\s\S]*?)\n---\n/);
@@ -203,7 +212,7 @@ function layout({ t, title, desc, body, rel, cls, image }) {
 <meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-${image ? `<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/${image}"><meta name="twitter:card" content="summary_large_image">` : ''}
+${image ? `<meta property="og:image" content="${t.ogBase}assets/kapaklar/${image}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="icon" href="${rel}assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="${rel}assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${rel}assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -347,22 +356,30 @@ ${p.body.trim().replace(/^# .*\n+/, '').replace(/^>>> .*\n\n?/gm, '').replace(/^
 
 // ------------------------------------------------------------------ Üret
 function writeFile(f, s) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); }
-fs.mkdirSync(path.join(DOCS, 'assets', 'kapaklar'), { recursive: true });
-for (const f of fs.readdirSync(path.join(__dirname, 'kapaklar')).filter((f) => f.endsWith('.jpg'))) {
-  const out = path.join(DOCS, 'assets', 'kapaklar', f);
-  execFileSync('convert', [path.join(__dirname, 'kapaklar', f), '-strip', '-quality', '84', '-sampling-factor', '4:2:0', out]);
-}
-writeFile(path.join(DOCS, 'assets', 'favicon.svg'), favicon);
-writeFile(path.join(DOCS, '.nojekyll'), '');
-for (const lang of ['tr', 'en']) {
-  const t = T[lang];
-  if (!fs.existsSync(path.join(__dirname, lang))) continue;
-  const posts = load(lang);
-  if (!posts.length) continue;
-  writeFile(path.join(DOCS, lang === 'tr' ? '' : 'en', 'index.html'), home(t, posts));
-  for (const p of posts) {
-    writeFile(path.join(DOCS, t.postDir, `${p.slug}.html`), post(t, p, posts));
-    writeFile(path.join(__dirname, 'lichess', lang, p.file), lichessPack(t, p));
+/** Bir blogu üret: root/<dil>/*.md → docs (site) + lich/<dil>/ (Lichess metinleri). Kapaklar: covers(f) true olanlar. */
+function build(root, docs, TT, lich, covers) {
+  fs.mkdirSync(path.join(docs, 'assets', 'kapaklar'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(__dirname, 'kapaklar')).filter((f) => f.endsWith('.jpg') && covers(f))) {
+    execFileSync('convert', [path.join(__dirname, 'kapaklar', f), '-strip', '-quality', '84', '-sampling-factor', '4:2:0', path.join(docs, 'assets', 'kapaklar', f)]);
   }
-  console.log(lang, posts.length, 'yazı');
+  writeFile(path.join(docs, 'assets', 'favicon.svg'), favicon);
+  for (const lang of ['tr', 'en']) {
+    const t = TT[lang];
+    if (!fs.existsSync(path.join(root, lang))) continue;
+    const posts = load(root, lang);
+    if (!posts.length) continue;
+    writeFile(path.join(docs, lang === 'tr' ? '' : 'en', 'index.html'), home(t, posts));
+    for (const p of posts) {
+      writeFile(path.join(docs, t.postDir, `${p.slug}.html`), post(t, p, posts));
+      writeFile(path.join(lich, lang, p.file), lichessPack(t, p));
+    }
+    console.log(path.relative(ROOT, docs) || 'docs', lang, posts.length, 'yazı');
+  }
 }
+writeFile(path.join(DOCS, '.nojekyll'), '');
+build(__dirname, DOCS, T, path.join(__dirname, 'lichess'), (f) => !f.startsWith('s'));
+// Yeni blog kendi assets kopyasıyla docs/sefer/ altında (aynı şablonlar, aynı göreli yollar).
+const SEFER = path.join(DOCS, 'sefer');
+fs.cpSync(path.join(DOCS, 'assets', 'fonts'), path.join(SEFER, 'assets', 'fonts'), { recursive: true });
+fs.copyFileSync(path.join(DOCS, 'assets', 'site.css'), path.join(SEFER, 'assets', 'site.css'));
+build(path.join(__dirname, 'sefer'), SEFER, T_SEFER, path.join(__dirname, 'lichess-sefer'), (f) => f.startsWith('s'));

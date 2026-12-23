@@ -72,7 +72,7 @@ Everything in this series happened on Vezir's first bot account. There, its blit
 
 What's next? Long matches against stronger engines made one thing very clear: in the same time, they search 27 to 30 half-moves deep, while Vezir stops at 22. The pasha's head has grown. Now it's his eyes' turn: he needs to see further.
 
-This series ends here. In six parts, Vezir went from a very self-confident random-move machine to a 2500 bot. A new series starts with the new account: how Vezir learns to see further, the climb from zero on the new account, and the 2800 goal. The council isn't breaking up; we're just opening a new ledger.
+This blog ends here. In six parts, Vezir went from a very self-confident random-move machine to a 2500 bot. A new blog starts with the new account: [The Vizier's Campaign](https://yagiz-tyl.github.io/vezir/sefer/en/index.html). That's where I'll tell the climb from zero on the new account, and the 2800 goal. The Divan closes here; the pasha sets out on campaign.
 
 > *The pasha says:* The new ledger's first page is blank. I've already mixed the ink.
 
