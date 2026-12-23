@@ -31,6 +31,7 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 | Hız paketi: büyük bellek sayfaları, tabloyu önceden okuma, profille derleme | önceki sürüme karşı, SPRT, 758 oyun, 8+0,08 | **+40,5 ± 14,0** |
 | Tek iyi hamleyi derinleştirme (tekil uzatma) | önceki sürüme karşı, SPRT, 442 oyun, 10+0,1 | **+68,5 ± 16,7** |
 | Değerlendirme düzeltme tabloları | önceki sürüme karşı, SPRT, 1652 oyun, 8+0,08 | **+15,8 ± 9,2** |
+| İş parçacığı oylaması (hamleyi bütün iş parçacıkları seçer) | önceki sürüme karşı, SPRT, 1086 oyun, 4 iş parçacığı, 4+0,04 | **+22,4 ± 11,4** |
 
 Denenip ölçümde tutmayan fikirler de not edilir (geçmiş budaması, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
 

@@ -26,9 +26,9 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef CORR_ORTAK
 #define CORR_ORTAK 0
 #endif
-// OYLAMA: çok iş parçacıklı aramada hamleyi bütün iş parçacıkları derinlik ve puan ağırlığıyla seçer (varsayılan: yalnız ana)
+// OYLAMA: çok iş parçacıklı aramada hamleyi bütün iş parçacıkları derinlik ve puan ağırlığıyla seçer (kapalıyken yalnız ana)
 #ifndef OYLAMA
-#define OYLAMA 0
+#define OYLAMA 1
 #endif
 #ifndef HISTPRUNE
 #define HISTPRUNE 0

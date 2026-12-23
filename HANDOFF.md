@@ -1,10 +1,11 @@
 # Devir notu (6 Aralık 2026)
 
-> **23 Ara 2026: hız paketi + tek iyi hamle + düzeltme tabloları KABUL, varsayılan.** Hepsi Windows'ta, her biri öncekinin üstüne (`guc-23ara\sonuclar\ozet.txt`):
+> **23 Ara 2026: hız paketi + tek iyi hamle + düzeltme tabloları + iş parçacığı oylaması KABUL, varsayılan.** Hepsi Windows'ta, her biri öncekinin üstüne (`guc-23ara\sonuclar\ozet.txt`):
 > - **Hız paketi** +40,5 ± 14,0 (758 oyun, 8+0,08, SPRT [-3,1]): 2 MB büyük sayfa (`cengine/buyuk-sayfa.h`), tablo girdisini önceden okuma, profille derleme (`PGO=<profil dosyası> cengine/build-uci.sh`). Düğümler aynı; tek başına %7,6, 11 iş parçacığında %10,5 hız. 10 oyun yan yana oynanırken bellek darlığı yüzünden kazanç daha büyük, botta bu kadarını bekleme. Windows'ta "bellekteki sayfaları kilitle" izni gerekir (`tools/buyuk-sayfa/Buyuk-Sayfa-Izni.bat`, bir kez + yeniden başlatma; Yağız yaptı). İzin yoksa motor normal sayfayla çalışır; `uci` cevabında "buyuk sayfa: tablo acik…" yazar.
 > - **Tek iyi hamle uzatması** (SINGULAR, doğru kurulum) +68,5 ± 16,7 (442 oyun, 10+0,1, SPRT [0,5]).
 > - **Düzeltme tabloları** (CORRHIST: piyon, renk başına taş, son iki hamle; sakin aramada da) +15,8 ± 9,2 (1652 oyun, 8+0,08, SPRT [0,5]). Çok iş parçacıklı WASM belleği bu yüzden TT + 192 MB.
-> - **Bot exe'si:** gömülü ağı boş derlenen exe yanındaki `vezir-ag.nnue`'yu yükler (`PGO_AG=<ağ>` ile profil alınır). İş parçacığı oylaması (OYLAMA) ve ortak düzeltme tabloları (CORR_ORTAK) kapalı, ölçümde/sırada. Süreç ve sonraki adımlar: `notlar/guc-adimlari-2026-12-23.md`.
+> - **İş parçacığı oylaması** (OYLAMA: hamleyi bütün iş parçacıkları derinlik ve puan ağırlığıyla seçer) +22,4 ± 11,4 (1086 oyun, 4 iş parçacığı, 4+0,04, SPRT [0,5]).
+> - **Bot exe'si:** gömülü ağı boş derlenen exe yanındaki `vezir-ag.nnue`'yu yükler (`PGO_AG=<ağ>` ile profil alınır). Ortak düzeltme tabloları (CORR_ORTAK) kapalı, ölçüm sırada. Süreç ve sonraki adımlar: `notlar/guc-adimlari-2026-12-23.md`.
 
 > **22 Ara 2026: tehdit girdileri KABUL, varsayılan.** `cengine/nets/cv-nnue-1024kt-leela4.nnue` (CVN5, 43 MB, SHA-256 765425ca…724aa3d7): şah kovalı 1024 ağ + 53.564 "hangi taş neye saldırıyor" girdisi (gizli katmanın ilk 512 nöronuna bağlı), aynı 4 aylık Leela verisi, 160 superbatch (`vezir-egit egit t`, HT=512, ~7 sa). Önceki varsayılan c1024-4ay'a karşı **+47,4 ± 16,4 KABUL** (686 oyun, 233G 140M 313B, 5+0,05, SPRT [0,5]); hız kaybı maçın içinde. Kod `cengine/tehdit.h`. **VezirBOT'a henüz konmadı** (bot kapalı, Yağız "aç" deyince): exe `TT_BITS=25 ARCH=x86-64-v4 cengine/build-uci.sh`, bot açılmadan önce `vezir-uci.exe` yedeklenip değiştirilecek. WASM paketi bu ağla ~56 MB; uygulama için boyu ve hızı ayrıca değerlendirilmeli. Ayrıntı: `notlar/buyuk-ag-plani-2026-12-14.md` §7.
 
