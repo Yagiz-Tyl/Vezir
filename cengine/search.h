@@ -14,7 +14,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 // SE_DBL'yi aşarsa iki kat. Rakipsiz değilse: doğrulama beta'yı geçerse kesilir, ttScore >= beta ise hamle kısaltılır.
 // Doğrulama aramasında budama (razoring, RFP, NMP) kapalıdır; eski sürümde açıktı ve "rakipsiz" durumlar kaçıyordu.
 #ifndef SINGULAR
-#define SINGULAR 0
+#define SINGULAR 1
 #endif
 #ifndef SE_D
 #define SE_D 8

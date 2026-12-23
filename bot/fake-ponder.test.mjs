@@ -72,9 +72,10 @@ const hits = timings.filter((t) => t.kind === 'isabet');
 const miss = timings.filter((t) => t.kind === 'ıska');
 check(illegal === 0, 'hiç yasadışı hamle yok');
 check(hits.length >= 2, `bot rakibin cevabını tahmin etti (${hits.length} isabet)`);
-check(hits.length > 0 && hits.every((t) => t.ms < 600), `isabette hızlı cevap: ${hits.map((t) => t.ms + ' ms').join(', ')} (normal bütçe ≈1200 ms)`);
+check(hits.length > 0 && hits.every((t) => t.ms < 300), `isabette hızlı cevap: ${hits.map((t) => t.ms + ' ms').join(', ')} (normal bütçe ≈1200 ms)`);
 check(/ponder isabeti/.test(out), 'günlükte "ponder isabeti" görünüyor');
-check(miss.length === 1 && miss[0].ms > 700, `ıskada normal düşündü: ${miss.map((t) => t.ms + ' ms').join(', ')}`);
+// Yumuşak süre payı kararlı aramada 0,4 katına iner (TM2): 1200 ms bütçede en az ~480 ms
+check(miss.length === 1 && miss[0].ms > 450, `ıskada normal düşündü: ${miss.map((t) => t.ms + ' ms').join(', ')}`);
 check(!out.includes(TOKEN), 'jeton çıktıda görünmüyor');
 console.log(`${ok}/${n} kontrol geçti`);
 for (const f of ['.test-p.txt', '.test-p.jsonl', '.test-p.pgn']) try { rmSync(path.join(here, f)); } catch {}

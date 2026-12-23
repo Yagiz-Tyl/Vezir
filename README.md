@@ -28,8 +28,11 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 | Aynı 512 ağ, Leela açık verisiyle (1,55 milyar konum, GPU) | kendi verimizle eğitilmiş 512 ağa karşı, SPRT, 686 oyun, 5+0,05 | **+64,0 ± 18,8** |
 | Daha büyük ağ: 1024 gizli nöron, SCReLU, 8 çıkış kovası (aynı Leela verisi) | Leela verili 512 ağa karşı, SPRT, 524 oyun, 5+0,05 | **+85,2 ± 21,1** |
 | Tehdit girdileri (hangi taş neye saldırıyor) | aynı düzenin tehditsiz ağına karşı, SPRT, 686 oyun, 5+0,05 | **+47,4 ± 16,4** |
+| Hız paketi: büyük bellek sayfaları, tabloyu önceden okuma, profille derleme | önceki sürüme karşı, SPRT, 758 oyun, 8+0,08 | **+40,5 ± 14,0** |
+| Tek iyi hamleyi derinleştirme (tekil uzatma) | önceki sürüme karşı, SPRT, 442 oyun, 10+0,1 | **+68,5 ± 16,7** |
+| Değerlendirme düzeltme tabloları | önceki sürüme karşı, SPRT, 1652 oyun, 8+0,08 | **+15,8 ± 9,2** |
 
-Denenip ölçümde tutmayan fikirler de not edilir (düzeltme geçmişi, geçmiş budaması, tekil uzatma, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
+Denenip ölçümde tutmayan fikirler de not edilir (geçmiş budaması, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
 
 ```mermaid
 flowchart LR

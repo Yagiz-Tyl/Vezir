@@ -11,9 +11,9 @@
 typedef uint64_t U64;
 typedef int16_t i16;
 
-// CORRHIST: ağın benzer konumlardaki yanılgısını aramadan öğrenip durağan değere ekler (search.h corr_get). Ölçülmedi, kapalı.
+// CORRHIST: ağın benzer konumlardaki yanılgısını aramadan öğrenip durağan değere ekler (search.h corr_get). SPRT KABUL (23 Ara 2026).
 #ifndef CORRHIST
-#define CORRHIST 0
+#define CORRHIST 1
 #endif
 // BUYUK_SAYFA: TT, arama tabloları ve ağ program açılırken ayrılan büyük sayfalı belleğe konur (yalnız uci.c; buyuk-sayfa.h)
 #ifndef BUYUK_SAYFA
