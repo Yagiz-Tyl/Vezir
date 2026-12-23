@@ -1,0 +1,49 @@
+# Hazır Mac motorunu gerçek Mac'te dener. mac-uci.yml her derlemeden sonra başlatır (başlatan github-actions botu olduğu için
+# makine bulunamadığında kimseye posta gitmez). Motor Mac'te gerçekten çalışmazsa konu (issue) açılır.
+name: Mac UCI denemesi
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Motoru derleyen mac-uci.yml çalışmasının numarası
+        required: true
+      dugum:
+        description: Linux derlemesinin toplam düğümü (cengine/uci-dene.sh)
+        required: true
+permissions:
+  contents: read
+  actions: read
+  issues: write
+jobs:
+  dene:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      DUGUM: ${{ inputs.dugum }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Motoru indir
+        run: |
+          gh run download "$RUN_ID" -n mac-uci
+          ditto -x -k Vezir-UCI-Mac.zip .
+      - name: Dene
+        id: dene
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string
+          codesign -v Vezir-UCI/vezir-uci
+          n=$(cengine/uci-dene.sh Vezir-UCI/vezir-uci)
+          echo "Mac: $n düğüm, Linux: $DUGUM düğüm"
+          [ "$n" = "$DUGUM" ]
+      - name: Hız ve çok iş parçacığı
+        run: |
+          for t in 1 3; do
+            { printf 'setoption name Threads value %s\nposition startpos\ngo movetime 5000\n' "$t"; sleep 7; echo quit; } | Vezir-UCI/vezir-uci | tail -2
+          done | tee hiz.txt
+          [ "$(grep -c '^bestmove [a-h]' hiz.txt)" = 2 ]
+      - name: Çalışmadıysa haber ver
+        if: failure()
+        run: |
+          gh issue create --title "Mac UCI motoru Mac'te çalışmadı (${GITHUB_SHA::7})" \
+            --body "Deneme kaydı: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

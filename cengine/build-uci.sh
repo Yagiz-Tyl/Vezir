@@ -13,8 +13,14 @@ case "$MAGIC" in CVN3|CVN4|CVN5) NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -
 case "$MAGIC" in CVN5) NETDEF="$NETDEF -DNNUE_THR=$(od -An -tu4 -j56 -N4 "$NET" | tr -d ' ') -DNNUE_HT=$(od -An -tu4 -j60 -N4 "$NET" | tr -d ' ')";; esac   # tehdit girdileri
 cd "$(dirname "$0")"
 mkdir -p gen dist
-if [ "$(uname)" = "Darwin" ]; then
-{ echo "static const unsigned char uci_net[] = {"; od -An -v -tu1 "$NET" | awk '{for(i=1;i<=NF;i++) printf "%s,", $i; print ""}'; echo "};"; echo "static const unsigned int uci_net_len = sizeof uci_net;"; } > gen/uci-net.h
+MAC=; if [ "$(uname)" = "Darwin" ] || [ -n "$MAC_CC" ]; then MAC=1; fi
+if [ -n "$MAC" ]; then
+# macOS (Mach-O): simge adları "_" ile başlar; bağlayıcı simgeleri ayrı parçalara bölebildiği için boy sabit yazılır
+cat > gen/uci-net.h <<NETH
+__asm__(".section __TEXT,__const\n.p2align 6\n_uci_net:\n.incbin \"$NET\"\n.text\n");
+extern const unsigned char uci_net[] __attribute__((visibility("hidden")));
+#define uci_net_len $(wc -c < "$NET" | tr -d ' ')u
+NETH
 else
 # Linux/Windows: ağ .incbin ile gömülür (büyük ağlarda C dizisi derlemeyi dakikalara çıkarıyor)
 cat > gen/uci-net.h <<NETH
@@ -28,11 +34,12 @@ extern const unsigned char uci_net[] __attribute__((visibility("hidden"))), uci_
 NETH
 fi
 BASE="-O3 -DSMP=1 -DSMP_TD_MAX=12 -DTT_BITS=${TT_BITS:-24} $NETDEF -fno-strict-aliasing $EXTRA"
-if [ "$(uname)" = "Darwin" ]; then
-  # macOS: Xcode komut satırı araçları (clang) gerekir: xcode-select --install
-  if [ "$(uname -m)" = "arm64" ]; then CPU="${MAC_CPU:--mcpu=native}"; else CPU="${MAC_CPU:--march=native}"; fi
-  clang $BASE $CPU uci.c -o dist/vezir-uci -lpthread -lm
-  echo "dist/vezir-uci (macOS $(uname -m))"
+if [ -n "$MAC" ]; then
+  # Mac'te: Xcode komut satırı araçları (clang) gerekir: xcode-select --install
+  # Linux'tan çapraz: MAC_CC="python3 -m ziglang cc -target aarch64-macos.13.0" MAC_CPU=-mcpu=apple_m1 (pip install ziglang; imzayı zig atar)
+  if [ -n "$MAC_CC" ] || [ "$(uname -m)" = "arm64" ]; then CPU="${MAC_CPU:--mcpu=native}"; else CPU="${MAC_CPU:--march=native}"; fi
+  ${MAC_CC:-clang} $BASE $CPU uci.c -o dist/vezir-uci -lpthread -lm
+  echo "dist/vezir-uci (macOS, ${MAC_CC:-clang})"
   exit 0
 fi
 FLAGS="$BASE -march=${ARCH:-x86-64-v3}"
