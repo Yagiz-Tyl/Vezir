@@ -309,6 +309,16 @@ static void setoption(const char *s) {
     if (!m || !net_yukle(m, n)) { net_yukle(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
     else out("info string ag yuklendi: %s", ext ? val : "<gomulu>");
   }
+#if AYAR
+  else for (const Ayar *a = AYARLAR; a->ad; a++) {
+    char k[64]; int i = 0; for (; a->ad[i]; i++) k[i] = a->ad[i] >= 'A' && a->ad[i] <= 'Z' ? a->ad[i] + 32 : a->ad[i]; k[i] = 0;
+    if (strcmp(name, k)) continue;
+    *a->deger = atoi(val);
+#if LMR2 || BUDA2
+    lmr2_kur();
+#endif
+  }
+#endif
   // Hash: tablo boyutu derlemede sabit (TT_BITS); arayüzler gönderdiği için kabul edilir ve yok sayılır
 }
 
@@ -338,6 +348,9 @@ int main(void) {
       out("option name TimeManager type combo default new var old var new");
       out("option name Contempt type spin default 0 min -200 max 200");
       out("option name EvalFile type string default <gomulu>");
+#if AYAR
+      for (const Ayar *a = AYARLAR; a->ad; a++) out("option name %s type spin default %d min %d max %d", a->ad, *a->deger, a->az, a->cok);
+#endif
 #if BUYUK_SAYFA
       out("info string buyuk sayfa: tablo %s, arama %s, ag %s", bs_tt ? "acik" : "kapali", bs_td ? "acik" : "kapali", bs_net ? "acik" : "kapali");
 #endif

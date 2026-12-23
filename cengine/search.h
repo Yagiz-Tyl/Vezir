@@ -189,6 +189,162 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef SAHSIZ
 #define SAHSIZ 0
 #endif
+// QS2: sakin aramada her sonuç tabloya yazılır (beta kesmeleri dahil, hamlesiyle), tablo hamlesi önce, alma geçmişiyle
+//   sıralama, kazançsız almada futility, üçüncü hamleden sonra dur, şahtan kaçışta mat değilse tek sessiz hamle
+#ifndef QS2
+#define QS2 0
+#endif
+// Adayların sayıları (L2 azaltma 1/1024 yarım hamle; diğerleri santipiyon ya da geçmiş birimi). AYAR=1 derlemesinde UCI seçeneği olur.
+#ifndef Q2_FUT
+#define Q2_FUT 160
+#endif
+#ifndef Q2_MC
+#define Q2_MC 3
+#endif
+#ifndef Q2_SEE
+#define Q2_SEE 0
+#endif
+#ifndef L2_TABAN
+#define L2_TABAN 300
+#endif
+#ifndef L2_BOL
+#define L2_BOL 512
+#endif
+#ifndef L2_IYI
+#define L2_IYI 700
+#endif
+#ifndef L2_KESME
+#define L2_KESME 1400
+#endif
+#ifndef L2_KESME_TT
+#define L2_KESME_TT 700
+#endif
+#ifndef L2_TTALMA
+#define L2_TTALMA 700
+#endif
+#ifndef L2_PV
+#define L2_PV 1024
+#endif
+#ifndef L2_IZ
+#define L2_IZ 800
+#endif
+#ifndef L2_IZ_PUAN
+#define L2_IZ_PUAN 500
+#endif
+#ifndef L2_IZ_DER
+#define L2_IZ_DER 500
+#endif
+#ifndef L2_COCUK
+#define L2_COCUK 900
+#endif
+#ifndef L2_SAH
+#define L2_SAH 900
+#endif
+#ifndef L2_KATIL
+#define L2_KATIL 800
+#endif
+#ifndef L2_ALMA
+#define L2_ALMA 700
+#endif
+#ifndef L2_DUZ
+#define L2_DUZ 16
+#endif
+#ifndef L2_DERIN
+#define L2_DERIN 50
+#endif
+#ifndef L2_SIG
+#define L2_SIG 9
+#endif
+#ifndef B2_FUT_D
+#define B2_FUT_D 9
+#endif
+#ifndef B2_FUT
+#define B2_FUT 100
+#endif
+#ifndef B2_FUT_M
+#define B2_FUT_M 95
+#endif
+#ifndef B2_FUT_G
+#define B2_FUT_G 200   // geçmişin 1/B2_FUT_G'si cp
+#endif
+#ifndef B2_GEC_D
+#define B2_GEC_D 4
+#endif
+#ifndef B2_GEC
+#define B2_GEC 3500
+#endif
+#ifndef B2_SEE_Q
+#define B2_SEE_Q 28
+#endif
+#ifndef B2_SEE_C
+#define B2_SEE_C 100
+#endif
+#ifndef B2_AFUT
+#define B2_AFUT 220
+#endif
+#ifndef B2_AFUT_M
+#define B2_AFUT_M 180
+#endif
+#ifndef K2_RAZ
+#define K2_RAZ 300
+#endif
+#ifndef K2_RAZ_M
+#define K2_RAZ_M 220
+#endif
+#ifndef K2_RFP_D
+#define K2_RFP_D 9
+#endif
+#ifndef K2_RFP
+#define K2_RFP 80
+#endif
+#ifndef K2_RFP_IYI
+#define K2_RFP_IYI 60
+#endif
+#ifndef K2_NMP
+#define K2_NMP 120
+#endif
+#ifndef K2_NMP_M
+#define K2_NMP_M 12
+#endif
+#ifndef K2_NMP_R
+#define K2_NMP_R 4
+#endif
+#ifndef K2_NMP_BOL
+#define K2_NMP_BOL 4
+#endif
+#ifndef PC_PAY
+#define PC_PAY 190
+#endif
+#ifndef PC_IYI
+#define PC_IYI 60
+#endif
+#ifndef PC_D
+#define PC_D 5
+#endif
+#ifndef GB_R
+#define GB_R 3
+#endif
+#ifndef GB_PAY
+#define GB_PAY 170
+#endif
+#ifndef G2_BONUS
+#define G2_BONUS 17
+#endif
+#ifndef G2_BONUS_MAX
+#define G2_BONUS_MAX 220
+#endif
+#ifndef G2_ONCEKI
+#define G2_ONCEKI 10
+#endif
+#ifndef G2_FARK
+#define G2_FARK 1
+#endif
+#ifndef AYAR
+#define AYAR 0
+#endif
+#if AYAR
+#include "ayar.h"
+#endif
 #define CUTN (LMR2 || BUDA2 || KES2 || PROBCUT || SE2 || TT_KORU)
 #if CUTN
 #define CUTP , int cutNode
@@ -603,6 +759,91 @@ static void corr_update(const Pos *p, i16 *cont, int fark, int depth) {
 #endif
 static inline void push_key(const Pos *p) { keys[sp++] = p->key; }
 
+#if QS2
+static void qs_yaz(const Pos *pos, int ply, int puan, int tur, int hamle, int eval) {
+  int h; TTE *e = tt_probe(pos->key, &h);
+  if (h ? e->depth > 0 && e->pad == tt_gen : !TT_KUME && e->depth > 0 && e->pad == tt_gen) return;
+  if (puan > MATE - MAX_PLY) puan += ply; else if (puan < -MATE + MAX_PLY) puan -= ply;
+  if (hamle || !h) e->move = hamle;
+  e->flag = (uint8_t)((TT_PV && h ? e->flag & 4 : 0) | tur);
+  e->key = (uint32_t)(pos->key >> 32); e->score = (i16)puan; e->depth = 0; e->pad = tt_gen;
+  e->eval = (i16)(eval == -INF ? NO_EVAL : eval);
+}
+static inline int qs_orta(int s, int beta) { return iabs(s) < MATE - MAX_PLY && iabs(beta) < MATE - MAX_PLY ? (s + beta) / 2 : s; }
+static int quiesce(int alpha, int beta, int ply, int qd, int known) {
+  if (((long long)(++s_nodes) & 1023) == 0) check_time();
+  if (s_stopped) return 0;
+  Pos *pos = &stk[ply];
+  if (ply >= MAX_PLY - 2) return evaluate(pos);
+  int inCheck = qd < 6 && (known >= 0 ? known == 1 : in_check(pos));
+  int hit; TTE *e = tt_probe(pos->key, &hit);
+  int ttm = hit ? e->move : 0, te = hit ? e->eval : NO_EVAL, ts = 0, tf = -1;
+  if (hit) {
+    ts = e->score; tf = TT_FL(e);
+    if (ts > MATE - MAX_PLY) ts -= ply; else if (ts < -MATE + MAX_PLY) ts += ply;
+    if (beta - alpha == 1 && (tf == EXACT || (tf == LOWER && ts >= beta) || (tf == UPPER && ts <= alpha))) return ts;
+  }
+  int alfa0 = alpha, best = -INF, ham = -INF, stand = -INF;
+  if (!inCheck) {
+    ham = stand = te != NO_EVAL ? te : eval_cached(pos);
+#if CORRHIST
+    stand = clamp_eval(stand + corr_get(pos, 0));
+#endif
+    // Tablodaki sınır durağan değerden daha iyi bir tahmin olabilir
+    if (hit && iabs(ts) < MATE - MAX_PLY && (tf == EXACT || (tf == LOWER && ts > stand) || (tf == UPPER && ts < stand))) stand = ts;
+    if (stand >= beta) { stand = qs_orta(stand, beta); if (!hit) qs_yaz(pos, ply, stand, LOWER, 0, ham); return stand; }
+    if (stand > alpha) alpha = stand;
+    best = stand;
+  }
+  int *moves = mbuf[ply], *scores = sbuf[ply];
+  int n = gen_moves(pos, moves, !inCheck);
+  const uint8_t *b = pos->board;
+  for (int i = 0; i < n; i++) {
+    int m = moves[i], fl = M_FLAGS(m);
+    if (m == ttm) scores[i] = 1 << 28;
+    else if (fl & F_CAP) scores[i] = (1 << 24) + ((fl & F_EP) ? PAWN : (b[M_TO(m)] & 7)) * 16384 - (b[M_FROM(m)] & 7) * 64 + caphist[cap_index(pos, m)] + (M_PROMO(m) ? 1 << 18 : 0);
+    else scores[i] = M_PROMO(m) == QUEEN ? (1 << 24) : history_t[hist_index(pos, m)];
+  }
+  int legal = 0, enIyi = 0, sessiz = 0;
+  U64 qpinned = (qd < 6 && !inCheck && n > 1) ? pinned_mask(pos) : ~0ULL;
+  for (int i = 0; i < n; i++) {
+    int bi = i;
+    for (int j = i + 1; j < n; j++) if (scores[j] > scores[bi]) bi = j;
+    if (bi != i) { int t = moves[i]; moves[i] = moves[bi]; moves[bi] = t; t = scores[i]; scores[i] = scores[bi]; scores[bi] = t; }
+    int m = moves[i], fl = M_FLAGS(m), promo = M_PROMO(m), from = M_FROM(m);
+    if (best > -MATE + MAX_PLY) {
+      if (inCheck) {
+        if (!(fl & F_CAP) && !promo && sessiz) continue;
+      } else {
+        int victim = (fl & F_EP) ? PAWN : (b[M_TO(m)] & 7);
+        if (!promo && i > 0 && legal >= Q2_MC) break;
+        if (!promo) {
+          int f = stand + Q2_FUT + SEE_VAL[victim];
+          if (f <= alpha) { if (f > best) best = f; continue; }
+          if (stand + Q2_FUT <= alpha && see(pos, m) < 1) { if (stand + Q2_FUT > best) best = stand + Q2_FUT; continue; }
+        }
+        if ((promo || victim < (b[from] & 7)) && see(pos, m) < Q2_SEE) continue;
+      }
+    }
+    if (!make_move_lx(pos, &stk[ply + 1], m, inCheck || (b[from] & 7) == KING || (fl & F_EP) || (qpinned & BIT(from)))) continue;
+    legal++;
+    if (!(fl & F_CAP) && !promo) sessiz++;
+    push_key(pos);
+    int gk = qd + 1 < 6 ? in_check(&stk[ply + 1]) : -1;
+    int s = -quiesce(-beta, -alpha, ply + 1, qd + 1, gk);
+    sp--;
+    if (s_stopped) return 0;
+    if (s > best) {
+      best = s;
+      if (s > alpha) { alpha = s; enIyi = m; if (s >= beta) break; }
+    }
+  }
+  if (inCheck && legal == 0) return -MATE + ply;
+  if (best >= beta) best = qs_orta(best, beta);
+  qs_yaz(pos, ply, best, best >= beta ? LOWER : best > alfa0 && beta - alfa0 > 1 ? EXACT : UPPER, enIyi, ham);
+  return best;
+}
+#else
 static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   if (((long long)(++s_nodes) & 1023) == 0) check_time();
   if (s_stopped) return 0;
@@ -689,13 +930,15 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   if (e->depth <= 0 || e->pad != tt_gen) {
     int st = res;
     if (st > MATE - MAX_PLY) st += ply; else if (st < -MATE + MAX_PLY) st -= ply;
+    int iz = TT_PV && qHit && e->depth >= 0 && e->key == k32 ? e->flag & 4 : 0;
     if (e->depth < 0 || e->key != k32) e->move = 0;
     e->key = k32; e->score = (i16)st; e->depth = 0; e->pad = tt_gen;
-    e->flag = (uint8_t)((TT_PV && qHit && e->key == k32 ? e->flag & 4 : 0) | (res <= alphaStart ? UPPER : res >= beta ? LOWER : EXACT));
+    e->flag = (uint8_t)(iz | (res <= alphaStart ? UPPER : res >= beta ? LOWER : EXACT));
     e->eval = (i16)(rawStand == -INF ? NO_EVAL : rawStand);
   }
   return res;
 }
+#endif
 
 static inline int has_npm(const Pos *p, int c) {
   return (p->bb[PC(KNIGHT, c)] | p->bb[PC(BISHOP, c)] | p->bb[PC(ROOK, c)] | p->bb[PC(QUEEN, c)]) != 0;
@@ -706,57 +949,6 @@ static int in_list(const int *l, int n, int m) { for (int i = 0; i < n; i++) if 
 #if LMR2 || BUDA2
 // ln(derinlik)·ln(sıra) tabanlı azaltma, 1/1024 yarım hamle (cv_init kurar)
 static int LMR2_T[64][64];
-#ifndef L2_TABAN
-#define L2_TABAN 300
-#endif
-#ifndef L2_BOL
-#define L2_BOL 512
-#endif
-#ifndef L2_IYI
-#define L2_IYI 700
-#endif
-#ifndef L2_KESME
-#define L2_KESME 1400
-#endif
-#ifndef L2_KESME_TT
-#define L2_KESME_TT 700
-#endif
-#ifndef L2_TTALMA
-#define L2_TTALMA 700
-#endif
-#ifndef L2_PV
-#define L2_PV 1024
-#endif
-#ifndef L2_IZ
-#define L2_IZ 800
-#endif
-#ifndef L2_IZ_PUAN
-#define L2_IZ_PUAN 500
-#endif
-#ifndef L2_IZ_DER
-#define L2_IZ_DER 500
-#endif
-#ifndef L2_COCUK
-#define L2_COCUK 900
-#endif
-#ifndef L2_SAH
-#define L2_SAH 900
-#endif
-#ifndef L2_KATIL
-#define L2_KATIL 800
-#endif
-#ifndef L2_ALMA
-#define L2_ALMA 700
-#endif
-#ifndef L2_DUZ
-#define L2_DUZ 16
-#endif
-#ifndef L2_DERIN
-#define L2_DERIN 50
-#endif
-#ifndef L2_SIG
-#define L2_SIG 9
-#endif
 // 2^-24 duyarlıklı ln (libm yok): x = m·2^e, ln x = e·ln2 + 2·atanh((m−1)/(m+1))
 static double ln_yak(int x) {
   double m = x; int e = 0;
@@ -769,104 +961,14 @@ static void lmr2_kur(void) {
   for (int d = 1; d < 64; d++) for (int m = 1; m < 64; m++) LMR2_T[d][m] = (int)(L2_TABAN + ln_yak(d) * ln_yak(m) * L2_BOL);
 }
 #endif
-#if BUDA2
-#ifndef B2_FUT_D
-#define B2_FUT_D 9
-#endif
-#ifndef B2_FUT
-#define B2_FUT 100
-#endif
-#ifndef B2_FUT_M
-#define B2_FUT_M 95
-#endif
-#ifndef B2_FUT_G
-#define B2_FUT_G 200   // geçmişin 1/B2_FUT_G'si cp
-#endif
-#ifndef B2_GEC_D
-#define B2_GEC_D 4
-#endif
-#ifndef B2_GEC
-#define B2_GEC 3500
-#endif
-#ifndef B2_SEE_Q
-#define B2_SEE_Q 28
-#endif
-#ifndef B2_SEE_C
-#define B2_SEE_C 100
-#endif
-#ifndef B2_AFUT
-#define B2_AFUT 220
-#endif
-#ifndef B2_AFUT_M
-#define B2_AFUT_M 180
-#endif
-#endif
 #if KES2
-#ifndef K2_RAZ
-#define K2_RAZ 300
-#endif
-#ifndef K2_RAZ_M
-#define K2_RAZ_M 220
-#endif
-#ifndef K2_RFP_D
-#define K2_RFP_D 9
-#endif
-#ifndef K2_RFP
-#define K2_RFP 80
-#endif
-#ifndef K2_RFP_IYI
-#define K2_RFP_IYI 60
-#endif
-#ifndef K2_NMP
-#define K2_NMP 120
-#endif
-#ifndef K2_NMP_M
-#define K2_NMP_M 12
-#endif
-#ifndef K2_NMP_R
-#define K2_NMP_R 4
-#endif
-#ifndef K2_NMP_BOL
-#define K2_NMP_BOL 4
-#endif
 static TLS int nmp_enaz = 0; // doğrulama araması sürerken boş hamle ancak bu derinlikten (ply) sonra
-#endif
-#if PROBCUT
-#ifndef PC_PAY
-#define PC_PAY 190
-#endif
-#ifndef PC_IYI
-#define PC_IYI 60
-#endif
-#ifndef PC_D
-#define PC_D 5
-#endif
-#endif
-#if GERIBAK
-#ifndef GB_R
-#define GB_R 3
-#endif
-#ifndef GB_PAY
-#define GB_PAY 170
-#endif
 #endif
 #if LMR2 || BUDA2 || GERIBAK || KES2
 static TLS int kesme_say[MAX_PLY + 12]; // bu düğümün çocuklarında kaç kez beta aşıldı
 static TLS int azalt_st[MAX_PLY + 12];  // bu düğüme inerken uygulanan azaltma (yarım hamle)
 #endif
 #if GEC2
-#ifndef G2_BONUS
-#define G2_BONUS 17
-#endif
-#ifndef G2_BONUS_MAX
-#define G2_BONUS_MAX 220
-#endif
-#ifndef G2_ONCEKI
-#define G2_ONCEKI 10
-#endif
-#ifndef G2_FARK
-#define G2_FARK 1
-#endif
 static TLS int onc_h[MAX_PLY + 12], onc_c[MAX_PLY + 12], onc_p[MAX_PLY + 12]; // bu düğüme gelen sessiz hamlenin geçmiş girdileri (-1: yok)
 #endif
 
