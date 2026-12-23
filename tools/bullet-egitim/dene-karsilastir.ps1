@@ -2,6 +2,7 @@
 # değer aynı mı? Bir kontrol noktası (checkpoints\<Ad>-<Kayit>) motorun ağına çevrilir, veriden örnek konumlar alınır,
 # iki taraf karşılaştırılır. Eğitim sürerken de çalıştırılabilir (GPU'yu kısa süre paylaşır).
 #   powershell -ExecutionPolicy Bypass -File dene-karsilastir.ps1 -Ad c1536 -Kayit 10 -Veri veri\x.binpack -Motor vezir-uci-c1536.exe -H 1536
+# -Kayit 0 (yalnız t ve k): eğitilmemiş rastgele ağla denetim, uzun eğitimden önce birkaç saniyede.
 # Motor exe'si o ağın boyutlarıyla (H, kova sayısı) derlenmiş olmalı; ağ EvalFile ile verilir.
 param(
   [Parameter(Mandatory = $true)][string]$Ad,
@@ -21,9 +22,9 @@ $fenler = @(Get-Content $fenDosya)
 if ($fenler.Count -eq 0) { throw "veriden örnek konum alınamadı" }
 
 $env:H = "$H"; if ($HT -gt 0) { $env:HT = "$HT" }; $env:DENE = $fenDosya; $env:DENE_KAYIT = "$Kayit"
-try { $egiticiDeger = @(& $Egitici egit $Mimari $Ad 1 $Veri | Where-Object { $_ -match "`t" }) }
+try { $egiticiDeger = @(& $Egitici egit $Mimari $Ad ([math]::Min($Kayit, 1)) $Veri | Where-Object { $_ -match "`t" }) }
 finally { Remove-Item Env:DENE, Env:DENE_KAYIT -ErrorAction SilentlyContinue }
-$ag = (Resolve-Path "$Ad-$Kayit.nnue").Path
+$ag = (Resolve-Path $(if ($Kayit -eq 0) { "$Ad.nnue" } else { "$Ad-$Kayit.nnue" })).Path
 
 # Komutlar dosyadan, 100 konumluk parçalarla verilir (PowerShell borusu yerel exe'yle takılabiliyor; eski
 # exe'lerde komut kuyruğu 256 satırda taşıyordu). Parça başına en çok 3 dk beklenir.
