@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
+#ifndef BUYUK_SAYFA
+#define BUYUK_SAYFA 1
+#endif
 #include "engine.c"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -17,6 +20,9 @@
 #include <unistd.h>
 #endif
 #include "gen/uci-net.h" // uci_net[], uci_net_len (build-uci.sh üretir)
+#if BUYUK_SAYFA
+#include "buyuk-sayfa.h"
+#endif
 
 #define VERSION "Vezir 2026.12"
 #define AUTHOR "Yagiz-Tyl (github.com/Yagiz-Tyl/vezir)"
@@ -252,6 +258,36 @@ static const uint8_t *map_file(const char *path, int *len) {
 #endif
 }
 
+#if BUYUK_SAYFA
+static int bs_tt, bs_td, bs_net; // büyük sayfa alınabildi mi (tablo, arama tabloları, ağ)
+#endif
+// Ağı (varsa büyük sayfalı belleğe alarak) yükler
+static int net_yukle(const uint8_t *buf, int len) {
+#if BUYUK_SAYFA
+  buf = bs_ag(buf, len, &bs_net);
+#endif
+  return net_load_from(buf, len);
+}
+
+/** Ağsız (gömülü ağı boş) derlemede exe'nin yanındaki vezir-ag.nnue yüklenir; bot kopyası böyle küçük kalır. */
+static int yandaki_ag(void) {
+  char yol[1100]; int n = 0;
+#ifdef _WIN32
+  DWORD k = GetModuleFileNameA(0, yol, 1024);
+  if (k == 0 || k >= 1024) return 0;
+#else
+  ssize_t k = readlink("/proc/self/exe", yol, 1023);
+  if (k <= 0) return 0;
+#endif
+  yol[k] = 0;
+  char *a = strrchr(yol, '/'), *b = strrchr(yol, '\\');
+  if (b > a) a = b;
+  if (!a) return 0;
+  strcpy(a + 1, "vezir-ag.nnue");
+  const uint8_t *m = map_file(yol, &n);
+  return m && net_yukle(m, n);
+}
+
 static void setoption(const char *s) {
   const char *n = strstr(s, "name "), *v = strstr(s, " value ");
   if (!n) return;
@@ -270,7 +306,7 @@ static void setoption(const char *s) {
     int n = 0, ext = *val && strcmp(val, "<gomulu>");
     const uint8_t *m = ext ? map_file(val, &n) : uci_net;
     if (!ext) n = (int)uci_net_len;
-    if (!m || !net_load_from(m, n)) { net_load_from(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
+    if (!m || !net_yukle(m, n)) { net_yukle(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
     else out("info string ag yuklendi: %s", ext ? val : "<gomulu>");
   }
   // Hash: tablo boyutu derlemede sabit (TT_BITS); arayüzler gönderdiği için kabul edilir ve yok sayılır
@@ -278,8 +314,13 @@ static void setoption(const char *s) {
 
 int main(void) {
   setvbuf(stdout, 0, _IOFBF, 1 << 16);
+#if BUYUK_SAYFA
+  tt = bs_ayir(sizeof(TTE) * TT_SIZE, &bs_tt);
+  td_all = bs_ayir(sizeof(ThreadData) * SMP_TD_MAX, &bs_td);
+  td = &td_all[0];
+#endif
   cv_init();
-  if (!net_load_from(uci_net, (int)uci_net_len)) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
+  if (!net_yukle(uci_net, (int)uci_net_len) && !yandaki_ag()) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
   native_info = print_info;
   cv_set_threads(1);
   pthread_t rt;
@@ -297,6 +338,9 @@ int main(void) {
       out("option name TimeManager type combo default new var old var new");
       out("option name Contempt type spin default 0 min -200 max 200");
       out("option name EvalFile type string default <gomulu>");
+#if BUYUK_SAYFA
+      out("info string buyuk sayfa: tablo %s, arama %s, ag %s", bs_tt ? "acik" : "kapali", bs_td ? "acik" : "kapali", bs_net ? "acik" : "kapali");
+#endif
       out("uciok");
     } else if (starts(s, "isready")) out("readyok");
     else if (starts(s, "ucinewgame")) cv_clear();
@@ -311,5 +355,8 @@ int main(void) {
     free(s);
   }
   fflush(stdout);
+#ifdef PGO_GEN
+  exit(0); // profil dosyası çıkışta yazılır
+#endif
   _Exit(0);
 }

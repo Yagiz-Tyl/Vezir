@@ -42,7 +42,11 @@ typedef struct { int n_add, n_sub; int add_pc[2], add_sq[2], sub_pc[2], sub_sq[2
 #define NNUE_SUB(d, pc, sq) do { (d).sub_pc[(d).n_sub] = (pc); (d).sub_sq[(d).n_sub++] = (sq); } while (0)
 
 static int nnue_on = 0;
+#if BUYUK_SAYFA
+static const i16 *NN_W1; // ağ dosyasının içinde yerinde (bellek program boyunca durur)
+#else
 static i16 NN_W1[NNUE_IN * NNUE_H] __attribute__((aligned(16)));
+#endif
 static i16 NN_B1[NNUE_H] __attribute__((aligned(16)));
 static i16 NN_W2[NNUE_OUT * 2 * NNUE_H] __attribute__((aligned(16)));
 static int32_t NN_B2[NNUE_OUT];
@@ -292,7 +296,11 @@ static int nnue_load(const uint8_t *buf, int len) {
   }
   nn_gen++;
   const uint8_t *q = buf + off;
+#if BUYUK_SAYFA
+  NN_W1 = (const i16 *)q; q += 2 * NNUE_IN * NNUE_H;
+#else
   for (int i = 0; i < NNUE_IN * NNUE_H; i++, q += 2) NN_W1[i] = (i16)(q[0] | (q[1] << 8));
+#endif
   for (int i = 0; i < NNUE_H; i++, q += 2) NN_B1[i] = (i16)(q[0] | (q[1] << 8));
   for (int i = 0; i < NNUE_OUT * 2 * NNUE_H; i++, q += 2) NN_W2[i] = (i16)(q[0] | (q[1] << 8));
   for (int k = 0; k < NNUE_OUT; k++, q += 4) NN_B2[k] = (int32_t)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24));

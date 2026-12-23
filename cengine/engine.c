@@ -11,6 +11,15 @@
 typedef uint64_t U64;
 typedef int16_t i16;
 
+// CORRHIST: ağın benzer konumlardaki yanılgısını aramadan öğrenip durağan değere ekler (search.h corr_get). Ölçülmedi, kapalı.
+#ifndef CORRHIST
+#define CORRHIST 0
+#endif
+// BUYUK_SAYFA: TT, arama tabloları ve ağ program açılırken ayrılan büyük sayfalı belleğe konur (yalnız uci.c; buyuk-sayfa.h)
+#ifndef BUYUK_SAYFA
+#define BUYUK_SAYFA 0
+#endif
+
 // Çok iş parçacıklı arama (Lazy SMP): -DSMP=1 ile arama durumu iş parçacığına özel olur, TT ortaktır.
 #ifndef SMP
 #define SMP 0
@@ -175,6 +184,9 @@ typedef struct {
   int side, castle, ep, half, full;
   int ksq[2];
   U64 key, pkey;   // tam anahtar, piyon anahtarı
+#if CORRHIST
+  U64 npk[2];      // renk başına piyon dışı taşların anahtarı (düzeltme geçmişi)
+#endif
   // Tembel akümülatör: acc_dirty ise acc henüz hesaplanmadı; gerektiğinde acc_par'ın akümülatörüne acc_d farkı
   // eklenerek hesaplanır (acc_materialize). Yalnız aramada (ebeveyn stk[] içinde yaşarken) kullanılır.
   const void *acc_par;
@@ -273,16 +285,23 @@ static void nnue_build(Pos *q, const Pos *p, const NnueDelta *d) {
 static void acc_materialize(Pos *q) { if (q->acc_dirty) nnue_build(q, (const Pos *)q->acc_par, &q->acc_d); }
 
 static int CASTLE_MASK[64];
+static inline void tt_prefetch(U64 key); // search.h
+
+#if CORRHIST
+#define NPK_XOR(p, pc, s) ((p)->npk[(pc) >> 3] ^= Z_PC[pc][s])
+#else
+#define NPK_XOR(p, pc, s) ((void)0)
+#endif
 
 static inline void put(Pos *p, int pc, int s) {
   p->board[s] = (uint8_t)pc; p->bb[pc] |= BIT(s); p->occ[pc >> 3] |= BIT(s); p->all |= BIT(s);
   p->key ^= Z_PC[pc][s];
-  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s];
+  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s]; else NPK_XOR(p, pc, s);
 }
 static inline void del(Pos *p, int pc, int s) {
   p->board[s] = 0; p->bb[pc] &= ~BIT(s); p->occ[pc >> 3] &= ~BIT(s); p->all &= ~BIT(s);
   p->key ^= Z_PC[pc][s];
-  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s];
+  if ((pc & 7) == PAWN) p->pkey ^= Z_PC[pc][s]; else NPK_XOR(p, pc, s);
 }
 
 static int attacked(const Pos *p, int sq, int by) {
@@ -400,6 +419,7 @@ static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, in
   if (us == BLACK) q->full++;
   q->side = them;
   q->key ^= Z_SIDE;
+  if (lazy) tt_prefetch(q->key); // çocuğun tablo girdisi, akümülatör hesaplanırken belleğe gelsin
   if (nnue_on) {
     if (lazy) { q->acc_par = p; q->acc_d = nd; q->acc_dirty = 1; }
     else nnue_build(q, p, &nd);
@@ -449,6 +469,7 @@ static void make_null(const Pos *p, Pos *q) {
   if (nnue_on) { q->acc_par = p; q->acc_d.n_add = q->acc_d.n_sub = 0; q->acc_dirty = 1; }
   if (q->ep >= 0) { q->key ^= Z_EP[q->ep & 7]; q->ep = -1; }
   q->side ^= 1; q->key ^= Z_SIDE; q->half++;
+  tt_prefetch(q->key);
 }
 
 // Sözde-yasal hamle üretimi. caps: yalnız almalar + vezir terfileri (sakin arama).

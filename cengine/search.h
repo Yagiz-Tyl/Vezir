@@ -10,11 +10,25 @@
 enum { EXACT = 0, LOWER = 1, UPPER = 2 };
 static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 // Deney anahtarları (gece testi adayları -D ile derlenir)
+// SINGULAR: tablo hamlesi rakipsizse (hamle dışarıda bırakılınca puan ttScore − derinlik'in altında kalıyorsa) uzatılır; fark
+// SE_DBL'yi aşarsa iki kat. Rakipsiz değilse: doğrulama beta'yı geçerse kesilir, ttScore >= beta ise hamle kısaltılır.
+// Doğrulama aramasında budama (razoring, RFP, NMP) kapalıdır; eski sürümde açıktı ve "rakipsiz" durumlar kaçıyordu.
 #ifndef SINGULAR
 #define SINGULAR 0
 #endif
-#ifndef CORRHIST
-#define CORRHIST 0
+#ifndef SE_D
+#define SE_D 8
+#endif
+#ifndef SE_DBL
+#define SE_DBL 30
+#endif
+// CORR_ORTAK: düzeltme tabloları iş parçacıkları arasında ortak (yarışlar zararsız: TT gibi eşzamansız okunur/yazılır)
+#ifndef CORR_ORTAK
+#define CORR_ORTAK 0
+#endif
+// OYLAMA: çok iş parçacıklı aramada hamleyi bütün iş parçacıkları derinlik ve puan ağırlığıyla seçer (varsayılan: yalnız ana)
+#ifndef OYLAMA
+#define OYLAMA 0
 #endif
 #ifndef HISTPRUNE
 #define HISTPRUNE 0
@@ -92,12 +106,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef THREATHIST
 #define THREATHIST 1
 #endif
-// CORRFULL: düzeltme geçmişi üç tablo: piyon yapısı + piyon dışı taşlar + son hamle (taş, varış); ağırlıklı toplam.
-#ifndef CORRFULL
-#define CORRFULL 0
-#endif
 #define ROOTNODES (TMNODES || TM2)
-#define CORR_ANY (CORRHIST || CORRFULL)
 #if THREATHIST
 #define HIST_N (2 * 4 * 64 * 64)
 #else
@@ -131,8 +140,28 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #endif
 
 typedef struct { uint32_t key; int32_t move; i16 score, eval; int8_t depth; uint8_t flag; uint16_t pad; } TTE;
+#if BUYUK_SAYFA
+static TTE *tt;
+#else
 static TTE tt[TT_SIZE];
+#endif
+static inline void tt_prefetch(U64 key) { __builtin_prefetch(&tt[key & (TT_SIZE - 1)]); }
 static uint16_t tt_gen = 0; // arama kuşağı: eski aramaların kayıtları öncelikle değiştirilir
+
+#if CORRHIST
+#define CORR_N 16384
+typedef struct {
+  i16 pawn[2][CORR_N];         // piyon yapısı
+  i16 np[2][2][CORR_N];        // piyon dışı taşlar, her renk ayrı anahtar (iki renk tek anahtarda neredeyse hiç tekrar etmiyordu)
+  i16 cont[16 * 64 * 16 * 64]; // son iki hamle
+} CorrTab;
+#if CORR_ORTAK || !SMP
+static CorrTab corr_tab;
+#define CORR_T (&corr_tab)
+#else
+#define CORR_T (&td->corr)
+#endif
+#endif
 
 #if SMP
 // Büyük arama tabloları iş parçacığı başına bir yapıda (TLS görüntüsü küçük kalsın diye TLS'te yalnız işaretçi var).
@@ -156,17 +185,23 @@ typedef struct {
   int tried_c[MAX_PLY + 8][64];
   int tried_c2[MAX_PLY + 8][64], tried_c4[MAX_PLY + 8][64];
   U64 threat_bb[MAX_PLY + 8];
-  int16_t corr_np[2][16384], corr_cm[2][16 * 64];
   int tried_cap[MAX_PLY + 8][32];
   uint8_t mv_pc[MAX_PLY + 8];
   uint8_t mv_to[MAX_PLY + 8];
   Pos stk[MAX_PLY + 8];
   int skip_move[MAX_PLY + 8];
-  int16_t corr_t[2][16384];
+#if CORRHIST && !CORR_ORTAK
+  CorrTab corr;
+#endif
   U64 keys[2048 + MAX_PLY + 8];
 } ThreadData;
+#if BUYUK_SAYFA
+static ThreadData *td_all;
+static TLS ThreadData *td; // ana iş parçacığında bellek ayrılınca atanır
+#else
 static ThreadData td_all[SMP_TD_MAX];
 static TLS ThreadData *td = &td_all[0];
+#endif
 #define history_t (td->history_t)
 #define killers (td->killers)
 #define counter_t (td->counter_t)
@@ -184,14 +219,11 @@ static TLS ThreadData *td = &td_all[0];
 #define tried_c2 (td->tried_c2)
 #define tried_c4 (td->tried_c4)
 #define threat_bb (td->threat_bb)
-#define corr_np (td->corr_np)
-#define corr_cm (td->corr_cm)
 #define tried_cap (td->tried_cap)
 #define mv_pc (td->mv_pc)
 #define mv_to (td->mv_to)
 #define stk (td->stk)
 #define skip_move (td->skip_move)
-#define corr_t (td->corr_t)
 #define keys (td->keys)
 #else
 static int32_t history_t[HIST_N];
@@ -207,11 +239,9 @@ static i16 eval_stack[MAX_PLY + 8];
 static int tried_q[MAX_PLY + 8][64], tried_c[MAX_PLY + 8][64], tried_cap[MAX_PLY + 8][32];
 static int tried_c2[MAX_PLY + 8][64], tried_c4[MAX_PLY + 8][64];
 static U64 threat_bb[MAX_PLY + 8];
-static int16_t corr_np[2][16384], corr_cm[2][16 * 64];
 static uint8_t mv_pc[MAX_PLY + 8], mv_to[MAX_PLY + 8];
 static Pos stk[MAX_PLY + 8];
 static int skip_move[MAX_PLY + 8];
-static int16_t corr_t[2][16384];
 static U64 keys[2048 + MAX_PLY + 8];
 #endif
 #if ROOTNODES
@@ -226,6 +256,9 @@ static int tm_prev_score = 0, tm_prev_valid = 0; // önceki aramanın (bir önce
 
 static TLS double s_nodes, s_node_limit, s_deadline, s_start;
 static TLS int s_stopped, s_completed;
+#if SINGULAR
+static TLS int s_rootd; // kökün o anki derinliği (uzatma sınırı)
+#endif
 static TLS int root_excl[256], n_root_excl;
 static TLS int multi_excl[256], n_multi_excl;
 static TLS char pv_text[4096];
@@ -243,8 +276,10 @@ static void search_clear(void) {
   tt_clear();
   MEMSET(history_t, 0, sizeof history_t); MEMSET(killers, 0, sizeof killers); MEMSET(counter_t, 0, sizeof counter_t);
   MEMSET(ec_key, 0, sizeof ec_key); MEMSET(caphist, 0, sizeof caphist); MEMSET(cont_t, 0, sizeof cont_t);
-  MEMSET(corr_t, 0, sizeof corr_t); MEMSET(skip_move, 0, sizeof skip_move);
-  MEMSET(corr_np, 0, sizeof corr_np); MEMSET(corr_cm, 0, sizeof corr_cm);
+  MEMSET(skip_move, 0, sizeof skip_move);
+#if CORRHIST
+  MEMSET(CORR_T, 0, sizeof(CorrTab));
+#endif
 }
 
 static inline int evaluate(Pos *p) {
@@ -428,6 +463,35 @@ static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int cou
   return h;
 }
 
+#if CORRHIST
+static inline i16 *corr_cont(int ply) { // son iki hamlenin girdisi; biri yoksa (kök, boş hamle) 0
+  if (ply < 1 || !mv_pc[ply] || !mv_pc[ply - 1]) return 0;
+  return &CORR_T->cont[(mv_pc[ply - 1] * 64 + mv_to[ply - 1]) * 1024 + mv_pc[ply] * 64 + mv_to[ply]];
+}
+static inline int clamp_eval(int v) {
+  return v > MATE - MAX_PLY - 1 ? MATE - MAX_PLY - 1 : v < -MATE + MAX_PLY + 1 ? -MATE + MAX_PLY + 1 : v;
+}
+/** Durağan değere eklenecek düzeltme (cp). cont: son iki hamlenin girdisi ya da 0. Tablolar 256 kat ölçekli, ağırlıklar 2/5. */
+static inline int corr_get(const Pos *p, const i16 *cont) {
+  const CorrTab *c = CORR_T;
+  int v = c->pawn[p->side][p->pkey & (CORR_N - 1)] + c->np[0][p->side][p->npk[0] & (CORR_N - 1)] +
+          c->np[1][p->side][p->npk[1] & (CORR_N - 1)] + (cont ? *cont : 0);
+  return v * 2 / (5 * 256);
+}
+static inline void corr_step(i16 *c, int hedef, int w) {
+  int u = (*c * (256 - w) + hedef * w) / 256, enCok = 32 * 256;
+  *c = (i16)(u > enCok ? enCok : u < -enCok ? -enCok : u);
+}
+/** fark: arama puanı − ham ağ değeri (cp); derin arama tabloları daha hızlı değiştirir. */
+static void corr_update(const Pos *p, i16 *cont, int fark, int depth) {
+  CorrTab *c = CORR_T;
+  int w = depth + 1 < 16 ? depth + 1 : 16;
+  corr_step(&c->pawn[p->side][p->pkey & (CORR_N - 1)], fark * 256, w);
+  corr_step(&c->np[0][p->side][p->npk[0] & (CORR_N - 1)], fark * 256, w);
+  corr_step(&c->np[1][p->side][p->npk[1] & (CORR_N - 1)], fark * 256, w);
+  if (cont) corr_step(cont, fark * 256, w);
+}
+#endif
 static inline void push_key(const Pos *p) { keys[sp++] = p->key; }
 
 static int quiesce(int alpha, int beta, int ply, int qd, int known) {
@@ -448,10 +512,13 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
       if (fl == EXACT || (fl == LOWER && ts >= beta) || (fl == UPPER && ts <= alpha)) return ts;
     }
   }
-  int alphaStart = alpha, stand = -INF;
+  int alphaStart = alpha, stand = -INF, rawStand = -INF;
   if (!inCheck) {
     int te = qHit ? e->eval : NO_EVAL;
-    stand = te != NO_EVAL ? te : eval_cached(pos);
+    rawStand = stand = te != NO_EVAL ? te : eval_cached(pos);
+#if CORRHIST
+    stand = clamp_eval(stand + corr_get(pos, 0));
+#endif
 #if QSPLUS
     if (stand >= beta) return iabs(stand) < MATE - MAX_PLY && iabs(beta) < MATE - MAX_PLY ? (stand + beta) / 2 : stand;
 #else
@@ -514,7 +581,7 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
     if (e->depth < 0 || e->key != k32) e->move = 0;
     e->key = k32; e->score = (i16)st; e->depth = 0; e->pad = tt_gen;
     e->flag = res <= alphaStart ? UPPER : res >= beta ? LOWER : EXACT;
-    e->eval = (i16)(stand == -INF ? NO_EVAL : stand);
+    e->eval = (i16)(rawStand == -INF ? NO_EVAL : rawStand);
   }
   return res;
 }
@@ -558,29 +625,23 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     }
   }
 
+#if SINGULAR
+  // Tablo girdisi alt aramalarda değişebilir: tekil hamle denetimi için şimdi okunur
+  int seScore = ttHit ? e->score : 0;
+  int seOk = ttHit && !skipM && ply > 0 && depth >= SE_D && ttMove && e->flag != UPPER && e->depth >= depth - 3 && iabs(seScore) < MATE - MAX_PLY;
+#endif
   int staticEval = -INF, rawEval = -INF, improving = 0;
   if (!inCheck) {
     int te = ttHit ? e->eval : NO_EVAL;
     rawEval = staticEval = te != NO_EVAL ? te : eval_cached(pos);
-#if CORRFULL
-    {
-      int pc_ = mv_pc[ply], cmI = pc_ ? pc_ * 64 + mv_to[ply] : -1;
-      int cv = (corr_t[pos->side][pos->pkey & 16383] * 124 + corr_np[pos->side][(pos->key ^ pos->pkey) & 16383] * 154 +
-                (cmI >= 0 ? corr_cm[pos->side][cmI] : 0) * 128) / (256 * 256);
-      staticEval += cv;
-    }
-    if (staticEval > MATE - MAX_PLY - 1) staticEval = MATE - MAX_PLY - 1;
-    if (staticEval < -MATE + MAX_PLY + 1) staticEval = -MATE + MAX_PLY + 1;
-#elif CORRHIST
-    staticEval += corr_t[pos->side][pos->pkey & 16383] / 256;
-    if (staticEval > MATE - MAX_PLY - 1) staticEval = MATE - MAX_PLY - 1;
-    if (staticEval < -MATE + MAX_PLY + 1) staticEval = -MATE + MAX_PLY + 1;
+#if CORRHIST
+    staticEval = clamp_eval(staticEval + corr_get(pos, corr_cont(ply)));
 #endif
     eval_stack[ply] = (i16)staticEval;
     improving = ply >= 2 && eval_stack[ply - 2] > -INF && staticEval > eval_stack[ply - 2];
   } else eval_stack[ply] = -INF;
 
-  if (!inCheck && !pvNode && ply > 0) {
+  if (!inCheck && !pvNode && ply > 0 && !(SINGULAR && skipM)) {
     if (depth == 1 && staticEval + 280 <= alpha) {
       int q = quiesce(alpha, alpha + 1, ply, 0, 0);
       if (s_stopped) return 0;
@@ -673,9 +734,8 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
     int ext = 0;
 #if SINGULAR
-    if (legal == 0 && m == ttMove && ttHit && !skipM && ply > 0 && depth >= 8 && e->flag != UPPER &&
-        e->depth >= depth - 3 && iabs(e->score) < MATE - MAX_PLY) {
-      int sBeta = e->score - 2 * depth;
+    if (legal == 0 && m == ttMove && seOk) {
+      int sBeta = seScore - depth;
       int savedM[256], savedS[256];
       MEMCPY(savedM, moves, n * sizeof(int)); MEMCPY(savedS, scores, n * sizeof(int));
       skip_move[ply] = m;
@@ -684,8 +744,10 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       MEMCPY(moves, savedM, n * sizeof(int)); MEMCPY(scores, savedS, n * sizeof(int));
       pv_len[ply] = ply;
       if (s_stopped) return 0;
-      if (sv < sBeta) ext = 1;
-      else if (sBeta >= beta) return sBeta;
+      if (sv < sBeta) ext = 1 + (!pvNode && sv < sBeta - SE_DBL) - (inCheck != 0); // şahta derinlik zaten bir artmıştı
+      else if (sv >= beta && iabs(sv) < MATE - MAX_PLY) return sv; // tablo hamlesi olmadan da beta aşılıyor
+      else if (seScore >= beta) ext = -2;
+      if (ext > 0 && ply >= 2 * s_rootd) ext = 0;
     }
 #endif
     // Yasallık: şahta değilsek, şah hamlesi / geçerken alma / açmazlı taş dışındaki hamleler kesin yasal
@@ -810,28 +872,13 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (ply == 0) return 0;
     return inCheck ? -MATE + ply : 0;
   }
-#if CORR_ANY
+#if CORRHIST
   if (!inCheck && !skipM && (bestMove == 0 || (!(M_FLAGS(bestMove) & F_CAP) && !M_PROMO(bestMove))) &&
       !(bestScore >= beta && bestScore <= staticEval) && !(bestScore <= alphaOrig && bestScore >= staticEval) &&
       iabs(bestScore) < MATE - MAX_PLY) {
-    int16_t *c = &corr_t[pos->side][pos->pkey & 16383];
-    int diff = (bestScore - staticEval) * 256;
-    int w = depth + 1 < 16 ? depth + 1 : 16;
-    int v = (*c * (256 - w) + diff * w) / 256;
-    if (v > 32 * 256) v = 32 * 256; if (v < -32 * 256) v = -32 * 256;
-    *c = (int16_t)v;
-#if CORRFULL
-    {
-      int16_t *cs[2]; int nc = 0;
-      cs[nc++] = &corr_np[pos->side][(pos->key ^ pos->pkey) & 16383];
-      if (mv_pc[ply]) cs[nc++] = &corr_cm[pos->side][mv_pc[ply] * 64 + mv_to[ply]];
-      for (int q = 0; q < nc; q++) {
-        int u = (*cs[q] * (256 - w) + diff * w) / 256;
-        if (u > 32 * 256) u = 32 * 256; if (u < -32 * 256) u = -32 * 256;
-        *cs[q] = (int16_t)u;
-      }
-    }
-#endif
+    int fark = bestScore - staticEval;
+    fark = fark > 128 ? 128 : fark < -128 ? -128 : fark;
+    corr_update(pos, corr_cont(ply), fark + staticEval - rawEval, depth);
   }
 #endif
   int stored = bestScore;
@@ -878,6 +925,9 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
 #endif
   for (int depth = 1 + (s_tid & 1); depth <= maxDepth && depth < MAX_PLY - 8; depth++) {
     n_multi_excl = 0;
+#if SINGULAR
+    s_rootd = depth;
+#endif
 #if TM2
     bm_changes = 0;
 #endif
@@ -1015,6 +1065,38 @@ API int cv_set_position(void) {
 }
 
 #if SMP
+#if OYLAMA
+// Her iş parçacığının tamamladığı son derinliğin sonucu (yardımcılar bitirirken yazar, ana iş parçacığı hepsi durunca okur)
+typedef struct { int hamle, puan, derinlik; char pv[4096]; } SmpSonuc;
+static SmpSonuc smp_sonuc[SMP_TD_MAX];
+static void smp_sonuc_yaz(int hamle) {
+  SmpSonuc *r = &smp_sonuc[s_tid];
+  r->hamle = hamle; r->puan = s_best_score; r->derinlik = s_completed;
+  MEMCPY(r->pv, pv_text, sizeof r->pv);
+}
+/** Oylama: her iş parçacığı hamlesine (puan − en düşük puan + 10) · derinlik kadar oy verir; en çok oyu alan hamleyi
+ *  en derin arayan iş parçacığı kazanır. Mat bulan varsa oy sayılmaz: en kısa mat (ya da en geç mat olma) seçilir. */
+static int smp_oyla(void) {
+  int enAz = INF, enIyi = 0;
+  for (int i = 0; i < smp_threads; i++) if (smp_sonuc[i].derinlik > 0 && smp_sonuc[i].puan < enAz) enAz = smp_sonuc[i].puan;
+  if (smp_sonuc[0].derinlik <= 0) return 0;
+  long long enOy = -1;
+  int mat = iabs(smp_sonuc[0].puan) > MATE - MAX_PLY;
+  for (int i = 0; i < smp_threads; i++) {
+    const SmpSonuc *r = &smp_sonuc[i], *b = &smp_sonuc[enIyi];
+    if (r->derinlik <= 0 || !r->hamle) continue;
+    if (r->puan > MATE - MAX_PLY || mat) {
+      if (r->puan > b->puan && (r->puan > MATE - MAX_PLY || r->derinlik >= b->derinlik)) { enIyi = i; mat = 1; }
+      continue;
+    }
+    long long oy = 0;
+    for (int j = 0; j < smp_threads; j++)
+      if (smp_sonuc[j].derinlik > 0 && smp_sonuc[j].hamle == r->hamle) oy += (long long)(smp_sonuc[j].puan - enAz + 10) * smp_sonuc[j].derinlik;
+    if (oy > enOy || (oy == enOy && r->derinlik > b->derinlik)) { enOy = oy; enIyi = i; }
+  }
+  return enIyi;
+}
+#endif
 // Yardımcı iş parçacığının bir araması: ana iş parçacığının kök geçmişini kopyalar, durdurulana dek arar.
 static void smp_helper_search(int tid) {
   s_tid = tid;
@@ -1027,7 +1109,12 @@ static void smp_helper_search(int tid) {
   sp = smp_sp;
   n_root_excl = smp_n_excl;
   for (int i = 0; i < smp_n_excl; i++) root_excl[i] = smp_excl[i];
-  search_root(&root_pos, 1e18, smp_maxdepth, 0, 1);
+  int hamle = search_root(&root_pos, 1e18, smp_maxdepth, 0, 1);
+#if OYLAMA
+  smp_sonuc_yaz(hamle);
+#else
+  (void)hamle;
+#endif
 }
 static void smp_snapshot(int maxDepth) {
   for (int i = 0; i < sp; i++) smp_keys[i] = keys[i];
@@ -1105,6 +1192,22 @@ API int cv_search(double movetime, int maxDepth, double maxNodes, int multipv) {
   int best = search_root(&root_pos, movetime, maxDepth, maxNodes, multipv);
 #if SMP
   if (smp_threads > 1) smp_finish();
+#if OYLAMA
+  if (smp_threads > 1 && multipv <= 1 && best) {
+    smp_sonuc_yaz(best);
+    int k = smp_oyla();
+    if (k) { // ana iş parçacığından farklı sonuç: hamle, puan ve devam yolu birlikte değişir, arayüze son bir bilgi satırı gider
+      const SmpSonuc *r = &smp_sonuc[k];
+      best = r->hamle; s_best_score = r->puan; s_last_depth = r->derinlik;
+      MEMCPY(pv_text, r->pv, sizeof r->pv);
+      int v = r->puan, mat = iabs(v) > MATE - MAX_PLY, len = 0;
+      while (pv_text[len]) len++;
+      if (mat) v = v > 0 ? (MATE - v + 1) / 2 : -((MATE + v + 1) / 2);
+      double el = host_now() - s_start;
+      host_info(r->derinlik, 1, mat, v, s_nodes, el < 1 ? 1 : el, len);
+    }
+  }
+#endif
 #endif
   sp = base_sp;
   if (best) move_uci(best, io_buf); else io_buf[0] = 0;
