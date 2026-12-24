@@ -2,6 +2,11 @@
 // İkisi de isteğe bağlıdır: erişilemezse, yavaşsa ya da sınıra takılırsa bot kendi motoruna/kitabına döner.
 //   Tablo:   https://tablebase.lichess.ovh/standard?fen=...   (7 ve daha az taş, rok hakkı yok)
 //   Açılış:  https://explorer.lichess.ovh/masters?play=e2e4,e7e5   (usta oyunları; jeton ile)
+// Ayrıca ağ gerektirmeyen yerel açılış kitabı dosyasından (BOT_KITAP) hamle seçimi.
+
+import { moveToUci, parseUciMove } from '../src/chess/notation.ts';
+import { Position } from '../src/chess/position.ts';
+import { moveFrom, PAWN } from '../src/chess/types.ts';
 
 export const TB_URL = process.env.BOT_TB_URL ?? 'https://tablebase.lichess.ovh';
 export const EXPLORER_URL = process.env.BOT_EXPLORER_URL ?? 'https://explorer.lichess.ovh';
@@ -120,6 +125,64 @@ export function pickExplorerMove(moves: ExplorerMove[], white: boolean, rand: nu
 export function kitapReddi(kitap: string, enIyi: string | null, enIyiCp: number | string, kitapCp: number | string, esik: number): boolean {
   if (!(esik > 0) || !enIyi || enIyi === kitap || typeof enIyiCp !== 'number' || typeof kitapCp !== 'number') return false;
   return enIyiCp - kitapCp >= esik;
+}
+
+// ------------------------------------------------------------------ Yerel kitap dosyası (BOT_KITAP)
+// Biçim: {"surum":1,"konumlar":{"<anahtar>":[["<uci>",<cp>], ...]}}. cp hamleyi yapan tarafın açısından, iyiden kötüye.
+
+export type Kitap = Record<string, [string, number][]>;
+
+/** Kitap anahtarı: FEN'in ilk 4 alanı; geçerken alma karesi yalnız yasal bir alış varsa yazılır (python-chess `board.epd()` ile aynı). */
+export function kitapAnahtari(fen: string): string {
+  const pos = Position.fromFen(fen);
+  const [tahta, sira, rok, ep] = pos.toFen().split(' ');
+  // toFen, yanında piyon olan kareyi yazar; o piyon açmazdaysa alış yasal değildir
+  const yasal = ep !== '-' && pos.legalMoves().some((m) => (pos.board[moveFrom(m)] & 7) === PAWN && moveToUci(m).slice(2, 4) === ep);
+  return `${tahta} ${sira} ${rok} ${yasal ? ep : '-'}`;
+}
+
+/** Kitap dosyasının metnini çözer; biçim bozuksa hata fırlatır. */
+export function kitapCoz(metin: string): Kitap {
+  const j = JSON.parse(metin);
+  if (j?.surum !== 1 || !j.konumlar || typeof j.konumlar !== 'object' || Array.isArray(j.konumlar)) throw new Error('beklenen biçim: {"surum":1,"konumlar":{...}}');
+  return j.konumlar as Kitap;
+}
+
+/**
+ * Kitaptan hamle: en iyiden en çok `pay` cp kötü olan yasal hamleler arasından, exp(-fark/5) ağırlığıyla.
+ * Konum kitapta yoksa (ya da kaydı kullanılamıyorsa) null.
+ */
+export function kitapSec(kitap: Kitap, fen: string, rand: number, pay = 8): string | null {
+  const kayit: unknown = kitap[kitapAnahtari(fen)];
+  if (!Array.isArray(kayit)) return null;
+  const pos = Position.fromFen(fen);
+  const adaylar = kayit.filter((h): h is [string, number] =>
+    Array.isArray(h) && typeof h[0] === 'string' && Number.isFinite(h[1]) && parseUciMove(pos, h[0]) !== null);
+  if (!adaylar.length) return null;
+  const enIyi = Math.max(...adaylar.map(([, cp]) => cp));
+  const iyiler = adaylar.filter(([, cp]) => enIyi - cp <= pay).map(([uci, cp]) => ({ uci, w: Math.exp(-(enIyi - cp) / 5) }));
+  let r = rand * iyiler.reduce((s, h) => s + h.w, 0);
+  for (const h of iyiler) { r -= h.w; if (r < 0) return h.uci; }
+  return iyiler[iyiler.length - 1].uci;
+}
+
+/** Bu hamle, oyunda aynı konumu üçüncü kez oluşturur mu? (`moves`: oyunun şimdiye kadarki hamleleri) */
+export function ucuncuTekrar(startFen: string, moves: string[], uci: string): boolean {
+  const pos = Position.fromFen(startFen);
+  const gorulen = [kitapAnahtari(pos.toFen())];
+  for (const u of [...moves, uci]) {
+    const m = parseUciMove(pos, u);
+    if (m === null) return false;
+    pos.makeMove(m);
+    gorulen.push(kitapAnahtari(pos.toFen()));
+  }
+  const son = gorulen.pop();
+  return gorulen.filter((k) => k === son).length >= 2;
+}
+
+/** Açılış süzgecinin arama başına süresi (ms); artışsız oyunda saat korunur. */
+export function suzgecSuresi(kalan: number, inc: number): number {
+  return inc > 0 ? Math.max(50, Math.min(400, Math.floor(kalan / 150))) : Math.max(30, Math.floor(kalan / 400));
 }
 
 let explorerNeedsAuthWarned = false;

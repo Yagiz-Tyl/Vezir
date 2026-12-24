@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { getBook } from '../src/book/book.ts';
-import { explorerMove, kitapReddi, tablebaseMove, tbEligible } from './online-data.ts';
+import { explorerMove, kitapCoz, kitapReddi, kitapSec, suzgecSuresi, tablebaseMove, tbEligible, ucuncuTekrar, type Kitap } from './online-data.ts';
 import { moveToUci, parseUciMove } from '../src/chess/notation.ts';
 import { Position } from '../src/chess/position.ts';
 import { START_FEN } from '../src/chess/types.ts';
@@ -610,6 +610,18 @@ let ponderHits = 0, ponderTries = 0;
 const book = getBook();
 /** Açılış süzgeci (cp; 0 = kapalı): kitap/usta hamlesi motorun kısa aramasına göre bu kadar kötüyse oynanmaz, motor düşünür. */
 const KITAP_SUZGEC = Number(process.env.BOT_KITAP_SUZGEC ?? 0);
+/**
+ * Yerel kitap dosyası (BOT_KITAP=<yol>; boş = kapalı). Yüklenirse açılışta yalnız o kullanılır: usta sorgusu ve eski kitap
+ * devre dışı, konum dosyada yoksa motor düşünür. Okunamaz ya da bozuksa bugünkü yola dönülür.
+ */
+const KITAP: Kitap | null = (() => {
+  const yol = process.env.BOT_KITAP;
+  if (!yol || !isMainThread) return null;
+  try { return kitapCoz(readFileSync(yol, 'utf8')); }
+  catch (e) { log(`kitap dosyası kullanılamıyor (${yol}): ${(e as Error).message}; usta oyunları / yerel kitapla devam`); return null; }
+})();
+/** En iyi kitap hamlesinden en çok bu kadar cp kötü hamleler de seçilebilir. */
+const KITAP_PAY = Number(process.env.BOT_KITAP_PAY || 8) >= 0 ? Number(process.env.BOT_KITAP_PAY || 8) : 8;
 /** Tohumdan [0,1) sayı (oyun içinde tekrarlanabilir açılış seçimi). */
 function seededRandom(n: number): number {
   let t = (n >>> 0) + 0x6d2b79f5;
@@ -836,14 +848,17 @@ async function playGame(gameId: string): Promise<void> {
     const fenNow = pos.toFen();
     const tb = mateNow ? { uci: mateNow, outcome: 'kazanç' as const, detail: 'mat' }
       : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, tbTimeoutMs(remaining, inc), fromPonder?.bestmove, repeats) : null;
-    // 2) Açılış: usta oyunları istatistiği, yoksa yerel kitap
-    let ex = !tb && !fromPonder && startFen === START_FEN && remaining > 10_000
+    // 2) Açılış: kitap dosyası (BOT_KITAP) varsa yalnız o; yoksa usta oyunları istatistiği, o da yoksa yerel kitap
+    let kitap = KITAP && !tb && !fromPonder && startFen === START_FEN
+      ? kitapSec(KITAP, fenNow, seededRandom(seed + moves.length * 7919), KITAP_PAY) : null;
+    if (kitap && ucuncuTekrar(startFen, moves, kitap)) kitap = null;
+    let ex = !KITAP && !tb && !fromPonder && startFen === START_FEN && remaining > 10_000
       ? await explorerMove(moves, myColor === 0, seededRandom(seed + moves.length * 7919), TOKEN, Math.min(1500, remaining / 30), log)
       : null;
-    let bp = fromPonder || tb || ex ? null : startFen === START_FEN ? book.pick(pos, seed) : null;
+    let bp = KITAP || fromPonder || tb || ex ? null : startFen === START_FEN ? book.pick(pos, seed) : null;
     const kitapUci = ex ?? bp?.uci;
     if (KITAP_SUZGEC > 0 && kitapUci && legalNow.includes(kitapUci)) {
-      const ms = Math.max(50, Math.min(400, Math.floor(remaining / 150)));
+      const ms = suzgecSuresi(remaining, inc);
       const t0 = Date.now();
       const iyi = await engine.search({ fen: startFen, moves, ms });
       if (!iyi.error && iyi.bestmove && iyi.bestmove !== kitapUci) {
@@ -873,7 +888,7 @@ async function playGame(gameId: string): Promise<void> {
       searched = fromPonder;
       uci = fromPonder.bestmove;
       info = `ponder isabeti, d${fromPonder.depth} ${fromPonder.cp}, ek ${Date.now() - turnStart}ms${tbDraw ? ', tablo: beraberlik' : ''}`;
-    } else if (bp) { uci = bp.uci; info = 'kitap'; }
+    } else if (kitap || bp) { uci = kitap ?? bp!.uci; info = 'kitap'; }
     else {
       const plan = timePlan(remaining, inc, moves.length, overhead);
       // Tablo beraberlik diyorsa ve artış yoksa uzun düşünmenin getirisi yok, saati korumak önemli: bütçenin üçte biri
@@ -889,7 +904,7 @@ async function playGame(gameId: string): Promise<void> {
       info = `d${out.depth} ${out.cp} ${plan.soft ? `${plan.soft}/` : ''}${ms}ms${tbDraw ? ', tablo: beraberlik' : ''}`;
       if (tbDraw && (!uci || tbLosing.includes(uci))) { uci = tb!.uci; searched = null; info = `oyun sonu tablosu: beraberlik${tb!.detail ? ', ' + tb!.detail : ''}`; }
     }
-    lastEval = searched ? { cp: searched.cp, depth: searched.depth } : { source: mateNow && uci === mateNow ? 'a mate in one' : tb && uci === tb.uci ? 'the endgame tablebase' : ex && uci === ex ? 'the masters opening explorer' : 'my opening book' };
+    lastEval = searched ? { cp: searched.cp, depth: searched.depth } : { source: mateNow && uci === mateNow ? 'a mate in one' : tb && uci === tb.uci ? 'the endgame tablebase' : ex && uci === ex ? 'the masters opening explorer' : kitap && uci === kitap ? 'kitap' : 'my opening book' };
     if (!uci) return;
     evalHist.push(searched && !searched.error ? searched.cp : null);
     // Erken beraberlik teklifi (bkz. earlyDrawOk): hamleyle birlikte gönderilir, oyun başına en çok 2 kez

@@ -13,6 +13,11 @@
 //!               k  = t'nin girdileri + çok katmanlı çıkış: her bakışta ilk yarı × ikinci yarı → 16 → 32 → 1 (CVN6, motorda
 //!                    cengine/katman.h). HT, H/2 (varsayılan) ya da H olmalı. SEYREK: ilk çarpım katmanının ortalamasına
 //!                    eklenen ceza (varsayılan 0; >0 ise motorda daha çok sıfır atlanır).
+//!       IYILESTIRICI (yalnız t ve k): adamw (varsayılan) ya da ranger (bullet'in RAdam + Lookahead'i: beta1 0.99,
+//!       k 6, alpha 0.5, sönüm 0.01). Ağırlık sınırları ikisinde de aynı. Ranger kaydında ek olarak slow.bin (yavaş
+//!       ağırlıklar) ve step.txt (RAdam adım sayısı) tutulur; DEVAM yalnız kaydı yazan iyileştiriciyle olur, başkasıyla
+//!       hata verir (kaydın optimiser_state/iyilestirici.txt dosyası; yoksa adamw sayılır). Lookahead'in 6'lık sayacı
+//!       kaydedilmez, devamda sıfırdan başlar. DENE_KAYIT yalnız ağırlıkları okur, IYILESTIRICI fark etmez.
 //!       Ortam değişkenleri: H, WDL (sonucun ağırlığı, varsayılan 0.25), LR (0.001), EVAL_SCALE (400),
 //!       OLCEK (çıkış katmanını çarpar, puan ölçeğini motora uydurmak için; varsayılan 1.0),
 //!       IS (veri okuma iş parçacığı, varsayılan 2), KAYIT (kaç superbatch'te bir kayıt, varsayılan 10),
@@ -42,7 +47,7 @@ use bullet_lib::{
         outputs::{MaterialCount, OutputBuckets},
     },
     nn::{
-        InitSettings, Shape,
+        ExecutionContext, InitSettings, Shape,
         optimiser::{AdamW, AdamWParams},
     },
     trainer::{
@@ -59,7 +64,7 @@ use bullet_lib::{
 };
 use bullet_trainer::{
     model::{ModelDefinition, ModelEvaluator, ModelInputs, ModelInputsMapper, ModelWeights},
-    optimiser::{Optimiser, adam},
+    optimiser::{Optimiser, OptimiserState, adam, ranger},
     reader::ReadMapLoader,
     run::{self, DefaultDevice, HostPool},
 };
@@ -160,9 +165,60 @@ fn say(yol: &str, en_cok: u64) {
 /// büyük değer bunun çok altında)
 const EN_COK_TEHDIT: usize = 96;
 
+/// t ve k eğitiminde seçilebilen iyileştiriciler (IYILESTIRICI ortam değişkeni)
+trait Iyilestirici: OptimiserState<ExecutionContext> {
+    const AD: &'static str;
+    /// ağırlıkları [-sinir, sinir] aralığında kırpan ayar (diğer alanlar varsayılan)
+    fn sinirli(sinir: f32) -> Self::Params;
+}
+
+impl Iyilestirici for adam::AdamW<ExecutionContext> {
+    const AD: &'static str = "adamw";
+    fn sinirli(sinir: f32) -> Self::Params {
+        AdamWParams { max_weight: sinir, min_weight: -sinir, ..Default::default() }
+    }
+}
+
+impl Iyilestirici for ranger::Ranger<ExecutionContext> {
+    const AD: &'static str = "ranger";
+    fn sinirli(sinir: f32) -> Self::Params {
+        ranger::RangerParams { max_weight: sinir, min_weight: -sinir, ..Default::default() }
+    }
+}
+
+fn iyilestirici() -> String {
+    match env::var("IYILESTIRICI") {
+        Ok(v) if !v.trim().is_empty() => v.trim().to_lowercase(),
+        _ => "adamw".to_string(),
+    }
+}
+
+/// Kaydı hangi iyileştiricinin yazdığını not eder (DEVAM'da denetlenir)
+fn kayit_damgala<O: Iyilestirici>(kayit_dizini: &str) {
+    std::fs::write(format!("{kayit_dizini}/optimiser_state/iyilestirici.txt"), O::AD).expect("kayıt damgalanamadı");
+}
+
+/// DEVAM kaydı başka iyileştiriciyle yazıldıysa durur: durum dosyaları uyuşmaz, sessizce bozuk eğitim olmasın.
+/// Damgasız (eski) kayıtların hepsi AdamW'dir. Kayıt hiç yoksa hatayı yükleme verir.
+fn kayit_denetle<O: Iyilestirici>(kayit_dizini: &str) {
+    let durum = format!("{kayit_dizini}/optimiser_state");
+    if !std::path::Path::new(&format!("{durum}/weights.bin")).exists() {
+        return;
+    }
+    let yazan = std::fs::read_to_string(format!("{durum}/iyilestirici.txt")).unwrap_or_else(|_| "adamw".to_string());
+    if yazan.trim() != O::AD {
+        eprintln!(
+            "HATA: {kayit_dizini} kaydı {} ile yazılmış, IYILESTIRICI={} ile sürdürülemez",
+            yazan.trim(),
+            O::AD
+        );
+        std::process::exit(1);
+    }
+}
+
 /// c mimarisi + tehdit girdileri. Tehditler ayrı bir seyrek girdi: ağırlıkları int8'e sığsın diye ±127/255 ile kırpılır.
 /// katmanli: k mimarisi (çok katmanlı çıkış); girdiler, veri ve eğitim düzeni t ile aynı.
-fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
+fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
     let h: usize = sayi("H", 1024);
     let ht: usize = sayi("HT", if katmanli { h / 2 } else { h });
     assert!(!katmanli || ht == h || ht == h / 2, "k mimarisinde HT, H ya da H/2 olmalı");
@@ -181,10 +237,15 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
     let tehditler = Arc::new(tehdit::Tehditler::new());
     let nt = tehditler.sayi();
     eprintln!(
-        "mimari {}, H={h}, HT={ht}, tehdit={nt}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}, ESLEME={esleme}, SEYREK={seyrek}",
-        if katmanli { "k" } else { "t" }
+        "mimari {}, H={h}, HT={ht}, tehdit={nt}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}, ESLEME={esleme}, IYILESTIRICI={}, SEYREK={seyrek}",
+        if katmanli { "k" } else { "t" },
+        O::AD
     );
     eprintln!("şah kovaları: {nk} {duzen:?}");
+    let dene_kayit: usize = sayi("DENE_KAYIT", 0);
+    if devam > 0 && dene_kayit == 0 {
+        kayit_denetle::<O>(&format!("checkpoints/{ad}-{devam}"));
+    }
 
     let taslar = ChessBucketsMirrored::new(duzen);
     let girdiler = ModelInputs::default()
@@ -280,16 +341,14 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
 
     let cihaz = DefaultDevice::new(0).unwrap();
     let agirliklar = ModelWeights::new(&tanim, 198273612);
-    let mut egitici =
-        Optimiser::<_, adam::AdamW<_>>::new(tanim, agirliklar, cihaz.clone(), Default::default()).unwrap();
-    let siki = AdamWParams { max_weight: 0.99, min_weight: -0.99, ..Default::default() };
-    egitici.set_params_for_weight("l0w", siki);
+    let mut egitici = Optimiser::<_, O>::new(tanim, agirliklar, cihaz.clone(), Default::default()).unwrap();
+    // Sınırlar: AdamW kırpmayı kendi adımında, Ranger içteki RAdam adımında yapar (Lookahead sınır içindeki iki
+    // ağırlığın ortalamasını alır, dışarı çıkamaz). Burada ayarlanmayanlar iki durumda da varsayılan ±1,98.
+    let siki = O::sinirli(0.99);
+    egitici.set_params_for_weight("l0w", siki.clone());
     egitici.set_params_for_weight("l0f", siki);
     let i8_sinir = 127.0 / f32::from(QA);
-    egitici.set_params_for_weight(
-        "l0t",
-        AdamWParams { max_weight: i8_sinir, min_weight: -i8_sinir, ..Default::default() },
-    );
+    egitici.set_params_for_weight("l0t", O::sinirli(i8_sinir));
 
     let carp = move |_: &_, w: Vec<f32>| w.into_iter().map(|x| x * olcek).collect::<Vec<f32>>();
     let mut bicim = vec![
@@ -319,14 +378,17 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
     }
     bicim.push(SavedFormat::id("l0t").round().quantise::<i8>(QA));
 
-    let dene_kayit: usize = sayi("DENE_KAYIT", 0);
-    let yukle = if dene_kayit > 0 { dene_kayit } else { devam };
-    if yukle > 0 {
-        egitici.load_from_checkpoint(&format!("checkpoints/{ad}-{yukle}/optimiser_state")).expect("kayıt yüklenemedi");
+    if dene_kayit > 0 {
+        egitici
+            .load_weights_from_file(&format!("checkpoints/{ad}-{dene_kayit}/optimiser_state/weights.bin"))
+            .expect("kayıt yüklenemedi");
+    } else if devam > 0 {
+        egitici.load_from_checkpoint(&format!("checkpoints/{ad}-{devam}/optimiser_state")).expect("kayıt yüklenemedi");
     }
     if superbatch == 0 {
         // eğitimsiz ağ: uzun eğitimden önce eğitici ↔ motor uyumunu denemek için (DENE ile birlikte)
         save_to_checkpoint(&mut egitici, &bicim, &format!("checkpoints/{ad}-0"));
+        kayit_damgala::<O>(&format!("checkpoints/{ad}-0"));
     } else if dene_kayit == 0 {
         let _ = std::fs::create_dir("checkpoints");
         let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
@@ -356,6 +418,7 @@ fn egit_tehdit(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
                 let sb = adim.superbatch();
                 if sb.is_multiple_of(kayit) || sb == adim.final_superbatch() {
                     save_to_checkpoint(egitici, &bicim, &format!("checkpoints/{ad}-{sb}"));
+                    kayit_damgala::<O>(&format!("checkpoints/{ad}-{sb}"));
                     println!("Saved [{ad}-{sb}]");
                 }
             },
@@ -407,9 +470,16 @@ fn tehdit_yaz(yol: &str) {
 }
 
 fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
+    let secim = iyilestirici();
     if mimari == "t" || mimari == "k" {
-        return egit_tehdit(ad, superbatch, veri, mimari == "k");
+        let katmanli = mimari == "k";
+        return match secim.as_str() {
+            "adamw" => egit_tehdit::<adam::AdamW<ExecutionContext>>(ad, superbatch, veri, katmanli),
+            "ranger" => egit_tehdit::<ranger::Ranger<ExecutionContext>>(ad, superbatch, veri, katmanli),
+            _ => panic!("IYILESTIRICI adamw ya da ranger olmalı ({secim} verildi)"),
+        };
     }
+    assert!(secim == "adamw", "IYILESTIRICI={secim} yalnız t ve k mimarilerinde var");
     assert!(matches!(mimari, "a" | "b" | "c"), "mimari a, b, c, t ya da k olmalı");
     let b = mimari == "b";
     let h: usize = sayi("H", if mimari == "a" { 512 } else { 1024 });

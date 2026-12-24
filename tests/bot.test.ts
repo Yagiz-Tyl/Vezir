@@ -263,3 +263,35 @@ test('açılış süzgeci: yalnız eşiği aşan kitap hamlesi elenir', async ()
   assert.equal(kitapReddi('c7c5', 'e7e6', 'M3', -59, 20), false, 'mat puanında karışma');
   assert.equal(kitapReddi('c7c5', null, 0, -59, 20), false);
 });
+
+test('kitap anahtarı: geçerken alma karesi yalnız yasal alış varsa yazılır', async () => {
+  const { kitapAnahtari } = await import('../bot/online-data.ts');
+  // yanda piyon yok
+  assert.equal(kitapAnahtari('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1'), 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
+  // yasal alış
+  assert.equal(kitapAnahtari('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1'), '4k3/8/8/3pP3/8/8/8/4K3 w - d6');
+  // alacak piyon açmazda (e sütununda kale): alış yasal değil
+  assert.equal(kitapAnahtari('4r1k1/8/8/3pP3/8/8/8/4K3 w - d6 0 1'), '4r1k1/8/8/3pP3/8/8/8/4K3 w - -');
+});
+
+test('kitap seçimi: pay içindeki yasal hamleler, ağırlıklı', async () => {
+  const { kitapSec } = await import('../bot/online-data.ts');
+  const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const kitap = { 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -': [['e2e5', 90], ['e2e4', 30], ['d2d4', 22], ['a2a3', 21]] as [string, number][] };
+  assert.equal(kitapSec(kitap, fen, 0), 'e2e4'); // yasadışı e2e5 sayılmaz
+  assert.equal(kitapSec(kitap, fen, 0.999), 'd2d4'); // a2a3 pay (8) dışında
+  assert.equal(kitapSec(kitap, fen, 0.8), 'e2e4'); // ağırlık 1 : e^-1,6 → e2e4 ≈ %83
+  assert.equal(kitapSec(kitap, fen, 0.999, 0), 'e2e4');
+  assert.equal(kitapSec(kitap, '4k3/8/8/8/8/8/8/4K3 w - - 0 1', 0), null);
+});
+
+test('üçüncü tekrar ve süzgeç süresi', async () => {
+  const { ucuncuTekrar, suzgecSuresi } = await import('../bot/online-data.ts');
+  const { START_FEN } = await import('../src/chess/types.ts');
+  const tur = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+  assert.equal(ucuncuTekrar(START_FEN, tur.slice(0, 3), 'f6g8'), false); // ikinci kez
+  assert.equal(ucuncuTekrar(START_FEN, [...tur, ...tur.slice(0, 3)], 'f6g8'), true);
+  assert.equal(suzgecSuresi(60_000, 1000), 400);
+  assert.equal(suzgecSuresi(60_000, 0), 150);
+  assert.equal(suzgecSuresi(3_000, 0), 30);
+});
