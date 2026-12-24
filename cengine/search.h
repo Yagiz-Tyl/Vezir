@@ -197,7 +197,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define HIZ2 0
 #endif
 // KOK: süre bitince yarım kalan derinlikte bulunan daha iyi kök hamlesi atılmaz; pencere daha dar başlar, üstten
-//   taşınca derinlik geçici olarak azalır; geçmiş tabloları hamleden hamleye 1/4 yerine 3/4 taşınır
+//   taşınca derinlik geçici olarak azalır (süre o sırada dolarsa taşan hamle oynanır); geçmiş tabloları hamleden hamleye 1/4 yerine 3/4 taşınır
 #ifndef KOK
 #define KOK 0
 #endif
@@ -1701,17 +1701,27 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
       int useWindow = k == 0 && lines == 1 && depth >= 5 && iabs(prevScore) < MATE - 400;
       if (useWindow) { alpha = prevScore - delta; if (alpha < -INF) alpha = -INF; beta = prevScore + delta; if (beta > INF) beta = INF; }
       int score = 0;
+#if KOK
+      int tasanHam = 0, tasanPuan = 0; // üstten taşan hamle: yeniden arama bitmeden süre dolarsa oynanır
+#endif
       for (;;) {
         score = negamax(KOK && depth - tasma > 0 ? depth - tasma : depth, alpha, beta, 0, 0, -1 CUTA(0));
         if (s_stopped) break;
         if (!useWindow || (score > alpha && score < beta)) break;
+#if KOK
+        tasanHam = score >= beta && pv_len[0] > 0 ? pv_table[0] : 0; tasanPuan = score;
+#endif
         if (score <= alpha) { tasma = 0; beta = (alpha + beta) >> 1; alpha -= delta; if (alpha < -INF) alpha = -INF; }
         else { if (tasma < 3) tasma++; beta += delta; if (beta > INF) beta = INF; }
         delta += delta >> 1;
         if (delta > 500) { alpha = -INF; beta = INF; }
       }
 #if KOK
-      if (s_stopped) { if (lines > 1 || pv_len[0] == 0) break; score = kok_puan; }
+      if (s_stopped) {
+        if (lines > 1) break;
+        if (pv_len[0] == 0) { if (tasanHam) { bestmove = tasanHam; s_best_score = tasanPuan; } break; }
+        score = kok_puan;
+      }
 #else
       if (s_stopped) break;
 #endif
