@@ -22,6 +22,7 @@ Motoru geliştirecek adımlar, bu gece yazılan kod, buluttaki ölçümler ve s�
 Hamle kalitesi: 24.008 konum, hamle başına 50.000 düğüm, tek iş parçacığı; seçilen hamleyi Reckless 60.000 düğümle puanladı. Birim: beklenen puanın binde biri, ± %95 aralık.
 Ölçümün sınırı: SPRT'de +68 veren tek iyi hamle uzatması burada fark göstermedi (−0,20 ± 0,30 kapatınca). Yani artı sonuç umut verir, güç kanıtı değildir; sıfır sonuç da işe yaramaz demek değildir.
 Paketten tek parça çıkarınca fark belirsiz: BUDA2'siz +0,24 ± 0,38, KES2'siz +0,24 ± 0,37, QS2'siz −0,24 ± 0,37, SAHSIZ'sız −0,21 ± 0,37. BUDA2 tek başına zararlı, paketin içinde değil (LMR2 ve GEC2'nin sayılarına göre yazıldı); bu yüzden yalnız büyük pakette var.
+İkinci, bağımsız 24.008 konumda çıkarma yeniden ölçüldü: KES2'siz +0,32 ± 0,37 (iki ölçüm birlikte +0,28 ± 0,26, saniyede düğüm de ~%4 artıyor), BUDA2'siz +0,07 ± 0,37, ikisi birden yokken +0,08 ± 0,37. KES2 sınırda: büyük paket geçerse kuyruktan sonra "KES2'siz paket" ayrı bir maçla denenmeli (`derle-paket.sh`'te HEPSI'den `-DKES2=1` çıkarılır).
 Uzun düşünmede de sürüyor: hamle başına 200.000 düğümle (12.004 konum) paket main'e göre +2,39 ± 0,47; aynı düğümde ortalama derinlik 12,5'ten 13,6'ya çıkıyor.
 Sayı oynatmaları (24.008 konum, 50.000 düğüm, pakete göre) fark vermedi: azaltma tabanı 0 iken −0,16 ± 0,37, 800 iken +0,10 ± 0,36; yumuşak budama +0,03 ± 0,36, sert budama +0,09 ± 0,35. Bu sayılar ancak maçla (SPSA) ayarlanır.
 
@@ -52,6 +53,7 @@ Süreler önceki Windows maçlarındaki ~1500 oyun/saatten tahmin.
 | Adım | Süre | Ne belirler |
 |---|---|---|
 | 1. gün: kuyruk | 5–13 sa | büyük paket geçerse 3. adım onun sayılarıyla; geçmezse geçen parçalarla |
+| Büyük paket geçtiyse, boş kalan bir aralıkta: KES2'siz paket, pakete karşı | en çok ~2,7 sa | geçerse KES2 atılır, kod sadeleşir |
 | 2. gece: çok katmanlı ağ (`egit-k.ps1`, 200 superbatch) | ~9 sa + maç | geçerse sonraki ağlar `k` ile; geçmezse önce hız (SEYREK cezası), sonra H/L boyları |
 | 3. ve 4. gece: SPSA, 4+0,04, gece başına ~30.000 oyun | 2 gece + SPRT | sayılar oynadıysa bir tur daha; oynamadıysa bırak |
 | 5. gece ve sonrası: BT4 etiketli mart–haziran 2024 ile en iyi mimariyi uzun eğitme | indirme (disk 24 GB, yer açmak gerekir) + 10–20 sa | geçerse 2. aşama (oyun sonucu) tekrar |
