@@ -1,8 +1,17 @@
 # Gece planı ve paketi (24 Aralık 2026)
 
-Motoru geliştirecek adımlar, bu gece yazılan kod, buluttaki ölçümler ve sıradaki işler. Hiçbir güç maçı oynanmadı; güç kararını yalnız SPRT verir.
+Motoru geliştirecek adımlar, bu gece yazılan kod, buluttaki ölçümler ve sıradaki işler. Güç kararını yalnız SPRT verir.
 
-## 1. Yazılan kod (hepsi varsayılan kapalı)
+**Maç sonuçları (Windows, 24 Aralık):**
+
+| Test | Sonuç |
+|---|---|
+| buyuk-24 (12 bayrak + hız, 690d790'a karşı, 8+0,08) | **KABUL +122,3 ± 18,7**, 414 oyun, 178G 38M 198B |
+| kok-24, ortak-24, ağ w | sürüyor |
+
+Bulut ölçümleri maçlardan önce yapıldı.
+
+## 1. Yazılan kod (KOK dışındakiler maçtan sonra varsayılan açık)
 
 | Bayrak | Ne yapar | Hamle kalitesi, tek başına |
 |---|---|---|
@@ -22,7 +31,7 @@ Motoru geliştirecek adımlar, bu gece yazılan kod, buluttaki ölçümler ve s�
 Hamle kalitesi: 24.008 konum, hamle başına 50.000 düğüm, tek iş parçacığı; seçilen hamleyi Reckless 60.000 düğümle puanladı. Birim: beklenen puanın binde biri, ± %95 aralık.
 Ölçümün sınırı: SPRT'de +68 veren tek iyi hamle uzatması burada fark göstermedi (−0,20 ± 0,30 kapatınca). Yani artı sonuç umut verir, güç kanıtı değildir; sıfır sonuç da işe yaramaz demek değildir.
 Paketten tek parça çıkarınca fark belirsiz: BUDA2'siz +0,24 ± 0,38, KES2'siz +0,24 ± 0,37, QS2'siz −0,24 ± 0,37, SAHSIZ'sız −0,21 ± 0,37. BUDA2 tek başına zararlı, paketin içinde değil (LMR2 ve GEC2'nin sayılarına göre yazıldı); bu yüzden yalnız büyük pakette var.
-İkinci, bağımsız 24.008 konumda çıkarma yeniden ölçüldü: KES2'siz +0,32 ± 0,37 (iki ölçüm birlikte +0,28 ± 0,26, saniyede düğüm de ~%4 artıyor), BUDA2'siz +0,07 ± 0,37, ikisi birden yokken +0,08 ± 0,37. KES2 sınırda: büyük paket geçerse kuyruktan sonra "KES2'siz paket" ayrı bir maçla denenmeli (`derle-paket.sh`'te HEPSI'den `-DKES2=1` çıkarılır).
+İkinci, bağımsız 24.008 konumda çıkarma yeniden ölçüldü: KES2'siz +0,32 ± 0,37 (iki ölçüm birlikte +0,28 ± 0,26, saniyede düğüm de ~%4 artıyor), BUDA2'siz +0,07 ± 0,37, ikisi birden yokken +0,08 ± 0,37. KES2 sınırda: büyük paket geçerse kuyruktan sonra "KES2'siz paket" ayrı bir maçla denenmeli (`derle-paket.sh`'te HEPSI'deki `-DKES2=1`, `-DKES2=0` yapılır).
 Uzun düşünmede de sürüyor: hamle başına 200.000 düğümle (12.004 konum) paket main'e göre +2,39 ± 0,47; aynı düğümde ortalama derinlik 12,5'ten 13,6'ya çıkıyor.
 Sayı oynatmaları (24.008 konum, 50.000 düğüm, pakete göre) fark vermedi: azaltma tabanı 0 iken −0,16 ± 0,37, 800 iken +0,10 ± 0,36; yumuşak budama +0,03 ± 0,36, sert budama +0,09 ± 0,35. Bu sayılar ancak maçla (SPSA) ayarlanır.
 

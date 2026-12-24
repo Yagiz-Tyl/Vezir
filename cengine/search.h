@@ -139,15 +139,16 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define LMR_HIST_DIV 6000
 #endif
 
-// 24 Ara adayları (notlar/gece-plani-2026-12-24.md). Hepsi varsayılan KAPALI; kapalıyken arama düğüm düğüm aynıdır.
+// 24 Ara paketi (notlar/gece-plani-2026-12-24.md). KOK dışındakiler birlikte SPRT KABUL (+122,3 ± 18,7, 414 oyun, 8+0,08) ve
+//   varsayılan AÇIK; tek tek ölçülmediler. KOK kendi maçını bekliyor. Hepsi 0 iken arama önceki sürümle düğüm düğüm aynıdır.
 // TT_KORU: alfayı geçemeyen düğümde "en iyi" hamle gürültüdür; tabloya yazılmaz, aynı konumun eski hamlesi korunur.
 //   Tablo hamlesi yoksa derinlik kısaltması (IIR) yalnız kesme beklenen ya da PV düğümünde yapılır.
 #ifndef TT_KORU
-#define TT_KORU 0
+#define TT_KORU 1
 #endif
 // TT_KUME: tablo 4'lü kümelere bölünür (bir önbellek satırı); sığ ve eski kayıt önce değişir, derin kayıt korunur
 #ifndef TT_KUME
-#define TT_KUME 0
+#define TT_KUME 1
 #endif
 // TT_PV: konum daha önce PV'de arandıysa tabloda işaretlenir (LMR2, BUDA2 ve SE2 daha az budar)
 #ifndef TT_PV
@@ -156,45 +157,45 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 // LMR2: azaltma 1/1024 yarım hamle hassasiyetinde; kesme düğümü, tablo hamlesi türü, PV izi, çocukların kesme sayısı,
 //   düzeltme büyüklüğü ve geçmiş birlikte; almalar ve şah çeken hamleler de (daha az) azaltılır; sonuca göre derin/sığ yeniden arama
 #ifndef LMR2
-#define LMR2 0
+#define LMR2 1
 #endif
 // BUDA2: sığ budama kalan derinlik yerine azaltılmış derinliğe göre; hamle sayısı sınırı her derinlikte, geçmiş ve SEE
 //   eşiği birlikte, kazançsız almalarda futility, PV düğümlerinde de
 #ifndef BUDA2
-#define BUDA2 0
+#define BUDA2 1
 #endif
 // KES2: düğüm başı budamalar: ters futility orta dönüş, boş hamle yalnız kesme düğümünde + derinde doğrulama,
 //   razoring her derinlikte, tablo puanıyla düzeltilmiş durağan değer
 #ifndef KES2
-#define KES2 0
+#define KES2 1
 #endif
 // PROBCUT: beta + pay üstüne çıkan iyi alma sığ aramada da tutuyorsa düğüm kesilir
 #ifndef PROBCUT
-#define PROBCUT 0
+#define PROBCUT 1
 #endif
 // GERIBAK (hindsight): ebeveyn çok azaltılmışsa ve durum kötüleşmediyse derinlik geri verilir; iki taraf da iyiyse kısaltılır
 #ifndef GERIBAK
-#define GERIBAK 0
+#define GERIBAK 1
 #endif
 // GEC2: geçmiş paketi: doğrusal bonus, 2 ve 4 yarım hamle önceki devam geçmişi, piyon geçmişi, alttan kalan düğümde önceki
 //   hamleye bonus, durağan değer farkıyla sıralama
 #ifndef GEC2
-#define GEC2 0
+#define GEC2 1
 #endif
 // SE2: tek iyi hamlede üç kat uzatma, PV'de daha büyük payla iki kat, kesme düğümünde kısaltma
 #ifndef SE2
-#define SE2 0
+#define SE2 1
 #endif
 // SAHSIZ: şahta otomatik derinlik artışı yok (şahta sakin aramaya düşülmez)
 #ifndef SAHSIZ
-#define SAHSIZ 0
+#define SAHSIZ 1
 #endif
 // QS2: sakin aramada her sonuç tabloya yazılır (beta kesmeleri dahil, hamlesiyle), tablo hamlesi önce, alma geçmişiyle
 //   sıralama, kazançsız almada futility, üçüncü hamleden sonra dur, şahtan kaçışta mat değilse tek sessiz hamle
 // HIZ2: tablo hamlesi hamle üretiminden önce denenir (keserse üretim ve puanlama hiç yapılmaz); almaların değişim
 //   denetimi (SEE) puanlarken değil, sırası gelince
 #ifndef HIZ2
-#define HIZ2 0
+#define HIZ2 1
 #endif
 // KOK: süre bitince yarım kalan derinlikte bulunan daha iyi kök hamlesi atılmaz; pencere daha dar başlar, üstten
 //   taşınca derinlik geçici olarak azalır (süre o sırada dolarsa taşan hamle oynanır); geçmiş tabloları hamleden hamleye 1/4 yerine 3/4 taşınır
@@ -205,7 +206,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define KOK_PEN 14
 #endif
 #ifndef QS2
-#define QS2 0
+#define QS2 1
 #endif
 // Adayların sayıları (L2 azaltma 1/1024 yarım hamle; diğerleri santipiyon ya da geçmiş birimi). AYAR=1 derlemesinde UCI seçeneği olur.
 #ifndef Q2_FUT
