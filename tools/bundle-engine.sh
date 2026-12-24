@@ -3,10 +3,11 @@
 SRC=$(realpath "$1"); OUT=$2
 export NODE_PATH=/opt/npm-tools/node_modules
 T=$(mktemp -d)
+YEREL="$(cd "$(dirname "$0")/.." && pwd)/node_modules/.bin/esbuild"; [ -x "$YEREL" ] || YEREL=/opt/npm-tools/node_modules/.bin/esbuild
 cat > $T/entry.ts <<EOT
 export { Position } from '$SRC/chess/position.ts';
 export { Searcher } from '$SRC/engine/search.ts';
 export { parseUciMove, moveToUci } from '$SRC/chess/notation.ts';
 export { START_FEN } from '$SRC/chess/types.ts';
 EOT
-"${ESBUILD:-/opt/npm-tools/node_modules/.bin/esbuild}" $T/entry.ts --bundle --platform=node --format=esm --outfile=$OUT --log-level=warning
+"${ESBUILD:-$YEREL}" $T/entry.ts --bundle --platform=node --format=esm --outfile=$OUT --log-level=warning

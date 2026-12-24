@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { getBook } from '../src/book/book.ts';
-import { explorerMove, tablebaseMove, tbEligible } from './online-data.ts';
+import { explorerMove, kitapReddi, tablebaseMove, tbEligible } from './online-data.ts';
 import { moveToUci, parseUciMove } from '../src/chess/notation.ts';
 import { Position } from '../src/chess/position.ts';
 import { START_FEN } from '../src/chess/types.ts';
@@ -608,6 +608,8 @@ let ponderHits = 0, ponderTries = 0;
 
 // ------------------------------------------------------------------ Oyun
 const book = getBook();
+/** Açılış süzgeci (cp; 0 = kapalı): kitap/usta hamlesi motorun kısa aramasına göre bu kadar kötüyse oynanmaz, motor düşünür. */
+const KITAP_SUZGEC = Number(process.env.BOT_KITAP_SUZGEC ?? 0);
 /** Tohumdan [0,1) sayı (oyun içinde tekrarlanabilir açılış seçimi). */
 function seededRandom(n: number): number {
   let t = (n >>> 0) + 0x6d2b79f5;
@@ -835,10 +837,25 @@ async function playGame(gameId: string): Promise<void> {
     const tb = mateNow ? { uci: mateNow, outcome: 'kazanç' as const, detail: 'mat' }
       : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, tbTimeoutMs(remaining, inc), fromPonder?.bestmove, repeats) : null;
     // 2) Açılış: usta oyunları istatistiği, yoksa yerel kitap
-    const ex = !tb && !fromPonder && startFen === START_FEN && remaining > 10_000
+    let ex = !tb && !fromPonder && startFen === START_FEN && remaining > 10_000
       ? await explorerMove(moves, myColor === 0, seededRandom(seed + moves.length * 7919), TOKEN, Math.min(1500, remaining / 30), log)
       : null;
-    const bp = fromPonder || tb || ex ? null : startFen === START_FEN ? book.pick(pos, seed) : null;
+    let bp = fromPonder || tb || ex ? null : startFen === START_FEN ? book.pick(pos, seed) : null;
+    const kitapUci = ex ?? bp?.uci;
+    if (KITAP_SUZGEC > 0 && kitapUci && legalNow.includes(kitapUci)) {
+      const ms = Math.max(50, Math.min(400, Math.floor(remaining / 150)));
+      const t0 = Date.now();
+      const iyi = await engine.search({ fen: startFen, moves, ms });
+      if (!iyi.error && iyi.bestmove && iyi.bestmove !== kitapUci) {
+        const son = await engine.search({ fen: startFen, moves: [...moves, kitapUci], ms });
+        const kitapCp = typeof son.cp === 'number' ? -son.cp : son.cp;
+        if (!son.error && kitapReddi(kitapUci, iyi.bestmove, iyi.cp, kitapCp, KITAP_SUZGEC)) {
+          log(`oyun ${gameId}: kitap hamlesi ${kitapUci} elendi (${kitapCp}, motor ${iyi.bestmove} ${iyi.cp})`);
+          ex = null; bp = null;
+        }
+      }
+      searchMs += Date.now() - t0;
+    }
     // Tablo "beraberlik" diyorsa hamleyi tablodan körü körüne almak yerine motor, kaybettiren hamleler dışlanarak
     // arar: rakibin hata yapma şansı en yüksek hamleyi seçer, tekrardan kaçınır, süre baskısında contempt'i kullanır.
     // (2026-12-05 id4TBrbY: +2 üstünken tablo konumuna girince listedeki ilk beraberlik hamlesi oynanıp berabere kalındı.)

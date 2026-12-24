@@ -254,3 +254,12 @@ test('tm2 süre planı: açılışta az, oyun ilerledikçe çok; artışsızda t
   assert.equal(ponderHitExtra(1000, 300, 'tm2'), 700);
 });
 
+test('açılış süzgeci: yalnız eşiği aşan kitap hamlesi elenir', async () => {
+  const { kitapReddi } = await import('../bot/online-data.ts');
+  assert.equal(kitapReddi('c7c5', 'e7e6', -16, -59, 20), true);
+  assert.equal(kitapReddi('c7c5', 'e7e6', -16, -30, 20), false);
+  assert.equal(kitapReddi('c7c5', 'c7c5', -16, -59, 20), false, 'motor da aynı hamleyi seçti');
+  assert.equal(kitapReddi('c7c5', 'e7e6', -16, -59, 0), false, 'kapalı');
+  assert.equal(kitapReddi('c7c5', 'e7e6', 'M3', -59, 20), false, 'mat puanında karışma');
+  assert.equal(kitapReddi('c7c5', null, 0, -59, 20), false);
+});

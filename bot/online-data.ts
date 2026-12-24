@@ -113,6 +113,15 @@ export function pickExplorerMove(moves: ExplorerMove[], white: boolean, rand: nu
   return good[good.length - 1].uci;
 }
 
+/**
+ * Açılış süzgeci: kitap hamlesi motorun kısa aramasına göre en iyi hamleden en az `esik` santipiyon kötüyse true.
+ * Puanlar bizim açımızdan; mat puanı ("M3" gibi) varsa ya da motor da aynı hamleyi seçtiyse karışılmaz.
+ */
+export function kitapReddi(kitap: string, enIyi: string | null, enIyiCp: number | string, kitapCp: number | string, esik: number): boolean {
+  if (!(esik > 0) || !enIyi || enIyi === kitap || typeof enIyiCp !== 'number' || typeof kitapCp !== 'number') return false;
+  return enIyiCp - kitapCp >= esik;
+}
+
 let explorerNeedsAuthWarned = false;
 /** İlk EXPLORER_MAX_PLY yarım hamlede usta oyunlarından hamle; yoksa null (yerel kitap/motor devam eder). */
 export async function explorerMove(playedUci: string[], white: boolean, rand: number, token: string, timeoutMs = 1500, log?: (s: string) => void): Promise<string | null> {
