@@ -11,6 +11,15 @@
 typedef uint64_t U64;
 typedef int16_t i16;
 
+// Akümülatörlerin hizası: 64 bayt = bir önbellek satırı (AVX-512 erişimi iki satıra bölünmesin). WebAssembly'de 16 yeter.
+#ifndef HIZA
+#ifdef __wasm__
+#define HIZA 16
+#else
+#define HIZA 64
+#endif
+#endif
+
 // CORRHIST: ağın benzer konumlardaki yanılgısını aramadan öğrenip durağan değere ekler (search.h corr_get). SPRT KABUL (23 Ara 2026).
 #ifndef CORRHIST
 #define CORRHIST 1
@@ -211,7 +220,7 @@ typedef struct {
   int acc_dirty;
   Acc acc;         // NNUE akümülatörü (nnue.h); POS_COPY için acc ve sonrası son alanlar olmalı
 #if NNUE_THR
-  struct { i16 v[2][NNUE_HT] __attribute__((aligned(16))); } tacc; // tehdit girdilerinin akümülatörü (tehdit.h)
+  struct { i16 v[2][NNUE_HT] __attribute__((aligned(HIZA))); } tacc; // tehdit girdilerinin akümülatörü (tehdit.h)
 #endif
 } Pos;
 #if NNUE_THR
@@ -247,7 +256,7 @@ static void nnue_build_persp(i16 *dst, const i16 *src, const NnueDelta *d, int p
 // Şah kovası / ayna değişince yenileme önbelleği: iş parçacığı başına, her bakış açısı ve (kova, ayna) için son
 // kurulan akümülatör ve o anki taş bitboard'ları. Yeni akümülatör = önbellekteki + (eklenen − çıkan taşlar);
 // int16 toplama sarmalı olduğundan sonuç baştan hesaplamayla bit bit aynıdır.
-typedef struct { i16 acc[NNUE_H] __attribute__((aligned(32))); U64 bb[16]; } NnFinE;
+typedef struct { i16 acc[NNUE_H] __attribute__((aligned(64))); U64 bb[16]; } NnFinE;
 typedef struct { NnFinE e[2][NNUE_BUCKETS * 2]; int gen; } NnFinny;
 #if SMP
 #ifndef SMP_TD_MAX

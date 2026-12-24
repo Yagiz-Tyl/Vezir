@@ -47,30 +47,46 @@ static void *bs_ayir(size_t n, int *buyuk) {
   return p;
 }
 
+/** Tehdit ağırlıklarından önce bırakılacak boşluk: ağırlıklar önbellek satırına hizalansın (ağın başı zaten 64 bayta hizalı). */
+#if NNUE_THR
+#define BS_BOSLUK(len) ((int)((64 - ((size_t)(len) - NN_THR_BYTES) % 64) % 64))
+#define BS_BOSLUK_YAZ(n) (nn_wt_bosluk = (n))
+#else
+#define BS_BOSLUK(len) 0
+#define BS_BOSLUK_YAZ(n) ((void)0)
+#endif
+static void bs_yerlestir(uint8_t *m, const uint8_t *ag, int len) {
+  size_t bas = (size_t)len - NN_THR_BYTES;
+  memcpy(m, ag, bas); memcpy(m + bas + BS_BOSLUK(len), ag + bas, NN_THR_BYTES);
+}
 /** Ağı büyük sayfalı salt okunur belleğe alır; olmazsa verilen adresi döndürür. */
 static const uint8_t *bs_ag(const uint8_t *ag, int len, int *buyuk) {
   *buyuk = 0;
+  BS_BOSLUK_YAZ(0);
 #ifdef _WIN32
-  // Yerleşim: [hazır bayrağı, 64 bayt][ağ]. Ad ağın özetinden gelir, içerik yine de karşılaştırılır.
+  // Yerleşim: [hazır bayrağı, 64 bayt][ağ, tehdit ağırlıklarından önce hizalama boşluğuyla]. Ad ağın özetinden gelir, içerik yine de karşılaştırılır.
   if (!bs_izin()) return ag;
-  U64 oz = 1469598103934665603ULL ^ (U64)len;
+  U64 oz = 1469598103934665603ULL ^ (U64)len ^ ((U64)BS_BOSLUK(len) << 40); // boşluksuz yerleşim kullanan eski sürümle ad çakışmasın
   for (int i = 0; i + 8 <= len; i += 8) { U64 x; memcpy(&x, ag + i, 8); oz = (oz ^ x) * 1099511628211ULL; oz ^= oz >> 29; }
   char ad[64]; snprintf(ad, sizeof ad, "Local\\vezir-ag-%016llx", (unsigned long long)oz);
-  size_t L = BS_YUVARLA((size_t)len + 64);
+  size_t L = BS_YUVARLA((size_t)len + 128);
   HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE | SEC_COMMIT | SEC_LARGE_PAGES, (DWORD)((U64)L >> 32), (DWORD)L, ad);
   int vardi = GetLastError() == ERROR_ALREADY_EXISTS;
   if (!h) return ag;
   uint8_t *m = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE | FILE_MAP_LARGE_PAGES, 0, 0, L);
   if (!m) { CloseHandle(h); return ag; }
   volatile LONG *hazir = (volatile LONG *)m;
-  if (!vardi) { memcpy(m + 64, ag, (size_t)len); InterlockedExchange(hazir, 1); }
+  if (!vardi) { bs_yerlestir(m + 64, ag, len); InterlockedExchange(hazir, 1); }
   else for (int i = 0; i < 300 && !*hazir; i++) Sleep(10); // kuran süreç kopyalamayı bitirsin
-  if (!*hazir || memcmp(m + 64, ag, (size_t)len)) { UnmapViewOfFile(m); CloseHandle(h); return ag; }
+  size_t bas = (size_t)len - NN_THR_BYTES;
+  if (!*hazir || memcmp(m + 64, ag, bas) || memcmp(m + 64 + bas + BS_BOSLUK(len), ag + bas, NN_THR_BYTES)) { UnmapViewOfFile(m); CloseHandle(h); return ag; }
   *buyuk = 1;
+  BS_BOSLUK_YAZ(BS_BOSLUK(len));
   return m + 64; // tanıtıcı bilerek kapatılmaz: bölüm süreç boyunca yaşar
 #elif defined(MADV_HUGEPAGE)
-  uint8_t *m = bs_ayir((size_t)len, buyuk);
-  memcpy(m, ag, (size_t)len);
+  uint8_t *m = bs_ayir((size_t)len + 64, buyuk);
+  bs_yerlestir(m, ag, len);
+  BS_BOSLUK_YAZ(BS_BOSLUK(len));
   return m;
 #else
   return ag;

@@ -50,6 +50,7 @@ static int q_head = 0, q_len = 0;
 static pthread_mutex_t q_mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t q_cv = PTHREAD_COND_INITIALIZER;
 static volatile int searching = 0, pondering = 0, infinite_ = 0, waiting_release = 0, quitting = 0;
+static int go_bekleyen = 0, erken_dur = 0, erken_vur = 0; // kuyrukta başlamamış "go" sayısı; o sırada gelen "stop" / "ponderhit"
 static double ponder_budget = 0, ponder_started = 0, ponder_soft = 0, s_start_main = 0;
 
 static void push_line(const char *s) {
@@ -92,6 +93,9 @@ static void *reader(void *arg) {
       if (pondering) { pondering = 0; ext_deadline = host_now() + ponderhit_extra(ponder_budget, host_now() - ponder_started); if (ponder_soft > 0) ext_soft_ms = host_now() - s_start_main + ponderhit_extra(ponder_soft, host_now() - ponder_started); }
       pthread_cond_broadcast(&q_cv); pthread_mutex_unlock(&q_mx); continue;
     }
+    if (!busy && go_bekleyen && starts(s, "stop")) { erken_dur = 1; pthread_mutex_unlock(&q_mx); continue; }
+    if (!busy && go_bekleyen && starts(s, "ponderhit")) { erken_vur = 1; pthread_mutex_unlock(&q_mx); continue; }
+    if (starts(s, "go")) go_bekleyen++;
     if (busy && starts(s, "isready")) { pthread_mutex_unlock(&q_mx); out("readyok"); continue; }
     if (starts(s, "quit")) { quitting = 1; ext_stop = 1; pondering = 0; infinite_ = 0; pthread_cond_broadcast(&q_cv); }
     pthread_mutex_unlock(&q_mx);
@@ -184,7 +188,10 @@ static double num_after(const char *s, const char *key, double def) {
 }
 
 static void go(const char *s) {
-  if (!load_root()) { out("info string gecersiz konum"); out("bestmove 0000"); return; }
+  if (!load_root()) {
+    pthread_mutex_lock(&q_mx); go_bekleyen--; erken_dur = erken_vur = 0; pthread_mutex_unlock(&q_mx);
+    out("info string gecersiz konum"); out("bestmove 0000"); return;
+  }
   int white = root_pos.side == 0;
   double wtime = num_after(s, "wtime", -1), btime = num_after(s, "btime", -1);
   double winc = num_after(s, "winc", 0), binc = num_after(s, "binc", 0);
@@ -204,12 +211,15 @@ static void go(const char *s) {
   if (budget < 1) budget = 1;
 
   pthread_mutex_lock(&q_mx);
+  go_bekleyen--;
+  if (erken_vur) { erken_vur = 0; isPonder = 0; } // tahmin arama başlamadan tuttu: sıradan arama
   ext_stop = 0; ext_deadline = 1e300;
   cv_set_soft(isPonder || isInf ? 0 : soft);
   cv_set_contempt(opt_contempt);
   pondering = isPonder; infinite_ = isInf;
   ponder_budget = budget; ponder_soft = soft; ponder_started = s_start_main = host_now();
   searching = 1;
+  if (erken_dur) { erken_dur = 0; ext_stop = 1; pondering = infinite_ = 0; }
   pthread_mutex_unlock(&q_mx);
 
   // Vezir'e özel: "excludemoves m1 m2 ..." (komutun sonunda) kökte aranmayacak hamleler (bot: tabloya göre kaybettirenler, tekrar)

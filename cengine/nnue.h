@@ -37,7 +37,7 @@
 #define NNUE_SCALE 154  // ağlar SK=2,6 ile eğitilir (hedef sigmoid(2,6·puan/400)); 400/2,6 ≈ 154 → çıktı el yapımı santipiyon ölçeğinde
 #endif
 
-typedef struct { i16 v[2][NNUE_H] __attribute__((aligned(16))); } Acc;
+typedef struct { i16 v[2][NNUE_H] __attribute__((aligned(HIZA))); } Acc;
 typedef struct { int n_add, n_sub; int add_pc[2], add_sq[2], sub_pc[2], sub_sq[2]; } NnueDelta;
 #define NNUE_ADD(d, pc, sq) do { (d).add_pc[(d).n_add] = (pc); (d).add_sq[(d).n_add++] = (sq); } while (0)
 #define NNUE_SUB(d, pc, sq) do { (d).sub_pc[(d).n_sub] = (pc); (d).sub_sq[(d).n_sub++] = (sq); } while (0)
@@ -46,14 +46,15 @@ static int nnue_on = 0;
 #if BUYUK_SAYFA
 static const i16 *NN_W1; // ağ dosyasının içinde yerinde (bellek program boyunca durur)
 #else
-static i16 NN_W1[NNUE_IN * NNUE_H] __attribute__((aligned(16)));
+static i16 NN_W1[NNUE_IN * NNUE_H] __attribute__((aligned(HIZA)));
 #endif
-static i16 NN_B1[NNUE_H] __attribute__((aligned(16)));
+static i16 NN_B1[NNUE_H] __attribute__((aligned(HIZA)));
 #if NNUE_ACT != 2
-static i16 NN_W2[NNUE_OUT * 2 * NNUE_H] __attribute__((aligned(16)));
+static i16 NN_W2[NNUE_OUT * 2 * NNUE_H] __attribute__((aligned(HIZA)));
 static int32_t NN_B2[NNUE_OUT];
 #endif
 #if NNUE_THR
+static int nn_wt_bosluk = 0; // bs_ag tehdit ağırlıklarını önbellek satırına hizalarken araya koyduğu bayt sayısı
 static const int8_t *nn_wt = 0; // tehdit ağırlıkları: ağ arabelleğinin içinde, kopyalanmaz (arabellek yaşamalı)
 #define NN_THR_BYTES ((unsigned long)NNUE_THR * NNUE_HT)
 #define NN_TACC(p) , (p)->tacc.v
@@ -329,7 +330,7 @@ static int nnue_load(const uint8_t *buf, int len) {
   for (int k = 0; k < NNUE_OUT; k++, q += 4) NN_B2[k] = (int32_t)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24));
 #endif
 #if NNUE_THR
-  nn_wt = (const int8_t *)q;
+  nn_wt = (const int8_t *)q + nn_wt_bosluk;
 #endif
   nnue_on = 1;
   return 1;
