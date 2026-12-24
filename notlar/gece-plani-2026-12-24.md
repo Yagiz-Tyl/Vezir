@@ -7,11 +7,12 @@ Motoru geliştirecek adımlar, bu gece yazılan kod, buluttaki ölçümler ve s�
 | Test | Sonuç |
 |---|---|
 | buyuk-24 (12 bayrak + hız, 690d790'a karşı, 8+0,08) | **KABUL +122,3 ± 18,7**, 414 oyun, 178G 38M 198B |
-| kok-24, ortak-24, ağ w | sürüyor |
+| kok-24 (üstüne KOK, 8+0,08) | **KABUL +29,7 ± 13,0**, 692 oyun, 194G 135M 363B |
+| ortak-24, ağ w | sürüyor |
 
 Bulut ölçümleri maçlardan önce yapıldı.
 
-## 1. Yazılan kod (KOK dışındakiler maçtan sonra varsayılan açık)
+## 1. Yazılan kod (maçlardan sonra hepsi varsayılan açık)
 
 | Bayrak | Ne yapar | Hamle kalitesi, tek başına |
 |---|---|---|

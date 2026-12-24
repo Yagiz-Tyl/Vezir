@@ -28,7 +28,7 @@ N
 }
 BT4=$C/nets/cv-nnue-1024kt-bt4.nnue
 ANA=$(mktemp -d); git -C "$KOK_D" archive 690d790 cengine | tar x -C "$ANA"; birer main "$ANA/cengine" "$BT4" 1 64; rm -r "$ANA"
-for b in 00 01 10 11; do E=; [ ${b:0:1} = 1 ] && E="$E -DKOK=1"; [ ${b:1:1} = 1 ] && E="$E -DCORR_ORTAK=1"
+for b in 00 01 10 11; do E="-DKOK=${b:0:1}"; [ ${b:1:1} = 1 ] && E="$E -DCORR_ORTAK=1"
   birer a-$b "$C" "$BT4" 1 64 $HEPSI $E
   [ -z "$KAG" ] || DERINLIK=8 birer k-a-$b "$C" "$(realpath "$KAG")" 2 128 $HEPSI $E
 done

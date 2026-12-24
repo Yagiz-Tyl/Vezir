@@ -140,7 +140,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #endif
 
 // 24 Ara paketi (notlar/gece-plani-2026-12-24.md). KOK dışındakiler birlikte SPRT KABUL (+122,3 ± 18,7, 414 oyun, 8+0,08) ve
-//   varsayılan AÇIK; tek tek ölçülmediler. KOK kendi maçını bekliyor. Hepsi 0 iken arama önceki sürümle düğüm düğüm aynıdır.
+//   varsayılan AÇIK; tek tek ölçülmediler. KOK onun üstüne KABUL (+29,7 ± 13,0, 692 oyun, 8+0,08). Hepsi 0 iken arama önceki sürümle düğüm düğüm aynıdır.
 // TT_KORU: alfayı geçemeyen düğümde "en iyi" hamle gürültüdür; tabloya yazılmaz, aynı konumun eski hamlesi korunur.
 //   Tablo hamlesi yoksa derinlik kısaltması (IIR) yalnız kesme beklenen ya da PV düğümünde yapılır.
 #ifndef TT_KORU
@@ -200,7 +200,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 // KOK: süre bitince yarım kalan derinlikte bulunan daha iyi kök hamlesi atılmaz; pencere daha dar başlar, üstten
 //   taşınca derinlik geçici olarak azalır (süre o sırada dolarsa taşan hamle oynanır); geçmiş tabloları hamleden hamleye 1/4 yerine 3/4 taşınır
 #ifndef KOK
-#define KOK 0
+#define KOK 1
 #endif
 #ifndef KOK_PEN
 #define KOK_PEN 14
