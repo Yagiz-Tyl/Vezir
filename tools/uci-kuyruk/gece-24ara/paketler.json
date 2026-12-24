@@ -1,0 +1,15 @@
+{
+  "buyuk": { "ad": "buyuk-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 4000 },
+  "ince": [
+    { "ad": "kok-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 4000 },
+    { "ad": "ortak-24", "tc": "4+0.04", "elo0": 0, "elo1": 5, "enCok": 1600, "is": 4, "es": 3 }
+  ],
+  "yedek": [
+    { "ad": "tablo-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 3000 },
+    { "ad": "gecmis-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 3000 },
+    { "ad": "azaltma-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 3000 },
+    { "ad": "dugum-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 3000 },
+    { "ad": "uzatma-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 3000 },
+    { "ad": "sakin-24", "tc": "8+0.08", "elo0": 0, "elo1": 5, "enCok": 3000 }
+  ]
+}
