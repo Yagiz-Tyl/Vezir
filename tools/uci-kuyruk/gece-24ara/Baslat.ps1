@@ -1,4 +1,4 @@
-# Ustayi kendi basina yasayan gizli bir surec olarak baslatir (Claude uygulamasi kapansa da surer).
+# Ustayi kendi basina yasayan gizli bir surec olarak baslatir (baslatan pencere kapansa da surer).
 param([string]$Betik = 'usta.ps1')
 $G = $PSScriptRoot
 $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$G\$Betik`""; CurrentDirectory = $G }
