@@ -8,7 +8,8 @@ Motoru geliştirecek adımlar, bu gece yazılan kod, buluttaki ölçümler ve s�
 |---|---|
 | buyuk-24 (12 bayrak + hız, 690d790'a karşı, 8+0,08) | **KABUL +122,3 ± 18,7**, 414 oyun, 178G 38M 198B |
 | kok-24 (üstüne KOK, 8+0,08) | **KABUL +29,7 ± 13,0**, 692 oyun, 194G 135M 363B |
-| ortak-24, ağ w | sürüyor |
+| ortak-24 (üstüne CORR_ORTAK, 4 iş parçacığı, 4+0,04) | karar yok, +10,2 ± 8,7, 1600 oyun, 419G 372M 809B, LLR 1,93; kapalı kaldı, daha uzun maça aday |
+| ağ w | sürüyor |
 
 Bulut ölçümleri maçlardan önce yapıldı.
 
