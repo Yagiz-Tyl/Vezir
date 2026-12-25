@@ -63,6 +63,7 @@ static void bs_yerlestir(uint8_t *m, const uint8_t *ag, int len) {
 static const uint8_t *bs_ag(const uint8_t *ag, int len, int *buyuk) {
   *buyuk = 0;
   BS_BOSLUK_YAZ(0);
+  if ((size_t)len <= NN_THR_BYTES) return ag; // ağsız derleme (yalnız başlık) ya da kırpık dosya: denetimi net_load_from yapar
 #ifdef _WIN32
   // Yerleşim: [hazır bayrağı, 64 bayt][ağ, tehdit ağırlıklarından önce hizalama boşluğuyla]. Ad ağın özetinden gelir, içerik yine de karşılaştırılır.
   if (!bs_izin()) return ag;
