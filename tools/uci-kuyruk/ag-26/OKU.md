@@ -5,6 +5,8 @@ Klasör Windows'ta: `vezir-windows\ag-26` (zip `vezir-windows` içine açılır;
 **Yalnız denetim (maç yok, bota dokunmaz):** `powershell -NoProfile -ExecutionPolicy Bypass -File ag-26\usta.ps1 -Kuru`
 **Başlatma:** `Testleri-Baslat.bat` ya da `powershell -NoProfile -ExecutionPolicy Bypass -File ag-26\Baslat.ps1`
 
+**25 Aralık paketi bitince kendiliğinden başlasın:** `powershell -NoProfile -ExecutionPolicy Bypass -File ag-26\Baslat.ps1 -Betik Bekle.ps1` (vazgeçmek: boş `IPTAL.txt`; o paket `BOTU-AC.txt` ile erken kesilirse bot açık bırakılır, paketin sürdürülüp bitmesi beklenir; bilgisayar yeniden açılırsa yeniden verilmeli)
+
 Sırası:
 1. Taban: botun o anki ağı (t = bugünkü, k = çok katmanlı) ve araması (main, y-0, y-1) kendiliğinden bulunur, `taban.txt` ve `taban.nnue` olarak saklanır. 25 Aralık paketi sürüyorsa ya da yarım kaldıysa, botun motoru tanınmıyorsa hiçbir şeye dokunmadan durur.
 2. Bot oyundaysa bitmesini bekler, sonra kapatır.

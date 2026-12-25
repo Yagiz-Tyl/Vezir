@@ -1,6 +1,6 @@
 # Devir notu (6 Aralık 2026)
 
-> **25 Ara 2026: ağ paketi 26 HAZIR, başlatılmadı (Yağız'ın onayı bekleniyor; 25 Aralık paketinden sonra çalışır).** Piyon çifti girdileri, vezirli çıkış kovası, kararı belli konumları azaltma ve yeni öğrenme hızı düzeni tek eğitimde (`NNUE_PP`, `NNUE_VK`, CVN7; varsayılan ağ değişmedi). Paket `tools/uci-kuyruk/ag-26`, gerekçe ve denetimler `notlar/ag-paketi-2026-12-25.md`.
+> **25 Ara 2026: ağ paketi 26 HAZIR ve ONAYLI, 25 Aralık paketi bitince başlayacak.** Piyon çifti girdileri, vezirli çıkış kovası, kararı belli konumları azaltma ve yeni öğrenme hızı düzeni tek eğitimde (`NNUE_PP`, `NNUE_VK`, CVN7; varsayılan ağ değişmedi). Paket `tools/uci-kuyruk/ag-26`, gerekçe ve denetimler `notlar/ag-paketi-2026-12-25.md`.
 >
 > **25 Ara 2026: 3000 hedefi, ikinci paket HAZIR, Windows'ta başlatılmadı (Yağız'ın onayı bekleniyor).** Bulutta eşit düğümle geçen aramalar: SIRA2, LMR3, KUCUK3, SPSA sayıları (hepsi varsayılan kapalı; `tools/uci-kuyruk/gece-25ara/yeni-bayraklar.txt`). Hepsi birlikte main'e karşı bulutta 5+0,05'te +66,7 ± 13,0 (745 oyun). Paket: yeni arama → ortak tablolar → çok katmanlı ağ. Plan ve ölçümler: `notlar/3000-plani-2026-12-25.md`.
 
