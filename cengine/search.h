@@ -24,7 +24,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #endif
 // CORR_ORTAK: düzeltme tabloları iş parçacıkları arasında ortak (yarışlar zararsız: TT gibi eşzamansız okunur/yazılır)
 #ifndef CORR_ORTAK
-#define CORR_ORTAK 0
+#define CORR_ORTAK 1
 #endif
 // OYLAMA: çok iş parçacıklı aramada hamleyi bütün iş parçacıkları derinlik ve puan ağırlığıyla seçer (kapalıyken yalnız ana)
 #ifndef OYLAMA
@@ -136,7 +136,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define CHK_EXT_D 1000
 #endif
 #ifndef LMR_HIST_DIV
-#define LMR_HIST_DIV 6000
+#define LMR_HIST_DIV 4960
 #endif
 
 // 24 Ara paketi (notlar/gece-plani-2026-12-24.md). KOK dışındakiler birlikte SPRT KABUL (+122,3 ± 18,7, 414 oyun, 8+0,08) ve
@@ -208,15 +208,15 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef QS2
 #define QS2 1
 #endif
-// 25 Ara adayları (notlar/3000-plani-2026-12-25.md). Hepsi varsayılan KAPALI; kapalıyken arama düğüm düğüm aynıdır.
+// 25 Ara (notlar/3000-plani-2026-12-25.md): SIRA2, ALMA2, LMR3, KUCUK3, SPSA sayıları ve CORR_ORTAK + NMPTEK SPRT ile geçti, AÇIK. TTGEC, TEKRAR, OLCEK, CORR2, QSTEH kapalı.
 // SIRA2: sessiz hamle sırası: öldürücü/karşı hamle sabit önceliği yerine geçmiş toplamına ek puan; ucuz taşın vurduğu taşı
 //   kurtarma, vurulan kareye gitmeme, şah çeken ve taş tehdit eden güvenli kare, şah önü piyonunu oynatmama
 #ifndef SIRA2
-#define SIRA2 0
+#define SIRA2 1
 #endif
 // ALMA2: "iyi alma" eşiği alınan taşa ve alma geçmişine göre kayar (piyon almada sıkı, büyük taşta gevşek)
 #ifndef ALMA2
-#define ALMA2 0
+#define ALMA2 1
 #endif
 // TTGEC: tablo kesmesinde tablo hamlesinin geçmişi güçlenir; kesme yalnız düğüm türü uyuyorsa ya da derindeyse, 50 hamleye yakınken yok
 #ifndef TTGEC
@@ -237,12 +237,12 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 // LMR3: PV'de alfa yükseldikten sonra, tablo puanı alfanın altındayken ve durağan değer alfanın altındayken daha çok azaltma;
 //   azaltılmış arama alfayı geçerse devam geçmişine bonus
 #ifndef LMR3
-#define LMR3 0
+#define LMR3 1
 #endif
 // KUCUK3: boş hamle az farkla tutmazsa derinlik bir azalır; durağan değer beta üstündeyse "iyileşiyor" sayılır;
 //   durağan değer sonucu öngörmediyse geçmiş bir derinlik fazla öğrenir
 #ifndef KUCUK3
-#define KUCUK3 0
+#define KUCUK3 1
 #endif
 // QSTEH: sakin aramada şahtan kaçışlar bu düğümün tehdit haritasıyla sıralanır (kapalıyken başka düğümden kalan harita)
 #ifndef QSTEH
@@ -250,134 +250,134 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #endif
 // NMPTEK: tek numaralı iş parçacıkları boş hamlede bir derinlik az azaltır (yalnız çok iş parçacığında)
 #ifndef NMPTEK
-#define NMPTEK 0
+#define NMPTEK 1
 #endif
 #ifndef S2_KATIL
-#define S2_KATIL 8000
+#define S2_KATIL 8137
 #endif
 #ifndef S2_KACIS
-#define S2_KACIS 1024   // tehdit puanlarının 1/1024 ölçeği
+#define S2_KACIS 880   // tehdit puanlarının 1/1024 ölçeği
 #endif
 #ifndef L3_ALFA
-#define L3_ALFA 1200
+#define L3_ALFA 1366
 #endif
 #ifndef L3_TTALT
-#define L3_TTALT 400
+#define L3_TTALT 541
 #endif
 #ifndef L3_FARK
 #define L3_FARK 3
 #endif
 // Adayların sayıları (L2 azaltma 1/1024 yarım hamle; diğerleri santipiyon ya da geçmiş birimi). AYAR=1 derlemesinde UCI seçeneği olur.
 #ifndef Q2_FUT
-#define Q2_FUT 160
+#define Q2_FUT 153
 #endif
 #ifndef Q2_MC
 #define Q2_MC 3
 #endif
 #ifndef Q2_SEE
-#define Q2_SEE 0
+#define Q2_SEE (-6)
 #endif
 #ifndef L2_TABAN
-#define L2_TABAN 300
+#define L2_TABAN 375
 #endif
 #ifndef L2_BOL
-#define L2_BOL 512
+#define L2_BOL 583
 #endif
 #ifndef L2_IYI
-#define L2_IYI 700
+#define L2_IYI 682
 #endif
 #ifndef L2_KESME
-#define L2_KESME 1400
+#define L2_KESME 1390
 #endif
 #ifndef L2_KESME_TT
-#define L2_KESME_TT 700
+#define L2_KESME_TT 701
 #endif
 #ifndef L2_TTALMA
-#define L2_TTALMA 700
+#define L2_TTALMA 672
 #endif
 #ifndef L2_PV
-#define L2_PV 1024
+#define L2_PV 798
 #endif
 #ifndef L2_IZ
-#define L2_IZ 800
+#define L2_IZ 618
 #endif
 #ifndef L2_IZ_PUAN
-#define L2_IZ_PUAN 500
+#define L2_IZ_PUAN 498
 #endif
 #ifndef L2_IZ_DER
-#define L2_IZ_DER 500
+#define L2_IZ_DER 404
 #endif
 #ifndef L2_COCUK
-#define L2_COCUK 900
+#define L2_COCUK 831
 #endif
 #ifndef L2_SAH
-#define L2_SAH 900
+#define L2_SAH 962
 #endif
 #ifndef L2_KATIL
-#define L2_KATIL 800
+#define L2_KATIL 862
 #endif
 #ifndef L2_ALMA
-#define L2_ALMA 700
+#define L2_ALMA 644
 #endif
 #ifndef L2_DUZ
-#define L2_DUZ 16
+#define L2_DUZ 19
 #endif
 #ifndef L2_DERIN
-#define L2_DERIN 50
+#define L2_DERIN 44
 #endif
 #ifndef L2_SIG
-#define L2_SIG 9
+#define L2_SIG 5
 #endif
 #ifndef B2_FUT_D
 #define B2_FUT_D 9
 #endif
 #ifndef B2_FUT
-#define B2_FUT 100
+#define B2_FUT 91
 #endif
 #ifndef B2_FUT_M
-#define B2_FUT_M 95
+#define B2_FUT_M 105
 #endif
 #ifndef B2_FUT_G
-#define B2_FUT_G 200   // geçmişin 1/B2_FUT_G'si cp
+#define B2_FUT_G 198   // geçmişin 1/B2_FUT_G'si cp
 #endif
 #ifndef B2_GEC_D
 #define B2_GEC_D 4
 #endif
 #ifndef B2_GEC
-#define B2_GEC 3500
+#define B2_GEC 3606
 #endif
 #ifndef B2_SEE_Q
 #define B2_SEE_Q 28
 #endif
 #ifndef B2_SEE_C
-#define B2_SEE_C 100
+#define B2_SEE_C 85
 #endif
 #ifndef B2_AFUT
-#define B2_AFUT 220
+#define B2_AFUT 172
 #endif
 #ifndef B2_AFUT_M
-#define B2_AFUT_M 180
+#define B2_AFUT_M 155
 #endif
 #ifndef K2_RAZ
-#define K2_RAZ 300
+#define K2_RAZ 265
 #endif
 #ifndef K2_RAZ_M
-#define K2_RAZ_M 220
+#define K2_RAZ_M 227
 #endif
 #ifndef K2_RFP_D
 #define K2_RFP_D 9
 #endif
 #ifndef K2_RFP
-#define K2_RFP 80
+#define K2_RFP 82
 #endif
 #ifndef K2_RFP_IYI
-#define K2_RFP_IYI 60
+#define K2_RFP_IYI 15
 #endif
 #ifndef K2_NMP
-#define K2_NMP 120
+#define K2_NMP 87
 #endif
 #ifndef K2_NMP_M
-#define K2_NMP_M 12
+#define K2_NMP_M 16
 #endif
 #ifndef K2_NMP_R
 #define K2_NMP_R 4
@@ -386,10 +386,10 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define K2_NMP_BOL 4
 #endif
 #ifndef PC_PAY
-#define PC_PAY 190
+#define PC_PAY 161
 #endif
 #ifndef PC_IYI
-#define PC_IYI 60
+#define PC_IYI 59
 #endif
 #ifndef PC_D
 #define PC_D 5
@@ -401,10 +401,10 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define GB_PAY 170
 #endif
 #ifndef G2_BONUS
-#define G2_BONUS 17
+#define G2_BONUS 18
 #endif
 #ifndef G2_BONUS_MAX
-#define G2_BONUS_MAX 220
+#define G2_BONUS_MAX 212
 #endif
 #ifndef G2_ONCEKI
 #define G2_ONCEKI 10

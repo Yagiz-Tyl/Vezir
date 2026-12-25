@@ -35,6 +35,8 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 | Aynı ağı BT4 ile yeniden puanlanmış veriyle sürdürme | önceki ağa karşı, SPRT, 2744 oyun, 8+0,08 | **+11,2 ± 7,5** |
 | Yeni arama paketi: azaltma, budama, geçmiş ve tablo yenilemesi, 12 değişiklik birlikte | önceki sürüme karşı, SPRT, 414 oyun, 8+0,08 | **+122,3 ± 18,7** |
 | Kök aramasında yarım kalan derinliğin hamlesi, daha dar pencere | önceki sürüme karşı, SPRT, 692 oyun, 8+0,08 | **+29,7 ± 13,0** |
+| Hamle sıralaması, azaltma ayarı, otomatik ayarlanan 49 arama sayısı birlikte | önceki sürüme karşı, SPRT, 414 oyun, 8+0,08 | **+58,5 ± 17,6** |
+| İş parçacıkları arasında ortak düzeltme tabloları | önceki sürüme karşı, SPRT, 2136 oyun, 4 iş parçacığı, 4+0,04 | **+10,9 ± 7,4** |
 
 Denenip ölçümde tutmayan fikirler de not edilir (geçmiş budaması, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
 

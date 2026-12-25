@@ -27,5 +27,5 @@ N
 BT4=$C/nets/cv-nnue-1024kt-bt4.nnue; KAG=$(realpath "$KAG")
 ANA=$(mktemp -d); git -C "$KOK_D" archive dd18a50 cengine | tar x -C "$ANA"
 ikili() { local n=$1 S=$2; shift 2; birer $n "$S" "$BT4" 1 64 "$@"; EK=-mavx512vnni DERINLIK=8 birer k-$n "$S" "$KAG" 2 128 "$@"; }
-ikili main "$ANA/cengine" & ikili y-0 "$C" $YENI & ikili y-1 "$C" $YENI $ORTAK & wait
+ikili main "$ANA/cengine" & ikili y-0 "$C" $YENI -DCORR_ORTAK=0 -DNMPTEK=0 & ikili y-1 "$C" $YENI $ORTAK & wait
 rm -r "$ANA"; ls "$O/motorlar" "$O/bot"
