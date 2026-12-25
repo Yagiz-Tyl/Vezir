@@ -47,8 +47,9 @@ fn bos_tahta(renk: usize, tur: usize, kare: usize) -> u64 {
 }
 
 /// Başka bir girdiyle hep aynı bilgiyi taşıyan (ya da hiç öğrenilemeyecek) çiftler yazılmaz
-fn cift_var(saldiran: usize, hedef: usize) -> bool {
-    saldiran != SAH
+fn cift_var(saldiran: usize, hedef: usize, piyon_cifti: bool) -> bool {
+    !(piyon_cifti && saldiran == 0 && hedef == 0)
+        && saldiran != SAH
         && hedef != SAH
         && !(saldiran == 0 && (hedef == 2 || hedef == 4))
         && !((saldiran == 2 || saldiran == 3) && hedef == 4)
@@ -65,13 +66,16 @@ pub struct Tehditler {
     kume: [[(u64, u32); 64]; 24],
     /// Bir kareden d yönüne tüm ışın (uzun menzilli taşların doluluğa göre saldırısı için)
     isin: [[u64; 64]; 8],
+    /// Piyon çiftleri (PP): aynı ya da komşu dosyadaki iki piyon; numaralar tehditlerden sonra, simetrik, -1 yok.
+    /// piyon = (rakip ? 48 : 0) + kare − 8. Piyon → piyon tehditleri bunların alt kümesi olduğundan o zaman yazılmaz.
+    piyon: Option<Box<[[i32; 96]; 96]>>,
     toplam: usize,
 }
 
 const YONLER: [(i32, i32); 8] = [(1, 0), (0, 1), (1, 1), (-1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1)]; // ilk 4: artan kare
 
 impl Tehditler {
-    pub fn new() -> Self {
+    pub fn new(piyon_cifti: bool) -> Self {
         let mut kume = [[(0u64, 0u32); 64]; 24];
         let mut adet = [0u32; 24];
         for satir in 0..24 {
@@ -89,7 +93,7 @@ impl Tehditler {
         for a in 0..12 {
             for h in 0..12 {
                 let (at, ht, ayni_renk) = (a % 6, h % 6, a / 6 == h / 6);
-                if !cift_var(at, ht) || (at == ht && !ayni_renk && a >= 6) {
+                if !cift_var(at, ht, piyon_cifti) || (at == ht && !ayni_renk && a >= 6) {
                     continue;
                 }
                 let satir = if at == ht && ayni_renk && at != 0 { a + 12 } else { a };
@@ -98,7 +102,55 @@ impl Tehditler {
             }
         }
         let isin = std::array::from_fn(|d| std::array::from_fn(|k| isinlar(k, 0, &YONLER[d..d + 1])));
-        Self { cift, kume, isin, toplam: toplam as usize }
+        let piyon = piyon_cifti.then(|| {
+            let mut no = Box::new([[-1i32; 96]; 96]);
+            for u in 0..96usize {
+                for v in u..96 {
+                    if u % 48 != v % 48 && (u % 8).abs_diff(v % 8) <= 1 {
+                        no[u][v] = toplam as i32;
+                        no[v][u] = toplam as i32;
+                        toplam += 1;
+                    }
+                }
+            }
+            no
+        });
+        Self { cift, kume, isin, piyon, toplam: toplam as usize }
+    }
+
+    /// Eski (piyon çiftsiz) numaralardan yenilere: (eski, yeni) listesi. Piyon → piyon tehdidi aynı iki piyonun çiftine gider;
+    /// listede olmayan yeni girdilerin ağırlığı sıfırdan başlar.
+    pub fn eslesme(eski: &Self, yeni: &Self) -> Vec<(usize, usize)> {
+        let mut l = Vec::new();
+        for a in 0..12 {
+            for h in 0..12 {
+                let (at, ht) = (a % 6, h % 6);
+                if !cift_var(at, ht, false) || (at == ht && a / 6 != h / 6 && a >= 6) {
+                    continue;
+                }
+                let e = eski.cift[a][h];
+                for ak in 0..64 {
+                    let (kume, ilk) = eski.kume[e.satir as usize][ak];
+                    let mut kalan = kume;
+                    let mut n = (e.taban + ilk) as usize;
+                    while kalan != 0 {
+                        let hk = kalan.trailing_zeros() as usize;
+                        kalan &= kalan - 1;
+                        match &yeni.piyon {
+                            Some(no) if at == 0 && ht == 0 => {
+                                // son yatayda piyon olmaz: o satırlar hiç kullanılmaz
+                                if (8..56).contains(&hk) {
+                                    l.push((n, no[a / 6 * 48 + ak - 8][h / 6 * 48 + hk - 8] as usize));
+                                }
+                            }
+                            _ => l.push((n, yeni.cift[a][h].taban as usize + n - e.taban as usize)),
+                        }
+                        n += 1;
+                    }
+                }
+            }
+        }
+        l
     }
 
     pub fn sayi(&self) -> usize {
@@ -165,11 +217,22 @@ impl Tehditler {
                 let hk = kalan.trailing_zeros() as usize;
                 kalan &= kalan - 1;
                 let h = usize::from(tas[hk]);
-                if !cift_var(a % 6, h % 6) || (a % 6 == h % 6 && (a % 6 != 0 || a / 6 != h / 6) && ak > hk) {
+                if !cift_var(a % 6, h % 6, self.piyon.is_some()) || (a % 6 == h % 6 && (a % 6 != 0 || a / 6 != h / 6) && ak > hk) {
                     continue; // yok, ya da karşılıklı çiftin öbür yarısı
                 }
                 let ters = |t: usize| (t + 6) % 12;
                 f(self.numara(a, ak ^ bx, h, hk ^ bx), self.numara(ters(a), ak ^ rx, ters(h), hk ^ rx));
+            }
+        }
+        if let Some(no) = &self.piyon {
+            let piyonlar = || liste[..n].iter().filter(|x| x.0 % 6 == 0).map(|&(t, k)| (usize::from(t / 6), usize::from(k)));
+            for (i, (r1, k1)) in piyonlar().enumerate() {
+                for (r2, k2) in piyonlar().skip(i + 1) {
+                    let bizden = no[r1 * 48 + (k1 ^ bx) - 8][r2 * 48 + (k2 ^ bx) - 8];
+                    if bizden >= 0 {
+                        f(bizden as usize, no[(1 - r1) * 48 + (k1 ^ rx) - 8][(1 - r2) * 48 + (k2 ^ rx) - 8] as usize);
+                    }
+                }
             }
         }
     }

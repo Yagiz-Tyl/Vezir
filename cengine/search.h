@@ -619,7 +619,7 @@ static void search_clear(void) {
 }
 
 static inline int evaluate(Pos *p) {
-  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v NN_TACC(p), p->side, popcnt(p->all)); }
+  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v NN_TACC(p), p->side, NN_TASLAR(p)); }
   return hce_eval(p);
 }
 // Deneme (varsayılan kapalı). 6 Aralık kendi kendine maç, 60 ms/hamle, tam geçmiş, gerçek kurallar:
@@ -2252,7 +2252,7 @@ API int cv_search(double movetime, int maxDepth, double maxNodes, int multipv) {
 }
 API double cv_nodes(void) { return s_nodes; }
 API int cv_eval(void) { return hce_eval(&root_pos); }
-API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v NN_TACC(&root_pos), root_pos.side, popcnt(root_pos.all)) : hce_eval(&root_pos); }
+API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v NN_TACC(&root_pos), root_pos.side, NN_TASLAR(&root_pos)) : hce_eval(&root_pos); }
 API int cv_in_check(void) { return in_check(&root_pos); }
 // io_buf'a yasal hamleleri yazar; dönüş sayıları
 API int cv_legal(void) {

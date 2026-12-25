@@ -34,6 +34,14 @@
 //!   vezir-egit cevir <a|b|c|t> <kayit_dizini> <cikis.nnue>  → bir kontrol noktasını motorun ağ dosyasına çevirir
 //!       (H, HT ve c/t için KOVALAR ortamdan; eğitimdekiyle aynı olmalı)
 //!
+//! t ve k'de ek ortam değişkenleri (hepsi varsayılan kapalı, ağ "CVN7" olur ya da eğitim düzeni değişir):
+//!   PP=1       piyon çifti girdileri (aynı/komşu dosyadaki iki piyon); piyon → piyon tehditlerinin yerine
+//!   VK=1       çıkış kovası vezirlere de bakar: taş kovası × (sıradakinin veziri var mı) × (rakibin veziri var mı)
+//!   BASLA=<ağ.nnue>  rastgele yerine hazır "CVN5"/"CVN6" ağından başlar. PP/VK açıkken yeni ağ başta eskisiyle birebir aynı
+//!              puanı verir (yeni satırlar 0, piyon tehditleri çiftlere taşınır, vezir kovaları kopyalanır). DEVAM varsa bakılmaz.
+//!   SEYRELT=0.7  |puan| > SEYRELT_ESIK (1000) konumların bu oranı rastgele atılır
+//!   LR_DUZEN=isd  ısınma-sabit-düşüş: ISINMA (2) superbatch doğrusal artış, eğitimin SABIT (0.6) oranına kadar LR, sonra kosinüs
+//!
 //! Ağ dosyası biçimleri motorun cengine/nnue.h dosyasındakiyle aynıdır.
 
 mod tehdit;
@@ -68,6 +76,7 @@ use bullet_trainer::{
     reader::ReadMapLoader,
     run::{self, DefaultDevice, HostPool},
 };
+use bullet_compiler::tensor::TValue;
 use sfbinpack::CompressedTrainingDataEntryReader;
 
 const QA: i16 = 255;
@@ -112,6 +121,70 @@ fn sayi<T: std::str::FromStr>(ad: &str, varsayilan: T) -> T {
     env::var(ad).ok().and_then(|v| v.parse().ok()).unwrap_or(varsayilan)
 }
 
+/// Açık olan ek özellikler (yalnız t ve k)
+fn piyon_cifti() -> bool {
+    sayi("PP", 0) != 0
+}
+fn vezir_kovasi() -> bool {
+    sayi("VK", 0) != 0
+}
+
+/// Çıkış kovası: taş sayısına göre CIKIS_KOVA dilim; vk'de her dilim (sıradakinin veziri var mı, rakibin veziri var mı) diye dörde ayrılır
+fn cikis_kovasi(pos: &ChessBoard, vk: bool) -> i32 {
+    let b = i32::from(MaterialCount::<CIKIS_KOVA>.bucket(pos));
+    if !vk {
+        return b;
+    }
+    // taş kodu: tür (0–5) | rakipse 8
+    let var = |kod: u8| i32::from(pos.into_iter().any(|(p, _)| p == kod));
+    b * 4 + var(4) * 2 + var(12)
+}
+
+/// Kararı belli konumları seyrelten süzgeç: |puan| > esik ise `at` olasılığıyla atar
+fn seyrelt(e: &TrainingDataEntry, esik: u16, at: f32) -> bool {
+    use std::cell::Cell;
+    use std::hash::{BuildHasher, RandomState};
+    thread_local!(static RAST: Cell<u64> = Cell::new(RandomState::new().hash_one(0) | 1));
+    if e.score.unsigned_abs() <= esik {
+        return true;
+    }
+    RAST.with(|r| {
+        let mut x = r.get();
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        r.set(x);
+        (x >> 40) as f32 / (1u64 << 24) as f32 >= at
+    })
+}
+
+/// Isınma-sabit-düşüş: ilk `isinma` superbatch'te doğrusal artış, `sabit` superbatch'in sonuna kadar `ust`, sonra kosinüsle `alt`a
+#[derive(Clone, Debug)]
+struct IsinmaSabitDusus {
+    ust: f32,
+    alt: f32,
+    isinma: usize,
+    sabit: usize,
+    son: usize,
+    parti: usize,
+}
+impl LrScheduler for IsinmaSabitDusus {
+    fn lr(&self, batch: usize, superbatch: usize) -> f32 {
+        let t = (superbatch - 1) as f32 + batch as f32 / self.parti as f32;
+        if t < self.isinma as f32 {
+            self.ust * (t / self.isinma as f32).max(0.01)
+        } else if t < self.sabit as f32 {
+            self.ust
+        } else {
+            let x = ((t - self.sabit as f32) / (self.son - self.sabit).max(1) as f32).min(1.0);
+            self.alt + 0.5 * (self.ust - self.alt) * (1.0 + (std::f32::consts::PI * x).cos())
+        }
+    }
+    fn colourful(&self) -> String {
+        format!("isinma {} sabit {} ust {} alt {}", self.isinma, self.sabit, self.ust, self.alt)
+    }
+}
+
 /// Eğitime girecek konumlar: açılış dışı, şah çekilmemiş, sessiz hamle oynanmış, mat puanı olmayan.
 fn filtre(e: &TrainingDataEntry) -> bool {
     e.ply >= 16
@@ -147,23 +220,30 @@ fn ornek(yol: &str, adet: usize, atla: usize) {
 
 fn say(yol: &str, en_cok: u64) {
     let mut r = okuyucu(yol);
-    let (mut top, mut gecen) = (0u64, 0u64);
+    let (mut top, mut gecen, mut belli) = (0u64, 0u64, 0u64);
     while r.has_next() && top < en_cok {
         let e = r.next();
         top += 1;
         if filtre(&e) {
             gecen += 1;
+            belli += u64::from(e.score.unsigned_abs() > 1000);
         }
         if top % 100_000_000 == 0 {
             eprintln!("{} M konum okundu, {} M filtreden geçti", top / 1_000_000, gecen / 1_000_000);
         }
     }
-    println!("toplam {top}, filtreden gecen {gecen} (%{:.1})", 100.0 * gecen as f64 / top.max(1) as f64);
+    println!(
+        "toplam {top}, filtreden gecen {gecen} (%{:.1}), bunlarin |puan| > 1000 olani %{:.1}",
+        100.0 * gecen as f64 / top.max(1) as f64,
+        100.0 * belli as f64 / gecen.max(1) as f64
+    );
 }
 
 /// Bir konumda aynı anda etkin olabilecek tehdit sayısının üst sınırı (aşan konumda fazlası atılır; veride görülen en
 /// büyük değer bunun çok altında)
 const EN_COK_TEHDIT: usize = 96;
+/// Piyon çiftleriyle birlikte üst sınır
+const EN_COK_TEHDIT_PP: usize = 128;
 
 /// t ve k eğitiminde seçilebilen iyileştiriciler (IYILESTIRICI ortam değişkeni)
 trait Iyilestirici: OptimiserState<ExecutionContext> {
@@ -234,7 +314,13 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     let devam: usize = sayi("DEVAM", 0);
     let duzen = kovalar();
     let nk = get_num_buckets(&duzen);
-    let tehditler = Arc::new(tehdit::Tehditler::new());
+    let (pp, vk) = (piyon_cifti(), vezir_kovasi());
+    let en_cok = if pp { EN_COK_TEHDIT_PP } else { EN_COK_TEHDIT };
+    let nck = CIKIS_KOVA * if vk { 4 } else { 1 };
+    let basla = env::var("BASLA").ok().filter(|v| !v.trim().is_empty());
+    let (seyrelt_at, seyrelt_esik): (f32, u16) = (sayi("SEYRELT", 0.0), sayi("SEYRELT_ESIK", 1000));
+    let isd = env::var("LR_DUZEN").is_ok_and(|v| v.trim() == "isd");
+    let tehditler = Arc::new(tehdit::Tehditler::new(pp));
     let nt = tehditler.sayi();
     eprintln!(
         "mimari {}, H={h}, HT={ht}, tehdit={nt}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}, ESLEME={esleme}, IYILESTIRICI={}, SEYREK={seyrek}",
@@ -242,6 +328,7 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         O::AD
     );
     eprintln!("şah kovaları: {nk} {duzen:?}");
+    eprintln!("piyon çiftleri {pp}, vezirli çıkış kovası {vk} ({nck}), başlangıç {basla:?}, seyreltme {seyrelt_at} (> {seyrelt_esik}), LR düzeni {}", if isd { "ısınma-sabit-düşüş" } else { "kosinüs" });
     let dene_kayit: usize = sayi("DENE_KAYIT", 0);
     if devam > 0 && dene_kayit == 0 {
         kayit_denetle::<O>(&format!("checkpoints/{ad}-{devam}"));
@@ -251,9 +338,9 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     let girdiler = ModelInputs::default()
         .add_sparse("stm", (768 * nk, 1), 32)
         .add_sparse("ntm", (768 * nk, 1), 32)
-        .add_sparse("stm_tehdit", (nt, 1), EN_COK_TEHDIT)
-        .add_sparse("ntm_tehdit", (nt, 1), EN_COK_TEHDIT)
-        .add_sparse("kova", (CIKIS_KOVA, 1), 1)
+        .add_sparse("stm_tehdit", (nt, 1), en_cok)
+        .add_sparse("ntm_tehdit", (nt, 1), en_cok)
+        .add_sparse("kova", (nck, 1), 1)
         .add_dense("hedef", (1, 1));
     let tanim = ModelDefinition::build(&girdiler, |builder, (((((stm, ntm), stm_t), ntm_t), kova), hedef)| {
         let l0f = builder.new_weights("l0f", Shape::new(h, 768), InitSettings::Zeroed);
@@ -266,9 +353,9 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         l0.weights = l0.weights + ortak;
         let l0t = builder.new_weights("l0t", Shape::new(ht, nt), InitSettings::Zeroed);
         if katmanli {
-            let l1 = builder.new_affine("l1", h, CIKIS_KOVA * K1);
-            let l2 = builder.new_affine("l2", 2 * K1, CIKIS_KOVA * K2);
-            let l3 = builder.new_affine("l3", K2, CIKIS_KOVA);
+            let l1 = builder.new_affine("l1", h, nck * K1);
+            let l2 = builder.new_affine("l2", 2 * K1, nck * K2);
+            let l3 = builder.new_affine("l3", K2, nck);
             let carpim = |tas, teh| {
                 let (bas, son) = (l0.slice(0, h / 2).forward(tas), l0.slice(h / 2, h).forward(tas));
                 if ht == h {
@@ -289,7 +376,7 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
             }
             return (Some(kayip.reduce_sum_batch()), vec![("output".to_string(), cikti)]);
         }
-        let l1 = builder.new_affine("l1", 2 * h, CIKIS_KOVA);
+        let l1 = builder.new_affine("l1", 2 * h, nck);
         let katman = |tas, teh| {
             let t = l0t.matmul(teh);
             if ht == h {
@@ -322,17 +409,17 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
             }
             let mut n = 0;
             tehditler.gez(pos, |a, b| {
-                if n < EN_COK_TEHDIT {
+                if n < en_cok {
                     stm_t[n] = a as i32;
                     ntm_t[n] = b as i32;
                     n += 1;
                 }
             });
-            if n < EN_COK_TEHDIT {
+            if n < en_cok {
                 stm_t[n] = -1;
                 ntm_t[n] = -1;
             }
-            kova[0] = i32::from(MaterialCount::<CIKIS_KOVA>.bucket(pos));
+            kova[0] = cikis_kovasi(pos, vk);
             let puan = 1.0 / (1.0 + (-ters_olcek * f32::from(pos.score)).exp());
             let sonuc = f32::from(pos.result) / 2.0;
             hedef[0] = wdl_orani * sonuc + (1.0 - wdl_orani) * puan;
@@ -340,7 +427,10 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     };
 
     let cihaz = DefaultDevice::new(0).unwrap();
-    let agirliklar = ModelWeights::new(&tanim, 198273612);
+    let mut agirliklar = ModelWeights::new(&tanim, 198273612);
+    if let (Some(yol), 0, 0) = (&basla, devam, dene_kayit) {
+        agdan_basla(yol, &mut agirliklar, h, ht, nk, &duzen, &tehditler, nck, katmanli, olcek);
+    }
     let mut egitici = Optimiser::<_, O>::new(tanim, agirliklar, cihaz.clone(), Default::default()).unwrap();
     // Sınırlar: AdamW kırpmayı kendi adımında, Ranger içteki RAdam adımında yapar (Lookahead sınır içindeki iki
     // ağırlığın ortalamasını alır, dışarı çıkamaz). Burada ayarlanmayanlar iki durumda da varsayılan ±1,98.
@@ -386,27 +476,39 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         egitici.load_from_checkpoint(&format!("checkpoints/{ad}-{devam}/optimiser_state")).expect("kayıt yüklenemedi");
     }
     if superbatch == 0 {
+        let _ = std::fs::create_dir("checkpoints");
         // eğitimsiz ağ: uzun eğitimden önce eğitici ↔ motor uyumunu denemek için (DENE ile birlikte)
         save_to_checkpoint(&mut egitici, &bicim, &format!("checkpoints/{ad}-0"));
         kayit_damgala::<O>(&format!("checkpoints/{ad}-0"));
     } else if dene_kayit == 0 {
         let _ = std::fs::create_dir("checkpoints");
         let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
-        let okuyucu = SfBinpackLoader::new_concat_multiple(&yollar, 1024, is, filtre);
+        let okuyucu = SfBinpackLoader::new_concat_multiple(&yollar, 1024, is, move |e: &TrainingDataEntry| {
+            filtre(e) && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at))
+        });
+        let parti: usize = sayi("PARTI", 6104);
+        let lr_son = lr0 * 0.3f32.powi(5);
         let plan = run::TrainingSchedule {
             steps: TrainingSteps {
                 batch_size: 16_384,
-                batches_per_superbatch: sayi("PARTI", 6104),
+                batches_per_superbatch: parti,
                 start_superbatch: devam + 1,
                 end_superbatch: superbatch,
             },
             log_rate: 128,
-            lr_schedule: lr::CosineDecayLR {
-                initial_lr: lr0,
-                final_lr: lr0 * 0.3f32.powi(5),
-                final_superbatch: superbatch,
-            }
-            .boxed(),
+            lr_schedule: if isd {
+                IsinmaSabitDusus {
+                    ust: lr0,
+                    alt: lr_son,
+                    isinma: sayi("ISINMA", 2),
+                    sabit: (superbatch as f32 * sayi("SABIT", 0.6f32)) as usize,
+                    son: superbatch,
+                    parti,
+                }
+                .boxed()
+            } else {
+                lr::CosineDecayLR { initial_lr: lr0, final_lr: lr_son, final_superbatch: superbatch }.boxed()
+            },
             track_grad_norms: false,
         };
         run::train(
@@ -443,9 +545,113 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     cevir(if katmanli { "k" } else { "t" }, h, &format!("checkpoints/{ad}-{son}"), &cikis);
 }
 
-/// Her FEN için sıralı tehdit girdi numaraları: sıradaki taraf | rakip (motordaki cengine/tehdit-test.c ile aynı biçim)
+/// Motorun ağ dosyasından ("CVN5": t, "CVN6": k) başlangıç ağırlıkları. Nicemlenmiş değerler geri ölçeklenir; piyon çiftleri ve
+/// vezir kovaları açıksa yeni ağ başlangıçta eskisiyle aynı işlevi hesaplar.
+#[allow(clippy::too_many_arguments)]
+fn agdan_basla(
+    yol: &str,
+    w: &mut ModelWeights,
+    h: usize,
+    ht: usize,
+    nk: usize,
+    duzen: &[usize; 32],
+    yeni: &tehdit::Tehditler,
+    nck: usize,
+    katmanli: bool,
+    olcek: f32,
+) {
+    let d = std::fs::read(yol).unwrap_or_else(|e| panic!("BASLA: {yol} okunamadı: {e}"));
+    let sayi32 = |o: usize| i32::from_le_bytes(d[o..o + 4].try_into().unwrap()) as usize;
+    let eski = tehdit::Tehditler::new(false);
+    let bas = if katmanli { 128 } else { 64 };
+    assert!(&d[..4] == if katmanli { b"CVN6" } else { b"CVN5" }, "BASLA: {yol} bu mimarinin ağı değil");
+    assert!(
+        [sayi32(4), sayi32(8), sayi32(16), sayi32(56), sayi32(60)] == [h, nk, CIKIS_KOVA, eski.sayi(), ht]
+            && d[24..56].iter().zip(duzen).all(|(a, b)| usize::from(*a) == *b)
+            && (!katmanli || [sayi32(64), sayi32(68)] == [K1, K2]),
+        "BASLA: {yol} boyutları eğitim ayarlarıyla uyuşmuyor"
+    );
+    let konum = std::cell::Cell::new(bas);
+    let parca = |boy: usize| {
+        let o = konum.get();
+        konum.set(o + boy);
+        &d[o..o + boy]
+    };
+    let i16lar = |n: usize, bolen: f32| -> Vec<f32> {
+        parca(2 * n).chunks_exact(2).map(|x| f32::from(i16::from_le_bytes([x[0], x[1]])) / bolen).collect()
+    };
+    let i8ler = |n: usize, bolen: f32| -> Vec<f32> { parca(n).iter().map(|&x| f32::from(x as i8) / bolen).collect() };
+    let f32ler =
+        |n: usize| -> Vec<f32> { parca(4 * n).chunks_exact(4).map(|x| f32::from_le_bytes(x.try_into().unwrap())).collect() };
+    let mut koy = |ad: &str, v: Vec<f32>| assert!(w.set(ad, TValue::F32(v)), "BASLA: {ad} boyutu tutmadı");
+    let (qa, qb) = (f32::from(QA), f32::from(QB));
+
+    // Taş ağırlıkları: ortak pay (l0f) kovaların ortalaması, kalan kovanın kendisinde; ikisi de ±0,99 sınırının içinde
+    let mut l0w = i16lar(768 * nk * h, qa);
+    let mut l0f = vec![0f32; 768 * h];
+    for (i, f) in l0f.iter_mut().enumerate() {
+        let (mut en_az, mut en_cok, mut top) = (f32::MAX, f32::MIN, 0.0);
+        for k in 0..nk {
+            let x = l0w[k * 768 * h + i];
+            (en_az, en_cok, top) = (en_az.min(x), en_cok.max(x), top + x);
+        }
+        // kalanların hepsi sınıra sığsın: ortak ∈ [en_cok − 0,99, en_az + 0,99]
+        let (alt, ust) = ((en_cok - 0.99).max(-0.99), (en_az + 0.99).min(0.99));
+        *f = (top / nk as f32).clamp(alt.min(ust), ust);
+        for k in 0..nk {
+            l0w[k * 768 * h + i] -= *f;
+        }
+    }
+    let tasan = l0w.iter().filter(|x| x.abs() > 0.9901).count();
+    koy("l0w", l0w);
+    koy("l0f", l0f);
+    koy("l0b", i16lar(h, qa));
+
+    // Çıkış katmanları: dosyada kova başta ([kova · çıkış][girdi]), eğiticide çıkış en hızlı değişen eksen. Yeni kova b, eski b / kat'tan
+    let kat = nck / CIKIS_KOVA;
+    let kovala = |v: &[f32], cikis: usize, girdi: usize| -> Vec<f32> {
+        let mut y = vec![0f32; nck * cikis * girdi];
+        for i in 0..girdi {
+            for b in 0..nck {
+                for j in 0..cikis {
+                    y[i * nck * cikis + b * cikis + j] = v[(b / kat * cikis + j) * girdi + i];
+                }
+            }
+        }
+        y
+    };
+    let boz = |v: Vec<f32>, carpan: f32| -> Vec<f32> { v.into_iter().map(|x| x / carpan).collect() };
+    if katmanli {
+        let k = CIKIS_KOVA;
+        koy("l1w", kovala(&i8ler(k * K1 * h, qb), K1, h));
+        koy("l1b", kovala(&f32ler(k * K1), K1, 1));
+        koy("l2w", kovala(&f32ler(k * K2 * 2 * K1), K2, 2 * K1));
+        koy("l2b", kovala(&f32ler(k * K2), K2, 1));
+        koy("l3w", kovala(&boz(f32ler(k * K2), olcek), 1, K2));
+        koy("l3b", kovala(&boz(f32ler(k), olcek), 1, 1));
+    } else {
+        koy("l1w", kovala(&boz(i16lar(CIKIS_KOVA * 2 * h, qb), olcek), 1, 2 * h));
+        let sapma: Vec<f32> = parca(4 * CIKIS_KOVA)
+            .chunks_exact(4)
+            .map(|x| i32::from_le_bytes(x.try_into().unwrap()) as f32 / (qa * qb * olcek))
+            .collect();
+        koy("l1b", kovala(&sapma, 1, 1));
+    }
+
+    let eski_t = i8ler(eski.sayi() * ht, qa);
+    let mut l0t = vec![0f32; yeni.sayi() * ht];
+    let esleme = tehdit::Tehditler::eslesme(&eski, yeni);
+    for &(e, y) in &esleme {
+        l0t[y * ht..(y + 1) * ht].copy_from_slice(&eski_t[e * ht..(e + 1) * ht]);
+    }
+    koy("l0t", l0t);
+    assert!(konum.get() == d.len(), "BASLA: {yol} boyu tutmadı ({} / {})", konum.get(), d.len());
+    eprintln!("BASLA: {yol} ({} tehdit satırı taşındı, sınırı aşan ağırlık {tasan})", esleme.len());
+}
+
+/// Her FEN için sıralı tehdit girdi numaraları ve (VK'de) çıkış kovası: sıradaki taraf | rakip [| kova] (motordaki cengine/tehdit-test.c ile aynı biçim)
 fn tehdit_yaz(yol: &str) {
-    let t = tehdit::Tehditler::new();
+    let t = tehdit::Tehditler::new(piyon_cifti());
     eprintln!("tehdit sayisi {}", t.sayi());
     let out = std::io::stdout();
     let mut out = std::io::BufWriter::new(out.lock());
@@ -464,6 +670,9 @@ fn tehdit_yaz(yol: &str) {
         write!(out, "| ").unwrap();
         for x in &b {
             write!(out, "{x} ").unwrap();
+        }
+        if vezir_kovasi() {
+            write!(out, "| {}", cikis_kovasi(&pos, true)).unwrap();
         }
         writeln!(out).unwrap();
     }
@@ -628,37 +837,42 @@ fn egit(mimari: &str, ad: &str, superbatch: usize, veri: &[String]) {
     cevir(mimari, h, &format!("checkpoints/{ad}-{superbatch}"), &format!("{ad}.nnue"));
 }
 
-/// bullet kontrol noktasındaki quantised.bin'i motorun ağ dosyasına ("CVN1", "CVN3"–"CVN6") çevirir.
+/// bullet kontrol noktasındaki quantised.bin'i motorun ağ dosyasına ("CVN1", "CVN3"–"CVN7") çevirir.
 fn cevir(mimari: &str, h: usize, kayit_dizini: &str, cikis: &str) {
     let q = std::fs::read(format!("{kayit_dizini}/quantised.bin")).expect("quantised.bin bulunamadı");
     let duzen = kovalar();
     let nk = if matches!(mimari, "c" | "t" | "k") { get_num_buckets(&duzen) } else { 1 };
+    let ozellik = i32::from(piyon_cifti()) | i32::from(vezir_kovasi()) << 1;
+    let ck = if ozellik & 2 != 0 && matches!(mimari, "t" | "k") { 4 * CIKIS_KOVA } else { CIKIS_KOVA };
     let (nt, ht) = match mimari {
-        "t" => (tehdit::Tehditler::new().sayi(), sayi("HT", h)),
-        "k" => (tehdit::Tehditler::new().sayi(), sayi("HT", h / 2)),
+        "t" => (tehdit::Tehditler::new(piyon_cifti()).sayi(), sayi("HT", h)),
+        "k" => (tehdit::Tehditler::new(piyon_cifti()).sayi(), sayi("HT", h / 2)),
         _ => (0, 0),
     };
     let govde = match mimari {
         "a" => 2 * (768 * h + h + 2 * h) + 4,
-        "k" => 2 * (768 * nk * h + h) + CIKIS_KOVA * (K1 * h + 4 * (K1 + 2 * K1 * K2 + 2 * K2 + 1)) + nt * ht,
-        _ => 2 * (768 * nk * h + h + 2 * h * CIKIS_KOVA) + 4 * CIKIS_KOVA + nt * ht,
+        "k" => 2 * (768 * nk * h + h) + ck * (K1 * h + 4 * (K1 + 2 * K1 * K2 + 2 * K2 + 1)) + nt * ht,
+        _ => 2 * (768 * nk * h + h + 2 * h * ck) + 4 * ck + nt * ht,
     };
     assert!(q.len() >= govde, "quantised.bin beklenenden kısa ({} < {govde})", q.len());
     let mut dosya = Vec::new();
     if mimari == "t" || mimari == "k" {
         // "CVN5": CVN4 başlığı + int32 tehdit sayısı + int32 HT; tehdit ağırlıkları (int8) en sonda
         // "CVN6": aktivasyon 2, CVN5 başlığından sonra int32 K1, int32 K2, 56 bayt boş; çıkış katmanları cengine/katman.h'de
-        dosya.extend_from_slice(if mimari == "k" { b"CVN6" } else { b"CVN5" });
-        for v in [h as i32, nk as i32, 1, CIKIS_KOVA as i32, if mimari == "k" { 2 } else { 1 }] {
+        // "CVN7": CVN6 başlığı (t'de K1 = K2 = 0), boşluğun ilk int32'si özellikler (1 piyon çiftleri, 2 vezirli çıkış kovası)
+        let k = mimari == "k";
+        dosya.extend_from_slice(if ozellik != 0 { b"CVN7" } else if k { b"CVN6" } else { b"CVN5" });
+        for v in [h as i32, nk as i32, 1, ck as i32, if mimari == "k" { 2 } else { 1 }] {
             dosya.extend_from_slice(&v.to_le_bytes());
         }
         dosya.extend(duzen.iter().map(|&k| k as u8));
         dosya.extend_from_slice(&(nt as i32).to_le_bytes());
         dosya.extend_from_slice(&(ht as i32).to_le_bytes());
-        if mimari == "k" {
-            dosya.extend_from_slice(&(K1 as i32).to_le_bytes());
-            dosya.extend_from_slice(&(K2 as i32).to_le_bytes());
-            dosya.extend_from_slice(&[0u8; 56]);
+        if k || ozellik != 0 {
+            dosya.extend_from_slice(&(if k { K1 as i32 } else { 0 }).to_le_bytes());
+            dosya.extend_from_slice(&(if k { K2 as i32 } else { 0 }).to_le_bytes());
+            dosya.extend_from_slice(&ozellik.to_le_bytes());
+            dosya.extend_from_slice(&[0u8; 52]);
         }
     } else if mimari == "c" {
         // "CVN4": int32 H, int32 şah kovası, int32 ayna (1), int32 çıkış kovası, int32 aktivasyon (1), uint8 düzen[32]
@@ -697,5 +911,43 @@ fn main() {
             eprintln!("kullanım:\n  vezir-egit egit <a|b|c|t|k> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]\n  vezir-egit cevir <a|b|c|t|k> <kayit_dizini> <cikis.nnue>");
             std::process::exit(2);
         }
+    }
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    #[test]
+    fn isinma_sabit_dusus() {
+        let l = IsinmaSabitDusus { ust: 4e-4, alt: 1e-6, isinma: 2, sabit: 72, son: 120, parti: 100 };
+        assert!((l.lr(0, 2) - 2e-4).abs() < 1e-9 && l.lr(0, 1) > 0.0);
+        assert!(l.lr(0, 3) == 4e-4 && l.lr(99, 72) == 4e-4);
+        assert!((l.lr(0, 97) - (1e-6 + 0.5 * (4e-4 - 1e-6))).abs() < 1e-8);
+        assert!(l.lr(99, 120) < 2e-6);
+        let mut onceki = f32::MAX;
+        for t in 7200..12000 {
+            let x = l.lr(t % 100, t / 100 + 1);
+            assert!(x <= onceki);
+            onceki = x;
+        }
+    }
+
+    #[test]
+    fn piyon_cifti_eslesmesi() {
+        let (e, y) = (tehdit::Tehditler::new(false), tehdit::Tehditler::new(true));
+        assert!(e.sayi() == 53564 && y.sayi() == 54800);
+        let l = tehdit::Tehditler::eslesme(&e, &y);
+        let tek = |f: fn(&(usize, usize)) -> usize| l.iter().map(f).collect::<std::collections::HashSet<_>>().len();
+        assert!(tek(|x| x.0) == l.len() && tek(|x| x.1) == l.len());
+    }
+
+    #[test]
+    fn seyreltme_orani() {
+        let mut e = TrainingDataEntry { pos: Default::default(), mv: Default::default(), score: 1001, ply: 20, result: 0 };
+        let n = (0..200_000).filter(|_| seyrelt(&e, 1000, 0.7)).count();
+        assert!((59_000..61_000).contains(&n), "{n}");
+        e.score = -1000;
+        assert!((0..1000).all(|_| seyrelt(&e, 1000, 0.7)));
     }
 }
