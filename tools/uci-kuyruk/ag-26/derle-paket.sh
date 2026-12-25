@@ -1,7 +1,7 @@
 #!/bin/bash
 # Ağ paketi 26'nın exe'leri: derle-paket.sh <çıkış klasörü>  (Linux; clang, lld, mingw-w64)
 # Ad: <ağ>-<arama>.exe. ağ: t (CVN5), k (CVN6), tq/kq: aynısı + piyon çiftleri + vezirli çıkış kovası (CVN7).
-# arama: main (bugünkü), y-0 (25 Aralık paketinin yeni araması), y-1 (y-0 + ortak düzeltme tabloları). Hepsi aynı kaynaktan ve aynı yolla derlenir.
+# arama: y-1 (96c67f5'ten beri varsayılan arama), y-0 (y-1 eksi ortak düzeltme tabloları). Paketteki main exe'leri (önceki arama) 25 Ara birleştirmesinden önceki kaynakla derlendi, burada üretilmez. Hepsi aynı kaynaktan ve aynı yolla derlenir.
 # Profil ağları (tam ağ dosyaları): T, K, TQ, KQ ortam değişkenleri. k için gerçek ağ yoksa eğitimsiz ağ yeter (DERINLIK_K=8).
 # Çıktı: motorlar/ (test, tablo 2^22), bot/ (yalnız yeni ağ, 2^25). Exe'ler ağsızdır, ağ EvalFile ya da vezir-ag.nnue ile gelir.
 set -e
@@ -31,6 +31,6 @@ N
     clang --target=x86_64-w64-mingw32 -fuse-ld=lld $F -DTT_BITS=${x#*:} -fprofile-instr-use=p.prof -static -Wl,--stack,16777216 uci.c -o "$O/${x%:*}/$n.exe" -lpthread -lm; done
   cd /; rm -r "$W"; echo "$n"
 }
-uclu() { local p s=0; for a in "main" "y-0 $YENI" "y-1 $YENI $ORTAK"; do birer "$1" "$2" $a & p="$p $!"; done; for i in $p; do wait $i || s=1; done; return $s; }
+uclu() { local p s=0; for a in "y-0 $YENI -DCORR_ORTAK=0 -DNMPTEK=0" "y-1 $YENI $ORTAK"; do birer "$1" "$2" $a & p="$p $!"; done; for i in $p; do wait $i || s=1; done; return $s; }
 uclu t "$T"; uclu tq "$TQ"; uclu k "$K"; uclu kq "$KQ"
 ls -la "$O/motorlar" "$O/bot"
