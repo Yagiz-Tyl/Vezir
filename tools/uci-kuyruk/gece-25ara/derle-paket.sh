@@ -4,7 +4,7 @@
 # Ağsız Windows exe'leri: motorlar/ test (tablo 2^22), bot/ (2^25).
 set -e
 KOK_D=$(cd "$(dirname "$0")/../../.." && pwd); O=$(realpath -m "$1"); C=$KOK_D/cengine; mkdir -p "$O/motorlar" "$O/bot"
-YENI=${YENI:--DSIRA2=1 -DLMR3=1}; ORTAK="-DCORR_ORTAK=1 -DNMPTEK=1"
+YENI=${YENI:-$(tr "\n" " " < "$(dirname "$0")/yeni-bayraklar.txt")} ; ORTAK="-DCORR_ORTAK=1 -DNMPTEK=1"   # yeni-bayraklar.txt: geçen bayraklar + SPSA sayıları
 birer() { # <ad> <kaynak> <ağ> <ACT> <başlık boyu> [bayraklar]
   local n=$1 S=$2 AG=$3 ACT=$4 B=$5 W F; shift 5; W=$(mktemp -d); cp "$S"/*.h "$S"/*.c "$S"/pgo-konumlar.txt "$W"; mkdir "$W/gen"; head -c "$B" "$AG" > "$W/bos.nnue"
   cat > "$W/gen/uci-net.h" <<N
