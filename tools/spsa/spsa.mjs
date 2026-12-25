@@ -1,7 +1,7 @@
 // SPSA ile arama sayılarını ayarlama: her adımda bütün sayılar aynı anda rastgele +/− oynatılır, iki motor birkaç oyun
 // oynar, sonuç yönünde küçük bir adım atılır. Motor AYAR=1 ile derlenmiş olmalı (sayılar UCI seçeneği olur).
 //   node spsa.mjs ayar.json
-// ayar.json: { fastchess, motor, evalFile, acilis, tc, es, oyun (adım başına, çift), adim (toplam adım), r (0.002), durum (dosya),
+// ayar.json: { fastchess, motor, evalFile, acilis, tc (ya da dugum: hamle başına sabit düğüm), es, oyun (adım başına, çift), adim (toplam adım), r (0.002), durum (dosya),
 //              dur (bu dosya oluşursa durur), sayilar: "hepsi" ya da ["L2_BOL", ...], bas: { ad: başlangıç değeri }, secenek: { ad: değer } }
 // Durum her adımda yazılır; aynı komut kaldığı yerden sürer. Sonuç güç kanıtı değildir: yeni sayılar ayrıca SPRT'den geçmeli.
 import { readFileSync, writeFileSync, existsSync, appendFileSync, renameSync } from 'node:fs';
@@ -42,7 +42,7 @@ while (D.k < A.adim) {
     arti.push(`option.${p.ad}=${kirp(yuvarla(p.deger + y * c), p)}`);
     eksi.push(`option.${p.ad}=${kirp(yuvarla(p.deger - y * c), p)}`);
   }
-  const ortak = [`tc=${A.tc}`, ...(A.evalFile ? [`option.EvalFile=${A.evalFile}`] : []), ...Object.entries(A.secenek).map(([a, v]) => `option.${a}=${v}`)];
+  const ortak = [...(A.dugum ? ['tc=inf', `nodes=${A.dugum}`] : [`tc=${A.tc}`]), ...(A.evalFile ? [`option.EvalFile=${A.evalFile}`] : []), ...Object.entries(A.secenek).map(([a, v]) => `option.${a}=${v}`)];
   const r = spawnSync(A.fastchess, ['-engine', `cmd=${A.motor}`, 'name=arti', ...ortak, ...arti, '-engine', `cmd=${A.motor}`, 'name=eksi', ...ortak, ...eksi,
     '-each', 'proto=uci', 'option.Threads=1', 'option.Move Overhead=20', '-openings', `file=${A.acilis}`, 'format=epd', 'order=random', '-srand', String(1 + Math.floor(Math.random() * 2 ** 31)),
     '-rounds', String(A.oyun / 2), '-games', '2', '-repeat', '-concurrency', String(A.es),

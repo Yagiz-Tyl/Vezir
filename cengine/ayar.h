@@ -377,7 +377,52 @@ static int ay_Q2_SEE = Q2_SEE;
 #else
 #define AY_Q2_SEE(X)
 #endif
+#if SIRA2
+static int ay_S2_KATIL = S2_KATIL;
+#undef S2_KATIL
+#define S2_KATIL ay_S2_KATIL
+#define AY_S2_KATIL(X) X(S2_KATIL, 0, 20000, 900)
+#else
+#define AY_S2_KATIL(X)
+#endif
+#if SIRA2
+static int ay_S2_KACIS = S2_KACIS;
+#undef S2_KACIS
+#define S2_KACIS ay_S2_KACIS
+#define AY_S2_KACIS(X) X(S2_KACIS, 200, 3000, 130)
+#else
+#define AY_S2_KACIS(X)
+#endif
+#if LMR3
+static int ay_L3_ALFA = L3_ALFA;
+#undef L3_ALFA
+#define L3_ALFA ay_L3_ALFA
+#define AY_L3_ALFA(X) X(L3_ALFA, 0, 3000, 130)
+#else
+#define AY_L3_ALFA(X)
+#endif
+#if LMR3
+static int ay_L3_TTALT = L3_TTALT;
+#undef L3_TTALT
+#define L3_TTALT ay_L3_TTALT
+#define AY_L3_TTALT(X) X(L3_TTALT, 0, 1600, 80)
+#else
+#define AY_L3_TTALT(X)
+#endif
+#if LMR3
+static int ay_L3_FARK = L3_FARK;
+#undef L3_FARK
+#define L3_FARK ay_L3_FARK
+#define AY_L3_FARK(X) X(L3_FARK, 0, 12, 1)
+#else
+#define AY_L3_FARK(X)
+#endif
 #define AYAR_LISTE(X) \
+  AY_S2_KATIL(X) \
+  AY_S2_KACIS(X) \
+  AY_L3_ALFA(X) \
+  AY_L3_TTALT(X) \
+  AY_L3_FARK(X) \
   AY_FUT_BASE(X) \
   AY_FUT_MUL(X) \
   AY_RFP_MARGIN(X) \
