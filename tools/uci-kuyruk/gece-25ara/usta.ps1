@@ -7,6 +7,7 @@ $egitici = "$E\vezir-egit-k25.exe"
 function Denetle {
   $ok = $true
   foreach ($d in 'fastchess.exe', 'uho-50k.epd') { if (-not (Test-Path "$G\$d")) { Copy-Item "$ESKI\$d" "$G\$d" -ErrorAction SilentlyContinue }; if (-not (Test-Path "$G\$d")) { Durum "EKSIK: $d"; $ok = $false } }
+  foreach ($d in 'kuyruk.ps1', 'dene-karsilastir.ps1') { if (-not (Test-Path "$G\$d")) { Durum "EKSIK: $d"; $ok = $false } }
   if (-not (Test-Path $ag)) { Durum "EKSIK: $ag"; return $false }
   $h = (Get-FileHash $ag -Algorithm SHA256).Hash
   if (-not $h.StartsWith($agSha)) { Durum "ag beklenen dosya degil ($($h.Substring(0,8)))"; $ok = $false }
@@ -46,11 +47,15 @@ if ($sur -and -not $AgYok) {
   Copy-Item "$G\egitici\vezir-egit.exe" $egitici -Force
   $motorK = "$G\motorlar\k-main.exe"
   if (AgDenetim 'k' 'k25d' 0 $motorK $egitici) {
-    $adK = 'k25r'; $tamam = AgEgit 'k' $adK 0 $Son '' '0.001' '0' $motorK $egitici 'ranger' '0.005'
-    # Ranger ekran kartinda ilk kez deneniyor: daha basta bozulursa bilinen iyilestiriciyle bastan
-    if (-not $tamam -and $script:agNeden -ne 'DURDU' -and -not (Test-Path "$E\checkpoints\k25r-40")) {
-      Durum 'Ranger basta kaldi, AdamW ile bastan'; $adK = 'k25a'; $tamam = AgEgit 'k' $adK 0 $Son '' '0.001' '0' $motorK $egitici 'adamw' '0.005'
+    # k motorlarinin hepsi bu agi okuyup hamle uretebiliyor mu (saatlerce egitimden once)
+    foreach ($x in "motorlar\k-$taban", "bot\k-$taban") { if (-not (MotorDene "$G\$x.exe" $G "$E\k25d.nnue")) { $sur = $false } }
+    $adK = 'k25r'; $tamam = $false; $kaldi = "$G\k25r.kaldi"
+    if ($sur -and -not (Test-Path $kaldi)) {
+      $tamam = AgEgit 'k' $adK 0 $Son '' '0.001' '0' $motorK $egitici 'ranger' '0.005'
+      # Ranger ekran kartinda ilk kez deneniyor: basta bozulursa bilinen iyilestiriciyle bastan (sonradan bozulursa sure kalmaz, bot acilir)
+      if (-not $tamam -and $script:agNeden -ne 'DURDU') { if (Test-Path "$E\checkpoints\k25r-50") { $sur = $false } else { 'kaldi' | Out-File -Encoding ascii $kaldi } }
     }
+    if ($sur -and -not $tamam -and (Test-Path $kaldi)) { Durum 'Ranger basta kaldi, AdamW ile bastan'; $adK = 'k25a'; $tamam = AgEgit 'k' $adK 0 $Son '' '0.001' '0' $motorK $egitici 'adamw' '0.005' }
     if ($tamam) {
       $r = Test-Oyna 'ag-k-25' "k-$taban.exe" "$taban.exe" '8+0.08' 0 5 4000 1 10 "$E\$adK.nnue" $ag
       if ($r -eq 'KABUL') { $yeniAg = "$E\$adK.nnue"; $botExe = "$G\bot\k-$taban.exe" }

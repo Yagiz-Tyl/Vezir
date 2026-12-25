@@ -124,13 +124,22 @@ function AgDenetim($mim, $ad, $kayit, $motor, $egitici) {
   Durum "uyum denetimi $ad-$kayit kod $kod : $(($c | Select-Object -Last 2) -join ' / ')"
   return ($kod -eq 0 -and [bool]($c -match 'UYUMLU:'))
 }
+# Egitim gercekten ogreniyor mu: kayip dusmeli (NaN/inf olmamali), agin verdigi degerler makul buyuklukte olmali (olu ag ~0 verir)
+function AgSaglik($ad, $kayit) {
+  $k = @(Get-Content "$G\egit-$ad.log" -ErrorAction SilentlyContinue | % { ($_ -replace "$([char]27)\[[0-9;]*m", '') } | ? { $_ -match 'running loss ([0-9.]+)' } | % { [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) })
+  $o = Get-Content "$G\dene-ag.log" -ErrorAction SilentlyContinue | ? { $_ -match 'ortalama \|.*?\| ([0-9.]+) cp' } | % { [double]::Parse(([regex]::Match($_, 'ortalama \|.*?\| ([0-9.]+) cp').Groups[1].Value), [Globalization.CultureInfo]::InvariantCulture) } | Select-Object -Last 1
+  $iyi1 = ($k.Count -lt 5) -or ($k[-1] -lt 0.97 * $k[0])
+  $iyi2 = ($o -ge 30 -and $o -le 3000)
+  Durum "egitim sagligi $ad-$kayit : kayip $(if ($k.Count) { "$($k[0]) -> $($k[-1])" } else { 'okunamadi' }), ortalama deger $o cp"
+  return ($iyi1 -and $iyi2)
+}
 # $kaynak doluysa ilk kayit oradan kopyalanir (surdurme). $true: ag hazir ve motorla uyumlu
 function AgEgit($mim, $ad, $bas, $son, $kaynak, $lr, $wdl, $motor, $egitici, $iyi, $seyrek) {
   $script:agNeden = ''
   $boy = 43322016
   if ($mim -eq 't') { $boy = (Get-Item $ag).Length }
   $cik = "$E\$ad.nnue"
-  if ((Test-Path $cik) -and (Get-Item $cik).Length -eq $boy) { return $true }
+  if ((Test-Path $cik) -and (Get-Item $cik).Length -eq $boy) { return (AgDenetim $mim $ad $son $motor $egitici) }
   $v = @('02-feb', '01-jan' | % { "test80-2024-$_-2tb7p.min-v2.v6.relabel-BT4-tf13tune-histfix.binpack" })
   foreach ($x in $v) { if (-not (Test-Path "$E\$x")) { Durum "EKSIK veri: $x"; return $false } }
   $bos = (Get-PSDrive C).Free / 1GB
@@ -142,7 +151,7 @@ function AgEgit($mim, $ad, $bas, $son, $kaynak, $lr, $wdl, $motor, $egitici, $iy
   $env:H = '1024'; $env:HT = '512'; $env:WDL = "$wdl"; $env:LR = "$lr"; $env:EVAL_SCALE = '400'; $env:IS = '6'; $env:ESLEME = '6'; $env:KAYIT = '10'
   Remove-Item Env:KOVALAR, Env:PARTI, Env:DENE, Env:DENE_KAYIT, Env:OLCEK -ErrorAction SilentlyContinue
   $env:IYILESTIRICI = $iyi; $env:SEYREK = "$seyrek"
-  $denetlendi = $false
+  $denet = @(($bas + 10), ($bas + 40))
   for ($deneme = 1; $deneme -le 3; $deneme++) {
     $s = Get-ChildItem "$E\checkpoints" -Directory | ? { $_.Name -match "^$ad-(\d+)$" -and $_.Name -ne "$ad-0" -and (Test-Path "$($_.FullName)\optimiser_state") } | % { [int]($_.Name -replace '.*-', '') } | Sort-Object | Select-Object -Last 1
     if ($s) { $env:DEVAM = "$s" } else { Remove-Item Env:DEVAM -ErrorAction SilentlyContinue }
@@ -155,10 +164,10 @@ function AgEgit($mim, $ad, $bas, $son, $kaynak, $lr, $wdl, $motor, $egitici, $iy
       if ((Get-Content "$G\egit-$ad.log" -Tail 5 -ErrorAction SilentlyContinue) -match 'loss.{0,24}(nan|inf)') { $script:agNeden = 'BOZUK'; Durum 'egitim bozuldu (kayip NaN), durduruldu'; IsleriDurdur; return $false }
       $kl = @(Get-ChildItem "$E\checkpoints" -Directory | ? { $_.Name -match "^$ad-(\d+)$" } | Sort-Object { [int]($_.Name -replace '.*-', '') })
       if ($kl.Count -gt 2) { $kl[0..($kl.Count - 3)] | % { Remove-Item "$($_.FullName)\optimiser_state" -Recurse -Force -ErrorAction SilentlyContinue } }
-      # ilk gercek kayitta uyum denetimi: bozuksa saatleri bosa harcama
-      if (-not $denetlendi -and (Test-Path "$E\checkpoints\$ad-$($bas + 10)\optimiser_state")) {
-        Start-Sleep 20; $denetlendi = $true
-        if (-not (AgDenetim $mim $ad ($bas + 10) $motor $egitici)) { $script:agNeden = 'BOZUK'; Durum 'UYUMSUZ: egitim durduruldu'; IsleriDurdur; return $false }
+      # 10. ve 40. kayitta uyum ve saglik denetimi: bozuksa saatleri bosa harcama
+      if ($denet.Count -and (Test-Path "$E\checkpoints\$ad-$($denet[0])\optimiser_state")) {
+        Start-Sleep 20; $dk = $denet[0]; $denet = @($denet | Select-Object -Skip 1)
+        if (-not (AgDenetim $mim $ad $dk $motor $egitici) -or -not (AgSaglik $ad $dk)) { $script:agNeden = 'BOZUK'; Durum "egitim $ad $dk. adimda denetimi gecemedi, durduruldu"; IsleriDurdur; return $false }
       }
     }
     if ((Test-Path $cik) -and (Get-Item $cik).Length -eq $boy) { return (AgDenetim $mim $ad $son $motor $egitici) }

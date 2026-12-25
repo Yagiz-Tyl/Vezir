@@ -219,7 +219,7 @@ static void go(const char *s) {
   pondering = isPonder; infinite_ = isInf;
   ponder_budget = budget; ponder_soft = soft; ponder_started = s_start_main = host_now();
   searching = 1;
-  if (erken_dur) { erken_dur = 0; ext_stop = 1; pondering = infinite_ = 0; }
+  if (erken_dur || quitting) { erken_dur = 0; ext_stop = 1; pondering = infinite_ = 0; }
   pthread_mutex_unlock(&q_mx);
 
   // Vezir'e özel: "excludemoves m1 m2 ..." (komutun sonunda) kökte aranmayacak hamleler (bot: tabloya göre kaybettirenler, tekrar)
