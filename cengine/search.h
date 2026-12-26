@@ -252,6 +252,81 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef NMPTEK
 #define NMPTEK 1
 #endif
+// 26 Ara gecesi adayları (hepsi varsayılan KAPALI; hepsi 0 iken düğüm sayısı aynı). Fikirlerin kaynağı güçlü motorların ölçülmüş
+//   değişiklikleri, kod kendi yazımımız. Alt anahtarlar (ör. LMR4_ILK) tek parçayı çıkarıp denemek için.
+// YUMUSAK: beta'yı aşan puan derinliğe göre beta'ya doğru karıştırılır (sığ sonuç daha çok); çoklu kesmede de
+#ifndef YUMUSAK
+#define YUMUSAK 0
+#endif
+// IYI2: "iyileşiyor" bayrağı yerine iyileşme miktarı (cp): iki önceki değer yoksa dört önceki; azaltma, hamle sayısı sınırı,
+//   ters futility ve boş hamle bununla kademeli ayarlanır
+#ifndef IYI2
+#define IYI2 0
+#endif
+// PC2: ProbCut yalnız kesme düğümünde ve tablo puanı (yoksa durağan değer) destekliyorsa; ön arama payı büyükse daha sığ ama daha
+//   yüksek eşikle; ayrıca küçük ProbCut: tabloda beta'nın çok üstünde yeterince derin alt sınır varsa hemen dönülür
+#ifndef PC2
+#define PC2 0
+#endif
+#ifndef PC2_KUCUK
+#define PC2_KUCUK PC2
+#endif
+#ifndef PC2_KPAY
+#define PC2_KPAY 350
+#endif
+// LMR4: azaltmaya eklenenler: tablo hamlesi alternatiflerinden çok iyiyse, kökten beri geç sıradaki hamlelerle gelinmişse,
+//   her hamlenin alttan kalması beklenen düğümde. LMR4_ILK: PV dışı düğümde ilk hamle de umut vermiyorsa bir-iki derinlik az aranır
+#ifndef LMR4
+#define LMR4 0
+#endif
+#ifndef LMR4_ILK
+#define LMR4_ILK LMR4
+#endif
+// ONCEKI: alttan kalan düğümde önceki hamlenin ödülü ne kadar beklenmedik olduğuna göre ölçeklenir (alma da ödüllenir), yalnız kesme/PV
+//   düğümünde; önceki hamle rakibin ilk denediği sessiz hamleyse ve çürütüldüyse devam geçmişi cezalanır
+#ifndef ONCEKI
+#define ONCEKI 0
+#endif
+// GEC3: altı yarım hamle önceki devam geçmişi, köke yakın katmanlar için ayrı geçmiş tablosu, PV'de alfayı yükselten en iyi hamleye
+//   de geçmiş ödülü, sakin aramada kesen almaya küçük ödül
+#ifndef GEC3
+#define GEC3 0
+#endif
+#ifndef GEC3_ALTI
+#define GEC3_ALTI GEC3
+#endif
+#ifndef GEC3_KOKE
+#define GEC3_KOKE GEC3
+#endif
+#ifndef GEC3_PV
+#define GEC3_PV GEC3
+#endif
+#ifndef GEC3_QS
+#define GEC3_QS GEC3
+#endif
+// QS3: sakin aramada son iki hamlenin düzeltmesi, PV'de de tablo kesmesi, şah çeken alma sayı/futility sınırına takılmaz,
+//   değişim (SEE) eşiği alfaya uzaklığa, alma geçmişine ve düzeltme büyüklüğüne göre
+#ifndef QS3
+#define QS3 0
+#endif
+// KOK2: istek penceresi puanların ortalamasına kurulur; arama kararlıysa daha dar, puan büyükse daha geniş; alttan/üstten taşınca
+//   pencerenin öbür ucu da yaklaşır
+#ifndef KOK2
+#define KOK2 0
+#endif
+// KUCUK4: küçük parçalar: PV izi alttan kalan çocuğa taşınır; 50 hamle sınırına yakın tablo kesmesi yok; futility payı ve uzatma
+//   eşiği düzeltme büyüklüğüne bakar; yeni PV'de çoklu uzatma zorlaşır; tekil aday düğümde boş hamle yok; çoklu kesme düzeltmeye öğretir
+#ifndef KUCUK4
+#define KUCUK4 0
+#endif
+// ORTAK2: devam ve piyon geçmişi iş parçacıkları arasında ortak (tek iş parçacığında yalnız piyon tablosunun boyu değişir)
+#ifndef ORTAK2
+#define ORTAK2 0
+#endif
+#define YENI26 (YUMUSAK || IYI2 || PC2 || LMR4 || LMR4_ILK || ONCEKI || GEC3 || GEC3_ALTI || GEC3_KOKE || GEC3_PV || GEC3_QS || QS3 || KOK2 || KUCUK4)
+#if YENI26 && !(LMR2 && LMR3 && BUDA2 && KES2 && GEC2 && SE2 && PROBCUT && QS2 && KOK && KUCUK3 && SIRA2 && HIZ2 && CORRHIST && THREATHIST && TT_PV)
+#error "26 Ara adayları varsayılan aramanın (LMR2, KES2, GEC2, ...) üstüne yazıldı"
+#endif
 #ifndef S2_KATIL
 #define S2_KATIL 8137
 #endif
@@ -548,7 +623,9 @@ static inline TTE *tt_probe(U64 key, int *hit) {
 #endif
 
 #if GEC2
-#define PIYON_N 1024 // piyon geçmişi: piyon yapısına göre (taş, varış karesi)
+#ifndef PIYON_N
+#define PIYON_N (ORTAK2 ? 4096 : 1024) // piyon geçmişi: piyon yapısına göre (taş, varış karesi)
+#endif
 #endif
 #if CORRHIST
 #ifndef CORR_N
@@ -618,7 +695,12 @@ static TLS ThreadData *td = &td_all[0];
 #define history_t (td->history_t)
 #define killers (td->killers)
 #define counter_t (td->counter_t)
+#if ORTAK2
+static i16 cont_ortak[16 * 64 * 16 * 64];
+#define cont_t cont_ortak
+#else
 #define cont_t (td->cont_t)
+#endif
 #define caphist (td->caphist)
 #define ec_key (td->ec_key)
 #define ec_val (td->ec_val)
@@ -634,7 +716,12 @@ static TLS ThreadData *td = &td_all[0];
 #define threat_bb (td->threat_bb)
 #if GEC2
 #define tried_p (td->tried_p)
+#if ORTAK2
+static i16 piyon_ortak[PIYON_N * 16 * 64];
+#define piyon_t piyon_ortak
+#else
 #define piyon_t (td->piyon_t)
+#endif
 #endif
 #define tried_cap (td->tried_cap)
 #define mv_pc (td->mv_pc)
@@ -1011,6 +1098,19 @@ static inline int sira_ek(const Pos *p, int m) {
   return v * S2_KACIS / 1024;
 }
 #endif
+#if GEC3_ALTI
+static TLS int sr_ctx6 = -1; // puanlanan düğümün altı yarım hamle önceki hamlesi (devam geçmişi tabanı)
+#endif
+#if GEC3_KOKE
+#define KOKE_N 4
+static TLS i16 koke_t[KOKE_N][64 * 64]; // kökten uzaklığa göre hamle geçmişi, her aramada sıfırdan
+static inline void upd_koke(int ply, int m, int bonus) {
+  if (ply >= KOKE_N) return;
+  i16 *k = &koke_t[ply][M_FROM(m) * 64 + M_TO(m)];
+  int h = *k, b = bonus * 16;
+  *k = (i16)(h + b - ((h * iabs(b)) >> 14));
+}
+#endif
 static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int counterMove, int ctx2, int ctx4) {
   if (m == ttMove) return 2000000;
   int fl = M_FLAGS(m);
@@ -1029,6 +1129,12 @@ static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int cou
     if (ctx >= 0) h += cont_t[ctx + d] * S4_C1 / 64;
     if (ctx2 >= 0) h += cont_t[ctx2 + d] * S4_C2 / 64;
     if (ctx4 >= 0) h += cont_t[ctx4 + d] * S4_C4 / 64;
+#if GEC3_ALTI
+    if (sr_ctx6 >= 0) h += cont_t[sr_ctx6 + d] / 2;
+#endif
+#if GEC3_KOKE
+    if (ply < KOKE_N) h += koke_t[ply][M_FROM(m) * 64 + M_TO(m)] * 2 / (1 + ply);
+#endif
     if (m == killers[ply * 2]) h += S2_KATIL; else if (m == killers[ply * 2 + 1]) h += S2_KATIL * 3 / 4;
     if (m == counterMove) h += S2_KATIL / 2;
     return h + sira_ek(p, m); }
@@ -1111,14 +1217,21 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   if (hit) {
     ts = e->score; tf = TT_FL(e);
     if (ts > MATE - MAX_PLY) ts -= ply; else if (ts < -MATE + MAX_PLY) ts += ply;
-    if (beta - alpha == 1 && (tf == EXACT || (tf == LOWER && ts >= beta) || (tf == UPPER && ts <= alpha))) return ts;
+    if ((beta - alpha == 1 || (QS3 && iabs(ts) < MATE - MAX_PLY)) && (tf == EXACT || (tf == LOWER && ts >= beta) || (tf == UPPER && ts <= alpha))) return ts;
   }
   int alfa0 = alpha, best = -INF, ham = -INF, stand = -INF;
+#if QS3
+  int duz = 0; // düzeltmenin büyüklüğü (cp)
+#endif
   if (!inCheck) {
     ham = te != NO_EVAL ? te : eval_cached(pos);
     stand = olcekle(pos, ham);
 #if CORRHIST
+#if QS3
+    { int c = corr_get(pos, corr_cont(ply)); stand = clamp_eval(stand + c); duz = iabs(c); if (duz > 60) duz = 60; }
+#else
     stand = clamp_eval(stand + corr_get(pos, 0));
+#endif
 #endif
     // Tablodaki sınır durağan değerden daha iyi bir tahmin olabilir
     if (hit && iabs(ts) < MATE - MAX_PLY && (tf == EXACT || (tf == LOWER && ts > stand) || (tf == UPPER && ts < stand))) stand = ts;
@@ -1149,6 +1262,18 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
         if (!(fl & F_CAP) && !promo && sessiz) continue;
       } else {
         int victim = (fl & F_EP) ? PAWN : (b[M_TO(m)] & 7);
+#if QS3
+        int pay = Q2_FUT + duz / 2;
+        if (!promo && !gives_check(pos, m)) { // şah çeken (ya da çekip çekmediği ucuza anlaşılmayan) hamle aranır
+          if (i > 0 && legal >= Q2_MC) continue;
+          int f = stand + pay + SEE_VAL[victim];
+          if (f <= alpha) { if (f > best) best = f; continue; }
+          if (stand + pay <= alpha && !see_ge(pos, m, 1)) { if (stand + pay > best) best = stand + pay; continue; }
+        }
+        int uzak = (alpha - stand) / 8; if (uzak > 40) uzak = 40;
+        int es = Q2_SEE + uzak - duz / 2 - ((fl & F_CAP) ? caphist[cap_index(pos, m)] / 256 : 0);
+        if ((es > 0 || promo || SEE_VAL[victim] - es < SEE_VAL[b[from] & 7]) && !see_ge(pos, m, es)) continue;
+#else
         if (!promo && i > 0 && legal >= Q2_MC) break;
         if (!promo) {
           int f = stand + Q2_FUT + SEE_VAL[victim];
@@ -1156,11 +1281,15 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
           if (stand + Q2_FUT <= alpha && !see_ge(pos, m, 1)) { if (stand + Q2_FUT > best) best = stand + Q2_FUT; continue; }
         }
         if ((promo || victim < (b[from] & 7)) && !see_ge(pos, m, Q2_SEE)) continue;
+#endif
       }
     }
     if (!make_move_lx(pos, &stk[ply + 1], m, inCheck || (b[from] & 7) == KING || (fl & F_EP) || (qpinned & BIT(from)))) continue;
     legal++;
     if (!(fl & F_CAP) && !promo) sessiz++;
+#if QS3
+    mv_pc[ply + 1] = b[from] & 15; mv_to[ply + 1] = (uint8_t)M_TO(m);
+#endif
     push_key(pos);
     int gk = qd + 1 < 6 ? in_check(&stk[ply + 1]) : -1;
     int s = -quiesce(-beta, -alpha, ply + 1, qd + 1, gk);
@@ -1172,6 +1301,9 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
     }
   }
   if (inCheck && legal == 0) return -MATE + ply;
+#if GEC3_QS
+  if (best >= beta && enIyi && (M_FLAGS(enIyi) & F_CAP)) upd_cap(cap_index(pos, enIyi), 8);
+#endif
   if (best >= beta) best = qs_orta(best, beta);
   qs_yaz(pos, ply, best, best >= beta ? LOWER : best > alfa0 && beta - alfa0 > 1 ? EXACT : UPPER, enIyi, ham);
   return best;
@@ -1303,6 +1435,19 @@ static TLS int azalt_st[MAX_PLY + 12];  // bu düğüme inerken uygulanan azaltm
 #if GEC2
 static TLS int onc_h[MAX_PLY + 12], onc_c[MAX_PLY + 12], onc_p[MAX_PLY + 12]; // bu düğüme gelen sessiz hamlenin geçmiş girdileri (-1: yok)
 #endif
+#if ONCEKI
+static TLS int onc_c2[MAX_PLY + 12], onc_a[MAX_PLY + 12]; // aynı hamlenin iki önceki devam geçmişi; alma ise alma geçmişi girdisi (-1: yok)
+static TLS int onc_sira[MAX_PLY + 12], onc_tt[MAX_PLY + 12]; // ebeveynde kaçıncı hamleydi, tablo hamlesi miydi
+#endif
+#if LMR4
+static TLS int yan_st[MAX_PLY + 12]; // kökten buraya geç sıradaki hamle birikimi (log2)
+#endif
+#if KUCUK4
+static TLS uint8_t iz_st[MAX_PLY + 12]; // düğümün PV izi
+#endif
+#if YENI26
+static inline int log2_(int x) { return x < 2 ? 0 : 31 - __builtin_clz((unsigned)x); }
+#endif
 
 #if KOK
 static TLS int kok_puan = 0; // bu derinlikte alfayı en son geçen kök hamlesinin puanı
@@ -1358,9 +1503,14 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       }
       if (kes && pos->half < 90) return s;
 #else
+#if KUCUK4
+      if (pos->half < 90)
+#endif
+      {
       if (fl == EXACT) return s;
       if (fl == LOWER && s >= beta) return s;
       if (fl == UPPER && s <= alpha) return s;
+      }
 #endif
     }
   }
@@ -1371,10 +1521,17 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
   int seOk = ttHit && !skipM && ply > 0 && depth >= SE4_D && ttMove && TT_FL(e) != UPPER && e->depth >= depth - 3 && iabs(seScore) < MATE - MAX_PLY;
 #if SE2
   int seTam = TT_FL(e) == EXACT;
+#if KUCUK4
+  int yeniPv = pvNode && ttHit && !(e->flag & 4); // konum ilk kez PV'de
+  iz_st[ply] = (uint8_t)ttPv;
+#endif
 #endif
 #endif
   int staticEval = -INF, rawEval = -INF, olcEval = -INF, improving = 0;
   (void)olcEval;
+#if IYI2
+  int iyi = 0; // kendi önceki sıramıza göre durağan değer farkı (cp); şahta ya da bilinmiyorsa 0
+#endif
 #if LMR2 || BUDA2 || KES2
   int duz = 0; // düzeltme tablolarının büyüklüğü (cp): konumun ne kadar güvenilmez değerlendirildiği
 #endif
@@ -1393,7 +1550,13 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
 #endif
     eval_stack[ply] = (i16)staticEval;
+#if IYI2
+    if (ply >= 2 && eval_stack[ply - 2] > -INF) iyi = staticEval - eval_stack[ply - 2];
+    else if (ply >= 4 && eval_stack[ply - 4] > -INF) iyi = staticEval - eval_stack[ply - 4];
+    improving = iyi > 0;
+#else
     improving = ply >= 2 && eval_stack[ply - 2] > -INF && staticEval > eval_stack[ply - 2];
+#endif
   } else eval_stack[ply] = -INF;
 #if LMR2 || BUDA2 || GERIBAK || KES2
   if (!skipM) kesme_say[ply + 2] = 0;
@@ -1426,13 +1589,26 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       if (s_stopped) return 0;
       if (q <= alpha) return q;
     }
+    int rfp = improving ? K2_RFP_IYI : K2_RFP;
+#if IYI2
+    rfp = (K2_RFP + K2_RFP_IYI) / 2 - iyi; // iki uç arasında kademeli
+    if (ply > 0 && eval_stack[ply - 1] > -INF && staticEval + eval_stack[ply - 1] > 0) rfp -= 8; // rakibin son hamlesi ona yaramadı
+    rfp = rfp > K2_RFP ? K2_RFP : rfp < K2_RFP_IYI ? K2_RFP_IYI : rfp;
+#endif
     if (depth <= K2_RFP_D && !ttPv && tah < MATE - MAX_PLY && iabs(beta) < MATE - 200 &&
-        tah - (improving ? K2_RFP_IYI : K2_RFP) * depth - duz / 2 >= beta)
+        tah - rfp * depth - duz / 2 >= beta)
       return (2 * tah + beta) / 3;
-    if (allowNull && cutNode && depth >= 3 && ply >= nmp_enaz && tah >= beta && staticEval >= beta + K2_NMP - K2_NMP_M * depth && has_npm(pos, pos->side) &&
+    int nmpEk = 0; // boş hamle eşiğine ek
+#if IYI2
+    nmpEk = iyi > 300 ? -30 : iyi < -300 ? 30 : -iyi / 10;
+#endif
+    if (allowNull && cutNode && depth >= 3 && ply >= nmp_enaz && !(KUCUK4 && seOk) && tah >= beta && staticEval >= beta + K2_NMP - K2_NMP_M * depth + nmpEk && has_npm(pos, pos->side) &&
         iabs(beta) < MATE - 200 && !(ttFl == LOWER && ttMove && (M_FLAGS(ttMove) & F_CAP) && (pos->board[M_TO(ttMove)] & 7) >= KNIGHT)) {
       int ex = (tah - beta) / K4_NMP_EK; if (ex > 3) ex = 3; if (ex < 0) ex = 0;
       int nd = depth - K2_NMP_R - depth / K2_NMP_BOL - ex;
+#if IYI2
+      if (iyi > 30) nd--;
+#endif
 #if NMPTEK && SMP
       nd += s_tid & 1;
 #endif
@@ -1442,6 +1618,12 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       azalt_st[ply + 1] = 0;
 #if GEC2
       onc_h[ply + 1] = -1;
+#if ONCEKI
+      onc_a[ply + 1] = -1;
+#endif
+#if LMR4
+      yan_st[ply + 1] = 0;
+#endif
 #endif
       int s = -negamax(nd, -beta, -beta + 1, ply + 1, 0, 0 CUTA(0));
       sp--;
@@ -1489,6 +1671,12 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
 #if GEC2
       onc_h[ply + 1] = -1;
+#if ONCEKI
+      onc_a[ply + 1] = -1;
+#endif
+#if LMR4
+      yan_st[ply + 1] = 0;
+#endif
 #endif
       int s = -negamax(depth - 1 - R, -beta, -beta + 1, ply + 1, 0, 0 CUTA(!cutNode));
       sp--;
@@ -1503,10 +1691,17 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
   int *moves = mbuf[ply], *scores = sbuf[ply];
 #if PROBCUT
+#if PC2
+  if (!inCheck && cutNode && !pvNode && ply > 0 && !skipM && depth >= PC_D - 1 && iabs(beta) < MATE - 200) {
+    int pb = beta + PC_PAY - PC_IYI * improving, ttTak = !ttMove || (M_FLAGS(ttMove) & F_CAP) || M_PROMO(ttMove);
+    if (ttTak && (ttHit ? ttScore >= pb && iabs(ttScore) < MATE - MAX_PLY : staticEval >= beta)) {
+      int taban = depth - 4 - improving; if (taban < 0) taban = 0;
+#else
   if (!inCheck && !pvNode && ply > 0 && !skipM && depth >= PC_D && iabs(beta) < MATE - 200) {
     int pb = beta + PC_PAY - PC_IYI * improving;
     if (!(ttHit && ttDepth >= depth - 3 && ttScore < pb)) {
       int pd = depth - 4;
+#endif
       int pn = gen_moves(pos, moves, 1);
       for (int i = 0; i < pn; i++) {
         int m = moves[i];
@@ -1526,16 +1721,35 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #if GEC2
         onc_h[ply + 1] = -1;
 #endif
+#if ONCEKI
+        onc_a[ply + 1] = -1;
+#endif
+#if LMR4
+        yan_st[ply + 1] = ply > 0 ? yan_st[ply] : 0;
+#endif
         push_key(pos);
         int gc = in_check(&stk[ply + 1]);
         int s = -quiesce(-pb, -pb + 1, ply + 1, 0, gc);
+#if PC2
+        // Ön arama eşiği çok aştıysa daha sığ ama daha yüksek eşikle dene; o tutmazsa olağan derinlik
+        int pd = taban, pb2 = pb;
+        if (s >= pb && taban > 0 && !s_stopped) {
+          pd = taban - (s - pb) / 250; if (pd < 0) pd = 0;
+          pb2 = pb + 150 * (taban - pd);
+          if (pb2 > MATE - 200) { pb2 = pb; pd = taban; }
+          if (pd > 0) s = -negamax(pd, -pb2, -pb2 + 1, ply + 1, 1, gc CUTA(0));
+          if (s < pb2 && pb2 > pb && !s_stopped) { pd = taban; s = -negamax(pd, -pb, -pb + 1, ply + 1, 1, gc CUTA(0)); }
+        }
+#else
         if (s >= pb && pd > 0 && !s_stopped) s = -negamax(pd, -pb, -pb + 1, ply + 1, 1, gc CUTA(!cutNode));
+#endif
         sp--;
         if (s_stopped) return 0;
         if (s >= pb) {
           int h; TTE *w = tt_probe(pos->key, &h);
-          if (!h || w->depth < depth - 3 || w->pad != tt_gen) {
-            w->key = k32; w->move = m; w->pad = tt_gen; w->depth = (int8_t)(depth - 3); w->eval = (i16)rawEval;
+          int yd = PC2 ? pd + 1 : depth - 3;
+          if (!h || w->depth < yd || w->pad != tt_gen) {
+            w->key = k32; w->move = m; w->pad = tt_gen; w->depth = (int8_t)yd; w->eval = (i16)rawEval;
             w->score = (i16)(s > MATE - MAX_PLY ? s + ply : s < -MATE + MAX_PLY ? s - ply : s);
             w->flag = (uint8_t)(LOWER | (TT_PV && ttPv ? 4 : 0));
           }
@@ -1544,6 +1758,12 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       }
     }
   }
+#endif
+
+#if PC2_KUCUK
+  // Küçük ProbCut: önceki arama az eksik derinlikte beta'yı büyük farkla geçmiş
+  if (!pvNode && ply > 0 && !skipM && ttHit && ttFl == LOWER && ttDepth >= depth - 4 && ttDepth > 0 && ttScore >= beta + PC2_KPAY &&
+      iabs(ttScore) < MATE - MAX_PLY && iabs(beta) < MATE - 400 && pos->half < 90) return beta + PC2_KPAY;
 #endif
 
 #if TT_KORU
@@ -1566,6 +1786,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #if CONTSUM || GEC2
   if (ply >= 1 && mv_pc[ply - 1]) ctx2 = (mv_pc[ply - 1] * 64 + mv_to[ply - 1]) * 1024;
   if (ply >= 3 && mv_pc[ply - 3]) ctx4 = (mv_pc[ply - 3] * 64 + mv_to[ply - 3]) * 1024;
+#if GEC3_ALTI
+  int ctx6 = ply >= 5 && mv_pc[ply - 5] ? (mv_pc[ply - 5] * 64 + mv_to[ply - 5]) * 1024 : -1;
+#endif
 #endif
 #if THREATHIST
   cur_thr = threat_bb[ply] = threats_by(pos, pos->side ^ 1);
@@ -1579,10 +1802,21 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #if SIRA2 && HIZ2
   if (uretildi)
 #endif
+  {
+#if GEC3_ALTI
+  sr_ctx6 = ctx6;
+#endif
   for (int i = 0; i < n; i++) scores[i] = score_move(pos, moves[i], ttMove, ply, ctx, counterMove, ctx2, ctx4);
+  }
 
   U64 pinned = inCheck ? 0 : pinned_mask(pos);
   int alphaOrig = alpha, bestScore = -INF, bestMove = 0, legal = 0, capN = 0, triedN = 0;
+#if LMR4
+  int hepsi = !pvNode && !cutNode, tekPuan = INF, ttPuan = INF; // tablo hamlesi dışındakilerin (tekil denetim) ve tablo hamlesinin puanı
+#endif
+#if GEC3_PV
+  int enH = -1, enC = -1, enC2 = -1, enC4 = -1, enP = -1, enA = -1; // alfayı yükselten son hamlenin geçmiş girdileri
+#endif
   int turnBefore = pos->side;
   (void)turnBefore;
   Pos *child = &stk[ply + 1];
@@ -1600,6 +1834,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #endif
 #if SIRA2
       sira_kur(pos);
+#endif
+#if GEC3_ALTI
+      sr_ctx6 = ctx6;
 #endif
       for (int k = 0; k < n; k++) scores[k] = score_move(pos, moves[k], ttMove, ply, ctx, counterMove, ctx2, ctx4);
       for (int k = 1; k < n; k++) if (moves[k] == ttMove) { moves[k] = moves[0]; moves[0] = ttMove; int t = scores[k]; scores[k] = scores[0]; scores[0] = t; break; }
@@ -1689,12 +1926,24 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       MEMCPY(moves, savedM, n * sizeof(int)); MEMCPY(scores, savedS, n * sizeof(int));
       pv_len[ply] = ply;
       if (s_stopped) return 0;
-#if SE2
+#if LMR4
+      if (iabs(sv) < MATE - MAX_PLY) tekPuan = sv;
+#endif
+#if KUCUK4
+      { int k = duz / 6; if (k > 12) k = 12; // güvenilmez değerlendirmede daha kolay, PV'ye yeni giren konumda daha zor
+        if (sv < sBeta) ext = 1 + (sv < sBeta - (pvNode ? 180 + 48 * yeniPv : quiet ? SE4_IKI : SE4_IKI + 15) + k) + (sv < sBeta - (pvNode ? 300 + 56 * yeniPv : quiet ? SE4_UC : SE4_UC + 30) + k); }
+      if (sv < sBeta) { }
+      else if (sv >= beta && iabs(sv) < MATE - MAX_PLY && !inCheck && sv > staticEval) {
+        int f = sv - staticEval; if (f > 128) f = 128;
+        corr_update(pos, corr_cont(ply), f + staticEval - olcEval, depth / 2);
+        return YUMUSAK ? (3 * sv + 2 * beta) / 5 : sv;
+      }
+#elif SE2
       if (sv < sBeta) ext = 1 + (sv < sBeta - (pvNode ? 180 : quiet ? SE4_IKI : SE4_IKI + 15)) + (sv < sBeta - (pvNode ? 300 : quiet ? SE4_UC : SE4_UC + 30)) - (!SAHSIZ && inCheck);
 #else
       if (sv < sBeta) ext = 1 + (!pvNode && sv < sBeta - SE_DBL) - (!SAHSIZ && inCheck != 0); // şahta derinlik zaten bir artmıştı
 #endif
-      else if (sv >= beta && iabs(sv) < MATE - MAX_PLY) return sv; // tablo hamlesi olmadan da beta aşılıyor
+      else if (sv >= beta && iabs(sv) < MATE - MAX_PLY) return YUMUSAK ? (3 * sv + 2 * beta) / 5 : sv; // tablo hamlesi olmadan da beta aşılıyor
       else if (seScore >= beta) ext = -2 - SE2;
 #if SE2
       else if (cutNode) ext = -2;
@@ -1716,6 +1965,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (legal > 1) {
       r2 = LMR2_T[depth > 63 ? 63 : depth][legal > 63 ? 63 : legal];
       if (!improving) r2 += L2_IYI;
+#if IYI2
+      r2 -= iyi > 240 ? 720 : iyi < -70 ? -210 : iyi * 3;
+#endif
       if (cutNode) r2 += L2_KESME + (ttMove ? 0 : L2_KESME_TT);
       if (pvNode) r2 -= L2_PV;
       if (ttPv) {
@@ -1749,8 +2001,14 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       int ld = depth - 1 - r2 / 1024; if (ld < 0) ld = 0; if (ld > depth) ld = depth;
       if (quiet) {
         if (!inCheck && !givesCheck) {
+#if IYI2
+          // Sınır, iyileşmeye göre yarısı ile tamamı arasında; iyi geçmiş bir-iki hamle hak kazandırır
+          int oran = staticEval >= beta || iyi >= 60 ? 128 : iyi <= -60 ? 64 : 96 + iyi * 32 / 60;
+          if (legal > ((B4_GEC0 + depth * depth * B4_GEC1 / 64) * oran >> 7) + gec / 14000 && !(pvNode && depth > 8)) continue;
+#else
           if (legal > (B4_GEC0 + depth * depth * B4_GEC1 / 64) >> (improving ? 0 : 1) && !(pvNode && depth > 8)) continue;
-          int f = staticEval + B2_FUT + B2_FUT_M * ld + gec / B2_FUT_G;
+#endif
+          int f = staticEval + B2_FUT + B2_FUT_M * ld + gec / B2_FUT_G + (KUCUK4 ? duz / 2 : 0);
           if (ld <= B2_FUT_D && f <= alpha) { if (bestScore < f && iabs(bestScore) < MATE - MAX_PLY) bestScore = f; continue; }
         }
         if (ld <= B2_GEC_D && gec < -B2_GEC * depth) continue;
@@ -1777,6 +2035,19 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #if GEC2
     onc_h[ply + 1] = quiet ? hIdx : -1; onc_c[ply + 1] = cIdx; onc_p[ply + 1] = pIdx;
 #endif
+#if ONCEKI
+    onc_c2[ply + 1] = cIdx2; onc_a[ply + 1] = capI; onc_sira[ply + 1] = legal; onc_tt[ply + 1] = m == ttMove;
+#endif
+#if LMR4
+    yan_st[ply + 1] = (ply > 0 ? yan_st[ply] : 0) + (legal >= 4 ? log2_(legal) - 1 : 0);
+    if (legal > 1) {
+      // Tekil denetimde öbür hamleler tablo hamlesinin çok gerisinde kaldıysa kalanlar daha az derin aranır
+      if (tekPuan < INF && ttPuan < INF && ttPuan - tekPuan > 150) { int f = (ttPuan - tekPuan - 150) * 4; r2 += f > 1800 ? 1800 : f; }
+      if (!pvNode) r2 += 32 * (yan_st[ply + 1] > 24 ? 24 : yan_st[ply + 1]) - 96;
+      if (hepsi && kesme_say[ply + 1] > 2) r2 += 400;
+      if (hepsi && r2 > 0) r2 += r2 * 268 / (256 * depth + 286);
+    }
+#endif
     push_key(pos);
 #if ROOTNODES
     double rootN0 = s_nodes;
@@ -1786,6 +2057,18 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     azalt_st[ply + 1] = 0;
 #endif
     if (legal == 1) {
+#if LMR4_ILK
+      int ilk = 0;
+      if (!pvNode && ext <= 0 && depth >= 2) { // ilk hamle: azaltma ancak çok işaret birleşince
+        int r = 200 * log2_(depth) + (quiet ? 1450 - gec / 8 : 940 - gec / 10) + (improving ? 0 : 300) - duz * 12;
+        if (ttPv) r -= 850 + (ttDepth >= depth ? 1100 : 0);
+        else if (cutNode) r += 1250 + (ttMove ? 0 : 2100);
+        if (kesme_say[ply + 1] > 2) r += cutNode ? 1400 : 1650;
+        if (m == ttMove) r -= 3000;
+        ilk = (r >= 2650) + (r >= 5600);
+      }
+      ext -= ilk;
+#endif
       score = -negamax(depth - 1 + ext, -beta, -alpha, ply + 1, 1, givesCheck CUTA(pvNode ? 0 : !cutNode));
     } else {
 #if LMR2
@@ -1852,6 +2135,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (ply == 0) root_nodes[M_FROM(m) * 64 + M_TO(m)] += s_nodes - rootN0;
 #endif
     if (s_stopped) return 0;
+#if LMR4
+    if (legal == 1 && m == ttMove && iabs(score) < MATE - MAX_PLY) ttPuan = score;
+#endif
 
     if (score > bestScore) {
       bestScore = score;
@@ -1867,6 +2153,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         if (ply == 0 && legal > 1) bm_changes++;
 #endif
         alpha = score;
+#if GEC3_PV
+        enH = quiet ? hIdx : -1; enC = cIdx; enC2 = cIdx2; enC4 = cIdx4; enP = pIdx; enA = capI;
+#endif
         int base = ply * MAX_PLY;
         pv_table[base + ply] = m;
         int cl = pv_len[ply + 1];
@@ -1891,12 +2180,22 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
             if (cIdx >= 0) upd_cont(cIdx, bonus);
             if (cIdx2 >= 0) upd_cont(cIdx2, bonus);
             if (cIdx4 >= 0) upd_cont(cIdx4, bonus / 2);
+#if GEC3_ALTI
+            if (ctx6 >= 0) upd_cont(ctx6 + mPc * 64 + mTo, bonus / 2);
+#endif
+#if GEC3_KOKE
+            upd_koke(ply, m, bonus);
+            for (int t = 0; ply < KOKE_N && t < triedN; t++) upd_koke(ply, (tried_q[ply][t] >> 6 & 63) | (tried_q[ply][t] & 63) << 6, -(bonus * G4_CEZA / (64 + 4 * t)));
+#endif
             for (int t = 0; t < triedN; t++) {
               int mal = -(bonus * G4_CEZA / (64 + 4 * t)); // geç denenen hamlenin cezası azalır
               upd_hist(tried_q[ply][t], mal); upd_piyon(tried_p[ply][t], mal);
               if (tried_c[ply][t] >= 0) upd_cont(tried_c[ply][t], mal);
               if (tried_c2[ply][t] >= 0) upd_cont(tried_c2[ply][t], mal);
               if (tried_c4[ply][t] >= 0) upd_cont(tried_c4[ply][t], mal / 2);
+#if GEC3_ALTI
+              if (ctx6 >= 0) upd_cont(ctx6 + (tried_p[ply][t] & 1023), mal / 2);
+#endif
             }
 #else
             for (int t = 0; t < triedN; t++) upd_hist(tried_q[ply][t], -bonus);
@@ -1948,7 +2247,51 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     if (ply == 0) return 0;
     return inCheck ? -MATE + ply : 0;
   }
-#if GEC2
+#if GEC3_PV
+  // PV'de alfayı yükselten ama beta'yı geçmeyen en iyi hamle de öğretir (beta kesmesi yukarıda öğrendi)
+  if (bestMove && bestScore < beta && !skipM) {
+    int b = G2_BONUS * depth - 4; if (b > G2_BONUS_MAX) b = G2_BONUS_MAX;
+    if (enH >= 0) {
+      upd_hist(enH, b); upd_piyon(enP, b);
+      if (enC >= 0) upd_cont(enC, b);
+      if (enC2 >= 0) upd_cont(enC2, b);
+      if (enC4 >= 0) upd_cont(enC4, b / 2);
+#if GEC3_KOKE
+      upd_koke(ply, bestMove, b);
+#endif
+      for (int t = 0; t < triedN; t++) {
+        if (tried_p[ply][t] == enP && tried_q[ply][t] == enH) continue;
+        int mal = -(b * G4_CEZA / (64 + 4 * t));
+        upd_hist(tried_q[ply][t], mal); upd_piyon(tried_p[ply][t], mal);
+        if (tried_c[ply][t] >= 0) upd_cont(tried_c[ply][t], mal);
+        if (tried_c2[ply][t] >= 0) upd_cont(tried_c2[ply][t], mal);
+      }
+    }
+    if (enA >= 0) upd_cap(enA, b);
+    for (int t = 0; t < capN; t++) if (tried_cap[ply][t] != enA) upd_cap(tried_cap[ply][t], -b);
+  }
+#endif
+#if ONCEKI
+  if (ply > 0 && !skipM) {
+    if (bestScore <= alphaOrig) {
+      if (cutNode || pvNode) { // kesme beklenirken hiçbir cevap yetmedi: önceki hamle iyiymiş, ne kadar şaşırttıysa o kadar ödül
+        if (onc_h[ply] >= 0) {
+          int k = 88 + (onc_sira[ply] > 13 ? 229 : 17 * onc_sira[ply]) + (onc_tt[ply] ? 110 : 0);
+          if (!inCheck && bestScore <= staticEval - 80) k += 144;
+          if (eval_stack[ply - 1] > -INF && bestScore <= -eval_stack[ply - 1] - 110) k += 306;
+          int t = 14 * depth; if (t > 170) t = 170;
+          int b = t * k / 128; if (b > 800) b = 800;
+          upd_hist(onc_h[ply], b); upd_piyon(onc_p[ply], b);
+          if (onc_c[ply] >= 0) upd_cont(onc_c[ply], t);
+        } else if (onc_a[ply] >= 0) { int b = 4 * depth; if (b > 52) b = 52; upd_cap(onc_a[ply], b); }
+      }
+    } else if (onc_h[ply] >= 0 && onc_sira[ply] == 1) { // rakibin ilk denediği sessiz hamle çürütüldü
+      int b = 6 * depth - 3; if (b > 58) b = 58;
+      if (onc_c[ply] >= 0) upd_cont(onc_c[ply], -b);
+      if (onc_c2[ply] >= 0) upd_cont(onc_c2[ply], -b);
+    }
+  }
+#elif GEC2
   // Hiçbir cevap alfayı geçemedi: rakibin buraya getiren sessiz hamlesi iyiymiş
   if (bestScore <= alphaOrig && ply > 0 && !skipM && onc_h[ply] >= 0) {
     int b = G2_ONCEKI * depth; if (b > 160) b = 160;
@@ -1967,6 +2310,12 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     { i16 *c4 = corr_cont4(ply); if (c4) corr_step(c4, (fark + staticEval - olcEval) * 256, depth + 1 < 16 ? depth + 1 : 16); }
 #endif
   }
+#endif
+#if YUMUSAK
+  if (ply > 0 && bestScore > beta && iabs(bestScore) < MATE - MAX_PLY && iabs(beta) < MATE - MAX_PLY) bestScore = (bestScore * depth + beta) / (depth + 1);
+#endif
+#if KUCUK4
+  if (bestScore <= alphaOrig && ply > 0 && legal > 2 && iz_st[ply - 1]) ttPv = 1;
 #endif
   int stored = bestScore;
   if (stored > MATE - MAX_PLY) stored += ply; else if (stored < -MATE + MAX_PLY) stored -= ply;
@@ -2005,7 +2354,10 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
   MEMSET(killers, 0, sizeof killers);
 #if KOK
   for (int i = 0; i < HIST_N; i++) history_t[i] -= history_t[i] / 4;
-  for (int i = 0; i < 16 * 64 * 16 * 64; i++) cont_t[i] -= cont_t[i] / 4;
+  if (!ORTAK2 || s_tid == 0) for (int i = 0; i < 16 * 64 * 16 * 64; i++) cont_t[i] -= cont_t[i] / 4;
+#if GEC3_KOKE
+  MEMSET(koke_t, 0, sizeof koke_t);
+#endif
 #else
   for (int i = 0; i < HIST_N; i++) history_t[i] >>= 2;
   for (int i = 0; i < 16 * 64 * 16 * 64; i++) cont_t[i] >>= 2;
@@ -2028,6 +2380,9 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
 #if TM2
   int pvStab = 0, evStab = 0, tmLastBest = 0, tmAvg = tm_prev_valid ? tm_prev_score : 0, tmHave = 0;
 #endif
+#if KOK2
+  int kOrt = 0, kVar = 0, kPuanSabit = 0, kHamSabit = 0, kSonHam = 0; // puan ortalaması; puan ve hamle kaç derinliktir oynamıyor
+#endif
   for (int depth = 1 + (s_tid & 1); depth <= maxDepth && depth < MAX_PLY - 8; depth++) {
     n_multi_excl = 0;
 #if SINGULAR
@@ -2039,7 +2394,15 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
     for (int k = 0; k < lines; k++) {
       int alpha = -INF, beta = INF, delta = KOK ? KOK_PEN : 20, tasma = 0;
       int useWindow = k == 0 && lines == 1 && depth >= 5 && iabs(prevScore) < MATE - 400;
+#if KOK2
+      if (useWindow) {
+        int g = kOrt * kOrt / 20000, d = kPuanSabit < kHamSabit ? kPuanSabit : kHamSabit;
+        delta += (g > 30 ? 30 : g) - (d > 5 ? 5 : d);
+        alpha = kOrt - delta; beta = kOrt + delta;
+      }
+#else
       if (useWindow) { alpha = prevScore - delta; if (alpha < -INF) alpha = -INF; beta = prevScore + delta; if (beta > INF) beta = INF; }
+#endif
       int score = 0;
 #if KOK
       int tasanHam = 0, tasanPuan = 0; // üstten taşan hamle: yeniden arama bitmeden süre dolarsa oynanır
@@ -2051,8 +2414,13 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
 #if KOK
         tasanHam = score >= beta && pv_len[0] > 0 ? pv_table[0] : 0; tasanPuan = score;
 #endif
+#if KOK2
+        if (score <= alpha) { tasma = 0; beta = (3 * alpha + beta) / 4; if (beta <= alpha) beta = alpha + 1; alpha = score - delta; if (alpha < -INF) alpha = -INF; }
+        else { if (tasma < 3) tasma++; if (beta - delta > alpha) alpha = beta - delta; beta = score + delta; if (beta > INF) beta = INF; }
+#else
         if (score <= alpha) { tasma = 0; beta = (alpha + beta) >> 1; alpha -= delta; if (alpha < -INF) alpha = -INF; }
         else { if (tasma < 3) tasma++; beta += delta; if (beta > INF) beta = INF; }
+#endif
         delta += delta >> 1;
         if (delta > 500) { alpha = -INF; beta = INF; }
       }
@@ -2086,6 +2454,11 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
     }
     if (s_stopped) break;
     s_completed = depth; s_last_depth = depth;
+#if KOK2
+    if (kVar && iabs(s_best_score - kOrt) < 12) kPuanSabit++; else kPuanSabit = 0;
+    if (kVar && bestmove == kSonHam) kHamSabit++; else kHamSabit = 0;
+    kOrt = kVar ? (kOrt + s_best_score) / 2 : s_best_score; kSonHam = bestmove; kVar = 1;
+#endif
     if (host_now() >= (s_deadline < ext_deadline ? s_deadline : ext_deadline) || s_nodes >= s_node_limit || ext_stop) break;
 #if TMNODES
     if (bestmove == lastBest) stableDepths++; else { stableDepths = 0; lastBest = bestmove; }
