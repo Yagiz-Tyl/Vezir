@@ -619,7 +619,7 @@ static void search_clear(void) {
 }
 
 static inline int evaluate(Pos *p) {
-  if (nnue_on) { acc_materialize(p); return nnue_eval_acc(p->acc.v NN_TACC(p), p->side, NN_TASLAR(p)); }
+  if (nnue_on) { acc_materialize(p); return NN_DEGER(p); }
   return hce_eval(p);
 }
 // Deneme (varsayılan kapalı). 6 Aralık kendi kendine maç, 60 ms/hamle, tam geçmiş, gerçek kurallar:
@@ -631,6 +631,9 @@ static inline int evaluate(Pos *p) {
 #endif
 #ifndef RULE50_SCALE
 #define RULE50_SCALE 0
+#endif
+#if RULE50_SCALE && NNUE_R50
+#error "RULE50_SCALE ile NNUE_R50 birlikte olmaz: ağ sayacı zaten biliyor"
 #endif
 // Ağın bilmediği beraberliğe yakın oyun sonları: üstün tarafın değerlendirmesi kısılır (64 = olduğu gibi).
 // - Zıt renkli filler, başka taş yok: 1/2 (piyon farkı çoğu zaman yetmez)
@@ -651,10 +654,15 @@ static int drawish_scale(const Pos *p, int v) {
   if (npm[WHITE] == VAL[BISHOP] && npm[BLACK] == VAL[BISHOP] && popcnt(wb) == 1 && popcnt(bb_) == 1 && !(wb & DARK) != !(bb_ & DARK)) return 32;
   return 64;
 }
+#if NNUE_R50
+#define EC_ANAHTAR(p) ((p)->key ^ r50_anahtar((p)->half)) // önbellekteki değer sayaç kovasına bağlı (R50_TT'den bağımsız)
+#else
+#define EC_ANAHTAR(p) ((p)->key)
+#endif
 // Yeni konumun hemen ardından okunacak satırları: tablo, değerlendirme önbelleği, düzeltme tabloları
 static inline void cocuk_iste(const Pos *q) {
-  tt_prefetch(q->key);
-  __builtin_prefetch(&ec_key[q->key & 0xffff]);
+  tt_prefetch(TT_ANAHTAR(q));
+  __builtin_prefetch(&ec_key[EC_ANAHTAR(q) & 0xffff]);
 #if CORRHIST
   const CorrTab *c = CORR_T;
   __builtin_prefetch(&c->pawn[q->side][CORR_P(q)]);
@@ -663,15 +671,16 @@ static inline void cocuk_iste(const Pos *q) {
 #endif
 }
 static inline int eval_cached(Pos *p) {
-  int i = (int)(p->key & 0xffff);
+  const U64 ka = EC_ANAHTAR(p);
+  int i = (int)(ka & 0xffff);
   int v;
-  if (ec_key[i] == p->key) v = ec_val[i];
+  if (ec_key[i] == ka) v = ec_val[i];
   else {
     v = evaluate(p);
 #if DRAWISH_SCALE
     if (v) v = v * drawish_scale(p, v) / 64;
 #endif
-    ec_key[i] = p->key; ec_val[i] = (i16)v;
+    ec_key[i] = ka; ec_val[i] = (i16)v;
   }
 #if RULE50_SCALE
   // 50 hamle kuralı yaklaştıkça değerlendirme sıfıra doğru çekilir: kazançlı konumda boş dolaşmak yerine
@@ -691,7 +700,11 @@ static inline int eval_cached(Pos *p) {
 static inline int olcekle(const Pos *p, int v) {
   int m = 100 * popcnt(p->bb[PC(PAWN, 0)] | p->bb[PC(PAWN, 1)]) + 325 * popcnt(p->bb[PC(KNIGHT, 0)] | p->bb[PC(KNIGHT, 1)] | p->bb[PC(BISHOP, 0)] | p->bb[PC(BISHOP, 1)]) +
           500 * popcnt(p->bb[PC(ROOK, 0)] | p->bb[PC(ROOK, 1)]) + 900 * popcnt(p->bb[PC(QUEEN, 0)] | p->bb[PC(QUEEN, 1)]);
+#if NNUE_R50
+  return v * (OL_A + m) / OL_B; // sayacı ağ biliyor
+#else
   return v * (OL_A + m) / OL_B * (200 - p->half) / 200;
+#endif
 }
 #else
 static inline int olcekle(const Pos *p, int v) { (void)p; return v; }
@@ -884,6 +897,9 @@ static inline void erken_iste(const Pos *p, int m) {
   U64 k = p->key ^ Z_PC[p->board[f]][f] ^ Z_PC[p->board[f]][t] ^ Z_SIDE;
   if (c) k ^= Z_PC[c][t];
   if (p->ep >= 0) k ^= Z_EP[p->ep & 7];
+#if R50_TT
+  if (!c && (p->board[f] & 7) != PAWN) k ^= r50_anahtar(p->half + 1);
+#endif
   tt_prefetch(k);
 }
 // s[i..n) içindeki en büyüğün (eşitse ilkinin) yeri. İki geçiş: en büyük değer dallanmasız, sonra yeri
@@ -1026,12 +1042,12 @@ static inline void push_key(const Pos *p) { keys[sp++] = p->key; }
 
 #if QS2
 static void qs_yaz(const Pos *pos, int ply, int puan, int tur, int hamle, int eval) {
-  int h; TTE *e = tt_probe(pos->key, &h);
+  int h; TTE *e = tt_probe(TT_ANAHTAR(pos), &h);
   if (h ? e->depth > 0 && e->pad == tt_gen : !TT_KUME && e->depth > 0 && e->pad == tt_gen) return;
   if (puan > MATE - MAX_PLY) puan += ply; else if (puan < -MATE + MAX_PLY) puan -= ply;
   if (hamle || !h) e->move = hamle;
   e->flag = (uint8_t)((TT_PV && h ? e->flag & 4 : 0) | tur);
-  e->key = (uint32_t)(pos->key >> 32); e->score = (i16)puan; e->depth = 0; e->pad = tt_gen;
+  e->key = (uint32_t)(TT_ANAHTAR(pos) >> 32); e->score = (i16)puan; e->depth = 0; e->pad = tt_gen;
   e->eval = (i16)(eval == -INF ? NO_EVAL : eval);
 }
 static inline int qs_orta(int s, int beta) { return iabs(s) < MATE - MAX_PLY && iabs(beta) < MATE - MAX_PLY ? (s + beta) / 2 : s; }
@@ -1041,7 +1057,7 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   Pos *pos = &stk[ply];
   if (ply >= MAX_PLY - 2) return evaluate(pos);
   int inCheck = qd < 6 && (known >= 0 ? known == 1 : in_check(pos));
-  int hit; TTE *e = tt_probe(pos->key, &hit);
+  int hit; TTE *e = tt_probe(TT_ANAHTAR(pos), &hit);
   int ttm = hit ? e->move : 0, te = hit ? e->eval : NO_EVAL, ts = 0, tf = -1;
   if (hit) {
     ts = e->score; tf = TT_FL(e);
@@ -1119,8 +1135,8 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   if (ply >= MAX_PLY - 2) return evaluate(pos);
   int inCheck = qd < 6 && (known >= 0 ? known == 1 : in_check(pos));
   int qHit;
-  TTE *e = tt_probe(pos->key, &qHit);
-  uint32_t k32 = (uint32_t)(pos->key >> 32);
+  TTE *e = tt_probe(TT_ANAHTAR(pos), &qHit);
+  uint32_t k32 = (uint32_t)(TT_ANAHTAR(pos) >> 32);
   if (qHit) {
     if (beta - alpha == 1) {
       int ts = e->score;
@@ -1192,7 +1208,7 @@ static int quiesce(int alpha, int beta, int ply, int qd, int known) {
   if (inCheck && legal == 0) return -MATE + ply;
   int res = best > alpha ? best : alpha;
 #if TT_KUME
-  { int h; e = tt_probe(pos->key, &h); } // çocuklar kümeyi değiştirmiş olabilir
+  { int h; e = tt_probe(TT_ANAHTAR(pos), &h); } // çocuklar kümeyi değiştirmiş olabilir
 #endif
   if (e->depth <= 0 || e->pad != tt_gen) {
     int st = res;
@@ -1266,8 +1282,8 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 
   int pvNode = beta - alpha > 1;
   int ttMove = 0, ttHit;
-  TTE *e = tt_probe(pos->key, &ttHit);
-  uint32_t k32 = (uint32_t)(pos->key >> 32);
+  TTE *e = tt_probe(TT_ANAHTAR(pos), &ttHit);
+  uint32_t k32 = (uint32_t)(TT_ANAHTAR(pos) >> 32);
   int skipM = skip_move[ply];
 #if TT_PV || KES2 || PROBCUT
   int ttPv = pvNode || (ttHit && (e->flag & 4)), ttFl = ttHit ? TT_FL(e) : -1, ttDepth = ttHit ? e->depth : -1, ttScore = 0;
@@ -1468,7 +1484,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         sp--;
         if (s_stopped) return 0;
         if (s >= pb) {
-          int h; TTE *w = tt_probe(pos->key, &h);
+          int h; TTE *w = tt_probe(TT_ANAHTAR(pos), &h);
           if (!h || w->depth < depth - 3 || w->pad != tt_gen) {
             w->key = k32; w->move = m; w->pad = tt_gen; w->depth = (int8_t)(depth - 3); w->eval = (i16)rawEval;
             w->score = (i16)(s > MATE - MAX_PLY ? s + ply : s < -MATE + MAX_PLY ? s - ply : s);
@@ -1906,7 +1922,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
   int stored = bestScore;
   if (stored > MATE - MAX_PLY) stored += ply; else if (stored < -MATE + MAX_PLY) stored -= ply;
 #if TT_KUME
-  int ayni; e = tt_probe(pos->key, &ayni); // çocuklar kümeyi değiştirmiş olabilir
+  int ayni; e = tt_probe(TT_ANAHTAR(pos), &ayni); // çocuklar kümeyi değiştirmiş olabilir
   if (!skipM && (!ayni || depth + 3 >= e->depth || e->pad != tt_gen || (bestScore > alphaOrig && bestScore < beta))) {
 #else
   if (!skipM && (e->depth < 0 || e->key != k32 || depth >= e->depth || e->pad != tt_gen)) {
@@ -2275,7 +2291,7 @@ API int cv_search(double movetime, int maxDepth, double maxNodes, int multipv) {
 }
 API double cv_nodes(void) { return s_nodes; }
 API int cv_eval(void) { return hce_eval(&root_pos); }
-API int cv_eval_net(void) { return nnue_on ? nnue_eval_acc(root_pos.acc.v NN_TACC(&root_pos), root_pos.side, NN_TASLAR(&root_pos)) : hce_eval(&root_pos); }
+API int cv_eval_net(void) { return nnue_on ? NN_DEGER(&root_pos) : hce_eval(&root_pos); }
 API int cv_in_check(void) { return in_check(&root_pos); }
 // io_buf'a yasal hamleleri yazar; dönüş sayıları
 API int cv_legal(void) {

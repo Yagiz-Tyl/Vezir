@@ -512,7 +512,7 @@ static void make_null(const Pos *p, Pos *q) {
   if (nnue_on) { q->acc_par = p; q->acc_d.n_add = q->acc_d.n_sub = 0; q->acc_dirty = 1; }
   if (q->ep >= 0) { q->key ^= Z_EP[q->ep & 7]; q->ep = -1; }
   q->side ^= 1; q->key ^= Z_SIDE; q->half++;
-  tt_prefetch(q->key);
+  tt_prefetch(TT_ANAHTAR(q));
 }
 
 // Sözde-yasal hamle üretimi. caps: yalnız almalar + vezir terfileri (sakin arama).

@@ -11,7 +11,8 @@
 // "CVN6": CVN5 başlığı + çok katmanlı çıkış (aktivasyon 2); ayrıntı katman.h'de.
 // "CVN7": CVN6 başlığı (aktivasyon 1 ise K1 = K2 = 0) + int32 özellikler, toplam 128 bayt; gövde aktivasyona göre CVN5 ya da CVN6.
 //   Özellik 1 = piyon çiftleri (NNUE_PP, tehdit.h; tehdit sayısı ikisinin toplamı), 2 = çıkış kovasında vezir bilgisi
-//   (NNUE_VK): kova = taş kovası * 4 + sıradaki tarafın veziri var * 2 + rakibin veziri var.
+//   (NNUE_VK): kova = taş kovası * 4 + sıradaki tarafın veziri var * 2 + rakibin veziri var. 4 = 50 hamle sayacı (NNUE_R50):
+//   tehdit satırlarının sonunda R50_N satır daha (tehdit sayısına dahil); i. satır, sayaç R50_ESIK + i * R50_ADIM'a varınca etkin.
 #ifndef NNUE_H
 #define NNUE_H 256
 #endif
@@ -38,6 +39,12 @@
 #endif
 #ifndef NNUE_VK
 #define NNUE_VK 0        // 1: çıkış kovası vezirlere de bakar (NNUE_OUT = 4 × taş kovası)
+#endif
+#ifndef NNUE_R50
+#define NNUE_R50 0       // 1: 50 hamle sayacı girdileri (tehdit satırlarının en sonunda; akümülatöre girmez, değerlendirmede eklenir)
+#endif
+#if NNUE_R50 && !NNUE_THR
+#error "NNUE_R50 tehdit girdileri ister (satırları aynı tabloda)"
 #endif
 #if NNUE_PP && !NNUE_THR
 #error "NNUE_PP tehdit girdileri ister"
@@ -87,6 +94,27 @@ static int nn_wt_karisik = 0;   // bs_ag ağırlıkları TH_KARISIK düzeninde y
 #define NN_TASLAR(p) (popcnt((p)->all) | (((p)->bb[PC(QUEEN, (p)->side ^ 1)] != 0) << 8) | (((p)->bb[PC(QUEEN, (p)->side)] != 0) << 9))
 #else
 #define NN_TASLAR(p) popcnt((p)->all)
+#endif
+// 50 hamle sayacı: kova b (0..R50_N) = etkin satır sayısı; 0 = sayaç eşiğin altında, değer sayaçsız ağınkiyle aynı.
+// Eğiticideki tools/bullet-egitim/src/tehdit.rs ile aynı olmalı.
+#define R50_N 8
+#define R50_ESIK 14
+#define R50_ADIM 10
+static inline int r50_kova(int half) {
+  int b = half < R50_ESIK ? 0 : (half - R50_ESIK) / R50_ADIM + 1;
+  return b > R50_N ? R50_N : b;
+}
+// NNUE_R50: ağın değeri 50 hamle sayacının kovasına da bağlı, o yüzden değerlendirme önbelleği ve (R50_TT) arama tablosu
+// kovaya göre ayrı girdi tutar; sayaç R50_ESIK'in altındayken anahtar değişmez. R50_TT=0 yalnız ölçüm içindir: tablodaki
+// durağan değer başka kovadan gelebilir.
+#ifndef R50_TT
+#define R50_TT NNUE_R50
+#endif
+static inline U64 r50_anahtar(int half) { return (U64)r50_kova(half) * 0x9E3779B97F4A7C15ULL; }
+#if R50_TT
+#define TT_ANAHTAR(p) ((p)->key ^ r50_anahtar((p)->half))
+#else
+#define TT_ANAHTAR(p) ((p)->key)
 #endif
 static inline int nn_out_bucket(int npieces) {
 #if NNUE_VK
@@ -205,6 +233,18 @@ static void th_karistir(uint8_t *restrict o, const uint8_t *restrict w, unsigned
 #else
 #define TH_KARISIK 0
 #endif
+#if NNUE_R50
+// Tablodan tek ağırlık (düzenden bağımsız): satir = satırın başı, i = nöron
+static inline int8_t th_agirlik(unsigned long satir, int i) {
+#if TH_KARISIK
+  const int j = i & (2 * NN_VEC - 1);
+  const uint8_t *w = (const uint8_t *)nn_wt + satir + (i - j);
+  return (int8_t)(j < NN_VEC ? w[2 * j] ^ 0x80 : w[2 * (j - NN_VEC) + 1]);
+#else
+  return nn_wt[satir + i];
+#endif
+}
+#endif
 
 static void nnue_refresh_persp(i16 *a, const uint8_t *board, int persp, int kc) {
   for (int i = 0; i < NNUE_H; i++) a[i] = NN_B1[i];
@@ -319,6 +359,21 @@ static int nnue_eval_acc(i16 acc[2][NNUE_H] NN_TPAR, int side, int npieces) {
 }
 #endif
 
+#if NNUE_R50
+static i16 NN_R50[R50_N][NNUE_HT] __attribute__((aligned(HIZA))); // [kova - 1]: ilk b satırın toplamı (yüklemede kurulur)
+// Sayaç eşiği aşmışsa: satır, tehdit akümülatörünün kopyasına eklenir. Akümülatörler ve önbellekleri sayaçtan habersiz kalır.
+static __attribute__((noinline)) int nnue_eval_r50(i16 acc[2][NNUE_H] NN_TPAR, int side, int npieces, int b) {
+  i16 t[2][NNUE_HT] __attribute__((aligned(HIZA)));
+  const i16 *r = NN_R50[b - 1];
+  for (int k = 0; k < 2; k++) for (int i = 0; i < NNUE_HT; i++) t[k][i] = (i16)(tacc[k][i] + r[i]);
+  return nnue_eval_acc(acc, t, side, npieces);
+}
+#define NN_DEGER(p) (__builtin_expect((p)->half >= R50_ESIK, 0) ? nnue_eval_r50((p)->acc.v NN_TACC(p), (p)->side, NN_TASLAR(p), r50_kova((p)->half)) \
+                                                              : nnue_eval_acc((p)->acc.v NN_TACC(p), (p)->side, NN_TASLAR(p)))
+#else
+#define NN_DEGER(p) nnue_eval_acc((p)->acc.v NN_TACC(p), (p)->side, NN_TASLAR(p))
+#endif
+
 // Ağı bayt dizisinden yükler; başarıda 1. "CVN1": int32 H (kova 1, ayna yok); "CVN2": int32 H, int32 kova, int32 ayna;
 // "CVN3": CVN2 + int32 çıkış kovası + int32 aktivasyon; "CVN4": CVN3 + uint8 şah kovası haritası[32]; "CVN5": CVN4 + int32 tehdit sayısı + int32 HT. Derlemedeki NNUE_* ayarlarıyla uyuşmayan ağ reddedilir.
 static int nnue_load(const uint8_t *buf, int len) {
@@ -333,7 +388,7 @@ static int nnue_load(const uint8_t *buf, int len) {
   int thr = 0;
   if (ver >= 5) { if (len < 64) return 0; thr = RD32(56); if (RD32(60) != NNUE_HT) return 0; off = 64; }
   if (ver >= 6) { if (len < 128) return 0; off = 128; }
-  if ((ver == 7 ? RD32(72) : 0) != (NNUE_PP | NNUE_VK << 1)) return 0;
+  if ((ver == 7 ? RD32(72) : 0) != (NNUE_PP | NNUE_VK << 1 | NNUE_R50 << 2)) return 0;
 #if NNUE_ACT == 2
   if (ver < 6 || RD32(64) != NNUE_K1 || RD32(68) != NNUE_K2) return 0;
 #else
@@ -379,6 +434,10 @@ static int nnue_load(const uint8_t *buf, int len) {
   } else
 #endif
   nn_wt = (const int8_t *)q + nn_wt_bosluk;
+#endif
+#if NNUE_R50
+  for (int b = 0; b < R50_N; b++) for (int i = 0; i < NNUE_HT; i++)
+    NN_R50[b][i] = (i16)((b ? NN_R50[b - 1][i] : 0) + th_agirlik((unsigned long)(NNUE_THR - R50_N + b) * NNUE_HT, i));
 #endif
   nnue_on = 1;
   return 1;

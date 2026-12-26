@@ -9,6 +9,7 @@
 //   Girdi no = SLOT[saldıran][hedef] + KARE[satır][saldıran kare] + (boş tahtadaki saldırı kümesinde hedefin sırası).
 // Piyon çiftleri (NNUE_PP=1): aynı ya da komşu dosyadaki her iki piyon (renk ayrımıyla) bir girdi; numaralar tehditlerden
 //   sonra gelir. Piyon → piyon tehditleri bunların alt kümesi olduğundan o zaman yazılmaz.
+// 50 hamle sayacı (NNUE_R50=1): en sondaki R50_N satır; listeye ve akümülatöre girmez, nnue.h değerlendirme anında ekler.
 // Akümülatör ayrı tutulur (tacc): şah kovası değişince yenilenmez, yalnız ayna değişince baştan kurulur.
 // Tehditler gizli katmanın yalnız ilk HT nöronuna bağlanır (HT ≤ H; dar satır = daha az bellek trafiği).
 // Ağırlıklar int8 [tehdit][HT]; dosyanın sonunda durur ve kopyalanmadan yerinde okunur (süreçler arası paylaşılır).
@@ -71,7 +72,7 @@ static void th_init(void) {
     PP_NO[u][v] = PP_NO[v][u] = su != sv && (PP_KOMSU[FILE_OF(su)] & BIT(sv)) ? off++ : -1;
   }
 #endif
-  th_dim = off;
+  th_dim = off + (NNUE_R50 ? R50_N : 0);
   for (int a = 0; a < 16; a++) for (int v = 0; v < 16; v++) {
     int at = a & 7, vt = v & 7, same = (a >> 3) == (v >> 3), ok = at >= PAWN && at <= QUEEN && vt >= PAWN && vt <= QUEEN;
     if (at == PAWN && (vt == BISHOP || vt == QUEEN)) ok = 0;

@@ -37,13 +37,16 @@
 //! t ve k'de ek ortam değişkenleri (hepsi varsayılan kapalı, ağ "CVN7" olur ya da eğitim düzeni değişir):
 //!   PP=1       piyon çifti girdileri (aynı/komşu dosyadaki iki piyon); piyon → piyon tehditlerinin yerine
 //!   VK=1       çıkış kovası vezirlere de bakar: taş kovası × (sıradakinin veziri var mı) × (rakibin veziri var mı)
-//!   BASLA=<ağ.nnue>  rastgele yerine hazır "CVN5"/"CVN6" ağından başlar. PP/VK açıkken yeni ağ başta eskisiyle birebir aynı
+//!   R50=1      50 hamle sayacı: sayaç 14, 24, ... 84'e varınca birer satır daha etkin olur (14'ün altında ağ eskisiyle aynı)
+//!   BASLA=<ağ.nnue>  rastgele yerine hazır "CVN5"/"CVN6"/"CVN7" ağından başlar (ağdaki özellikler burada da açık olmalı).
+//!              Yeni açılan PP/VK/R50 ile yeni ağ başta eskisiyle birebir aynı
 //!              puanı verir (yeni satırlar 0, piyon tehditleri çiftlere taşınır, vezir kovaları kopyalanır). DEVAM varsa bakılmaz.
 //!   SEYRELT=0.7  |puan| > SEYRELT_ESIK (1000) konumların bu oranı rastgele atılır
 //!   LR_DUZEN=isd  ısınma-sabit-düşüş: ISINMA (2) superbatch doğrusal artış, eğitimin SABIT (0.6) oranına kadar LR, sonra kosinüs
 //!
 //! Ağ dosyası biçimleri motorun cengine/nnue.h dosyasındakiyle aynıdır.
 
+mod okuyucu;
 mod tehdit;
 
 use std::{env, fs::File, io::Write, sync::Arc};
@@ -73,7 +76,7 @@ use bullet_lib::{
 use bullet_trainer::{
     model::{ModelDefinition, ModelEvaluator, ModelInputs, ModelInputsMapper, ModelWeights},
     optimiser::{Optimiser, OptimiserState, adam, ranger},
-    reader::ReadMapLoader,
+    reader::{DataReader, ReadMapLoader},
     run::{self, DefaultDevice, HostPool},
 };
 use bullet_compiler::tensor::TValue;
@@ -128,6 +131,24 @@ fn piyon_cifti() -> bool {
 fn vezir_kovasi() -> bool {
     sayi("VK", 0) != 0
 }
+/// "CVN7" başlığındaki özellik biti toplamı
+fn ozellikler() -> i32 {
+    i32::from(piyon_cifti()) | i32::from(vezir_kovasi()) << 1 | i32::from(sayac_girdisi()) << 2
+}
+
+fn sayac_girdisi() -> bool {
+    sayi("R50", 0) != 0
+}
+fn tehditler() -> tehdit::Tehditler {
+    tehdit::Tehditler::new(piyon_cifti(), sayac_girdisi())
+}
+
+/// FEN'den konum; bullet'in FEN okuyucusu 50 hamle sayacını atlar, veri okuyucusundaki gibi extra[0]'a yazılır
+fn fen_konumu(fen: &str) -> ChessBoard {
+    let mut k: ChessBoard = format!("{fen} | 0 | 0.5").parse().unwrap();
+    k.extra[0] = fen.split_whitespace().nth(4).and_then(|x| x.parse().ok()).unwrap_or(0);
+    k
+}
 
 /// Çıkış kovası: taş sayısına göre CIKIS_KOVA dilim; vk'de her dilim (sıradakinin veziri var mı, rakibin veziri var mı) diye dörde ayrılır
 fn cikis_kovasi(pos: &ChessBoard, vk: bool) -> i32 {
@@ -142,20 +163,7 @@ fn cikis_kovasi(pos: &ChessBoard, vk: bool) -> i32 {
 
 /// Kararı belli konumları seyrelten süzgeç: |puan| > esik ise `at` olasılığıyla atar
 fn seyrelt(e: &TrainingDataEntry, esik: u16, at: f32) -> bool {
-    use std::cell::Cell;
-    use std::hash::{BuildHasher, RandomState};
-    thread_local!(static RAST: Cell<u64> = Cell::new(RandomState::new().hash_one(0) | 1));
-    if e.score.unsigned_abs() <= esik {
-        return true;
-    }
-    RAST.with(|r| {
-        let mut x = r.get();
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        r.set(x);
-        (x >> 40) as f32 / (1u64 << 24) as f32 >= at
-    })
+    e.score.unsigned_abs() <= esik || (okuyucu::rastgele() >> 40) as f32 / (1u64 << 24) as f32 >= at
 }
 
 /// Isınma-sabit-düşüş: ilk `isinma` superbatch'te doğrusal artış, `sabit` superbatch'in sonuna kadar `ust`, sonra kosinüsle `alt`a
@@ -218,7 +226,29 @@ fn ornek(yol: &str, adet: usize, atla: usize) {
     }
 }
 
+/// Süzgeçten geçen konumların 50 hamle kovalarına dağılımı: [eşik altı, 1. satır etkin, 1–2 etkin, ...]
+fn sayac_dagilimi(kova: &[u64]) -> String {
+    let top = kova.iter().sum::<u64>().max(1) as f64;
+    kova.iter().map(|&n| format!("%{:.2}", 100.0 * n as f64 / top)).collect::<Vec<_>>().join(" ")
+}
+
+/// R50 eğitiminden önce: verinin başında sayaç gerçekten dolu mu (hep 0 ise satırlar hiç öğrenilmezdi)
+fn sayac_denetle(yol: &str) {
+    let mut r = okuyucu(yol);
+    let (mut n, mut kova) = (0, [0u64; tehdit::R50_N + 1]);
+    while r.has_next() && n < 2_000_000 {
+        let e = r.next();
+        n += 1;
+        if filtre(&e) {
+            kova[tehdit::r50_kova(okuyucu::sayac(&e))] += 1;
+        }
+    }
+    eprintln!("50 hamle sayacı ({yol}, ilk {n} kayıt), kovalar: {}", sayac_dagilimi(&kova));
+    assert!(kova[1..].iter().any(|&x| x > 0), "R50: {yol} dosyasında 50 hamle sayacı hep eşiğin altında");
+}
+
 fn say(yol: &str, en_cok: u64) {
+    let mut kova = [0u64; tehdit::R50_N + 1];
     let mut r = okuyucu(yol);
     let (mut top, mut gecen, mut belli) = (0u64, 0u64, 0u64);
     while r.has_next() && top < en_cok {
@@ -227,6 +257,7 @@ fn say(yol: &str, en_cok: u64) {
         if filtre(&e) {
             gecen += 1;
             belli += u64::from(e.score.unsigned_abs() > 1000);
+            kova[tehdit::r50_kova(okuyucu::sayac(&e))] += 1;
         }
         if top % 100_000_000 == 0 {
             eprintln!("{} M konum okundu, {} M filtreden geçti", top / 1_000_000, gecen / 1_000_000);
@@ -237,6 +268,24 @@ fn say(yol: &str, en_cok: u64) {
         100.0 * gecen as f64 / top.max(1) as f64,
         100.0 * belli as f64 / gecen.max(1) as f64
     );
+    if sayac_girdisi() {
+        println!("50 hamle kovalari (0-13, 14-23, ... 74-83, 84+): {}", sayac_dagilimi(&kova));
+    }
+}
+
+/// Eğitim verisi: bullet'in okuyucusu, R50'de 50 hamle sayacını da taşıyan bizimki
+#[derive(Clone)]
+enum Veri<T: Fn(&TrainingDataEntry) -> bool> {
+    Duz(SfBinpackLoader<T>),
+    Sayacli(okuyucu::SayacliOkuyucu<T>),
+}
+impl<T: Fn(&TrainingDataEntry) -> bool + Clone + Send + Sync + 'static> DataReader<ChessBoard> for Veri<T> {
+    fn read_chunks<F: FnMut(&[ChessBoard]) -> bool>(&self, atla: usize, f: F) {
+        match self {
+            Self::Duz(o) => o.read_chunks(atla, f),
+            Self::Sayacli(o) => o.read_chunks(atla, f),
+        }
+    }
 }
 
 /// Bir konumda aynı anda etkin olabilecek tehdit sayısının üst sınırı (aşan konumda fazlası atılır; veride görülen en
@@ -314,13 +363,13 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     let devam: usize = sayi("DEVAM", 0);
     let duzen = kovalar();
     let nk = get_num_buckets(&duzen);
-    let (pp, vk) = (piyon_cifti(), vezir_kovasi());
-    let en_cok = if pp { EN_COK_TEHDIT_PP } else { EN_COK_TEHDIT };
+    let (pp, vk, r50) = (piyon_cifti(), vezir_kovasi(), sayac_girdisi());
+    let en_cok = if pp { EN_COK_TEHDIT_PP } else { EN_COK_TEHDIT } + if r50 { tehdit::R50_N } else { 0 };
     let nck = CIKIS_KOVA * if vk { 4 } else { 1 };
     let basla = env::var("BASLA").ok().filter(|v| !v.trim().is_empty());
     let (seyrelt_at, seyrelt_esik): (f32, u16) = (sayi("SEYRELT", 0.0), sayi("SEYRELT_ESIK", 1000));
     let isd = env::var("LR_DUZEN").is_ok_and(|v| v.trim() == "isd");
-    let tehditler = Arc::new(tehdit::Tehditler::new(pp));
+    let tehditler = Arc::new(tehditler());
     let nt = tehditler.sayi();
     eprintln!(
         "mimari {}, H={h}, HT={ht}, tehdit={nt}, superbatch={superbatch}, WDL={wdl_orani}, LR={lr0}, EVAL_SCALE={eval_scale}, OLCEK={olcek}, IS={is}, ESLEME={esleme}, IYILESTIRICI={}, SEYREK={seyrek}",
@@ -329,6 +378,9 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     );
     eprintln!("şah kovaları: {nk} {duzen:?}");
     eprintln!("piyon çiftleri {pp}, vezirli çıkış kovası {vk} ({nck}), başlangıç {basla:?}, seyreltme {seyrelt_at} (> {seyrelt_esik}), LR düzeni {}", if isd { "ısınma-sabit-düşüş" } else { "kosinüs" });
+    if r50 {
+        eprintln!("50 hamle sayacı girdileri açık ({} satır)", tehdit::R50_N);
+    }
     let dene_kayit: usize = sayi("DENE_KAYIT", 0);
     if devam > 0 && dene_kayit == 0 {
         kayit_denetle::<O>(&format!("checkpoints/{ad}-{devam}"));
@@ -482,10 +534,14 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         kayit_damgala::<O>(&format!("checkpoints/{ad}-0"));
     } else if dene_kayit == 0 {
         let _ = std::fs::create_dir("checkpoints");
-        let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
-        let okuyucu = SfBinpackLoader::new_concat_multiple(&yollar, 1024, is, move |e: &TrainingDataEntry| {
-            filtre(e) && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at))
-        });
+        let suz = move |e: &TrainingDataEntry| filtre(e) && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at));
+        let okuyucu = if r50 {
+            veri.iter().for_each(|yol| sayac_denetle(yol));
+            Veri::Sayacli(okuyucu::SayacliOkuyucu::new(veri, sayi("ARABELLEK", 1024), is, suz))
+        } else {
+            let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
+            Veri::Duz(SfBinpackLoader::new_concat_multiple(&yollar, 1024, is, suz))
+        };
         let parti: usize = sayi("PARTI", 6104);
         let lr_son = lr0 * 0.3f32.powi(5);
         let plan = run::TrainingSchedule {
@@ -534,7 +590,7 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         let havuz = HostPool::new(cihaz.clone());
         let metin = std::fs::read_to_string(&yol).expect("DENE dosyası okunamadı");
         for fen in metin.lines().map(|l| l.split(';').next().unwrap_or("").trim()).filter(|f| !f.is_empty()) {
-            let pos: ChessBoard = format!("{fen} | 0 | 0.5").parse().unwrap();
+            let pos = fen_konumu(fen);
             let girdi = esleyici.map(&havuz, &[pos], Default::default(), 1).unwrap().to_device(&cihaz).unwrap();
             let cikti = olcucu.evaluate(&girdi).unwrap().get("output").unwrap().to_host().unwrap();
             println!("{fen}\t{:.1}", cikti.f32()[0] * 154.0);
@@ -545,8 +601,8 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     cevir(if katmanli { "k" } else { "t" }, h, &format!("checkpoints/{ad}-{son}"), &cikis);
 }
 
-/// Motorun ağ dosyasından ("CVN5": t, "CVN6": k) başlangıç ağırlıkları. Nicemlenmiş değerler geri ölçeklenir; piyon çiftleri ve
-/// vezir kovaları açıksa yeni ağ başlangıçta eskisiyle aynı işlevi hesaplar.
+/// Motorun ağ dosyasından ("CVN5": t, "CVN6": k, "CVN7": ek özellikli t ya da k) başlangıç ağırlıkları. Nicemlenmiş değerler geri ölçeklenir; ağda
+/// olmayan piyon çiftleri, vezir kovaları ya da 50 hamle satırları burada açıksa yeni ağ başlangıçta eskisiyle aynı işlevi hesaplar.
 #[allow(clippy::too_many_arguments)]
 fn agdan_basla(
     yol: &str,
@@ -562,11 +618,18 @@ fn agdan_basla(
 ) {
     let d = std::fs::read(yol).unwrap_or_else(|e| panic!("BASLA: {yol} okunamadı: {e}"));
     let sayi32 = |o: usize| i32::from_le_bytes(d[o..o + 4].try_into().unwrap()) as usize;
-    let eski = tehdit::Tehditler::new(false);
-    let bas = if katmanli { 128 } else { 64 };
-    assert!(&d[..4] == if katmanli { b"CVN6" } else { b"CVN5" }, "BASLA: {yol} bu mimarinin ağı değil");
+    let cvn7 = &d[..4] == b"CVN7";
     assert!(
-        [sayi32(4), sayi32(8), sayi32(16), sayi32(56), sayi32(60)] == [h, nk, CIKIS_KOVA, eski.sayi(), ht]
+        if cvn7 { sayi32(20) == 1 + usize::from(katmanli) } else { &d[..4] == if katmanli { b"CVN6" } else { b"CVN5" } },
+        "BASLA: {yol} bu mimarinin ağı değil"
+    );
+    let (bas, oz) = (if katmanli || cvn7 { 128 } else { 64 }, if cvn7 { sayi32(72) } else { 0 });
+    let yeni_oz = ozellikler() as usize;
+    assert!(oz & !yeni_oz == 0, "BASLA: {yol} ağındaki özellikler ({oz}: 1 PP, 2 VK, 4 R50) eğitimde de açık olmalı ({yeni_oz})");
+    let eski = tehdit::Tehditler::new(oz & 1 != 0, oz & 4 != 0);
+    let eck = CIKIS_KOVA * if oz & 2 != 0 { 4 } else { 1 };
+    assert!(
+        [sayi32(4), sayi32(8), sayi32(16), sayi32(56), sayi32(60)] == [h, nk, eck, eski.sayi(), ht]
             && d[24..56].iter().zip(duzen).all(|(a, b)| usize::from(*a) == *b)
             && (!katmanli || [sayi32(64), sayi32(68)] == [K1, K2]),
         "BASLA: {yol} boyutları eğitim ayarlarıyla uyuşmuyor"
@@ -608,7 +671,7 @@ fn agdan_basla(
     koy("l0b", i16lar(h, qa));
 
     // Çıkış katmanları: dosyada kova başta ([kova · çıkış][girdi]), eğiticide çıkış en hızlı değişen eksen. Yeni kova b, eski b / kat'tan
-    let kat = nck / CIKIS_KOVA;
+    let kat = nck / eck;
     let kovala = |v: &[f32], cikis: usize, girdi: usize| -> Vec<f32> {
         let mut y = vec![0f32; nck * cikis * girdi];
         for i in 0..girdi {
@@ -622,7 +685,7 @@ fn agdan_basla(
     };
     let boz = |v: Vec<f32>, carpan: f32| -> Vec<f32> { v.into_iter().map(|x| x / carpan).collect() };
     if katmanli {
-        let k = CIKIS_KOVA;
+        let k = eck;
         koy("l1w", kovala(&i8ler(k * K1 * h, qb), K1, h));
         koy("l1b", kovala(&f32ler(k * K1), K1, 1));
         koy("l2w", kovala(&f32ler(k * K2 * 2 * K1), K2, 2 * K1));
@@ -630,8 +693,8 @@ fn agdan_basla(
         koy("l3w", kovala(&boz(f32ler(k * K2), olcek), 1, K2));
         koy("l3b", kovala(&boz(f32ler(k), olcek), 1, 1));
     } else {
-        koy("l1w", kovala(&boz(i16lar(CIKIS_KOVA * 2 * h, qb), olcek), 1, 2 * h));
-        let sapma: Vec<f32> = parca(4 * CIKIS_KOVA)
+        koy("l1w", kovala(&boz(i16lar(eck * 2 * h, qb), olcek), 1, 2 * h));
+        let sapma: Vec<f32> = parca(4 * eck)
             .chunks_exact(4)
             .map(|x| i32::from_le_bytes(x.try_into().unwrap()) as f32 / (qa * qb * olcek))
             .collect();
@@ -651,12 +714,12 @@ fn agdan_basla(
 
 /// Her FEN için sıralı tehdit girdi numaraları ve (VK'de) çıkış kovası: sıradaki taraf | rakip [| kova] (motordaki cengine/tehdit-test.c ile aynı biçim)
 fn tehdit_yaz(yol: &str) {
-    let t = tehdit::Tehditler::new(piyon_cifti());
+    let t = tehditler();
     eprintln!("tehdit sayisi {}", t.sayi());
     let out = std::io::stdout();
     let mut out = std::io::BufWriter::new(out.lock());
     for fen in std::fs::read_to_string(yol).unwrap().lines().map(|l| l.split(';').next().unwrap()) {
-        let pos: ChessBoard = format!("{fen} | 0 | 0.5").parse().unwrap();
+        let pos = fen_konumu(fen);
         let (mut a, mut b) = (Vec::new(), Vec::new());
         t.gez(&pos, |x, y| {
             a.push(x);
@@ -842,11 +905,11 @@ fn cevir(mimari: &str, h: usize, kayit_dizini: &str, cikis: &str) {
     let q = std::fs::read(format!("{kayit_dizini}/quantised.bin")).expect("quantised.bin bulunamadı");
     let duzen = kovalar();
     let nk = if matches!(mimari, "c" | "t" | "k") { get_num_buckets(&duzen) } else { 1 };
-    let ozellik = i32::from(piyon_cifti()) | i32::from(vezir_kovasi()) << 1;
+    let ozellik = ozellikler();
     let ck = if ozellik & 2 != 0 && matches!(mimari, "t" | "k") { 4 * CIKIS_KOVA } else { CIKIS_KOVA };
     let (nt, ht) = match mimari {
-        "t" => (tehdit::Tehditler::new(piyon_cifti()).sayi(), sayi("HT", h)),
-        "k" => (tehdit::Tehditler::new(piyon_cifti()).sayi(), sayi("HT", h / 2)),
+        "t" => (tehditler().sayi(), sayi("HT", h)),
+        "k" => (tehditler().sayi(), sayi("HT", h / 2)),
         _ => (0, 0),
     };
     let govde = match mimari {
@@ -859,7 +922,7 @@ fn cevir(mimari: &str, h: usize, kayit_dizini: &str, cikis: &str) {
     if mimari == "t" || mimari == "k" {
         // "CVN5": CVN4 başlığı + int32 tehdit sayısı + int32 HT; tehdit ağırlıkları (int8) en sonda
         // "CVN6": aktivasyon 2, CVN5 başlığından sonra int32 K1, int32 K2, 56 bayt boş; çıkış katmanları cengine/katman.h'de
-        // "CVN7": CVN6 başlığı (t'de K1 = K2 = 0), boşluğun ilk int32'si özellikler (1 piyon çiftleri, 2 vezirli çıkış kovası)
+        // "CVN7": CVN6 başlığı (t'de K1 = K2 = 0), boşluğun ilk int32'si özellikler (1 piyon çiftleri, 2 vezirli çıkış kovası, 4 50 hamle sayacı)
         let k = mimari == "k";
         dosya.extend_from_slice(if ozellik != 0 { b"CVN7" } else if k { b"CVN6" } else { b"CVN5" });
         for v in [h as i32, nk as i32, 1, ck as i32, if mimari == "k" { 2 } else { 1 }] {
@@ -935,11 +998,81 @@ mod testler {
 
     #[test]
     fn piyon_cifti_eslesmesi() {
-        let (e, y) = (tehdit::Tehditler::new(false), tehdit::Tehditler::new(true));
+        let (e, y) = (tehdit::Tehditler::new(false, false), tehdit::Tehditler::new(true, false));
         assert!(e.sayi() == 53564 && y.sayi() == 54800);
         let l = tehdit::Tehditler::eslesme(&e, &y);
         let tek = |f: fn(&(usize, usize)) -> usize| l.iter().map(f).collect::<std::collections::HashSet<_>>().len();
         assert!(tek(|x| x.0) == l.len() && tek(|x| x.1) == l.len());
+    }
+
+    #[test]
+    fn r50_satirlari() {
+        assert!([0, 13, 14, 23, 24, 83, 84, 100, 255].map(tehdit::r50_kova) == [0, 0, 1, 1, 2, 7, 8, 8, 8]);
+        for (epp, er, pp) in [(false, false, false), (false, false, true), (true, false, true), (true, true, true)] {
+            let (e, y) = (tehdit::Tehditler::new(epp, er), tehdit::Tehditler::new(pp, true));
+            let taban = if pp { 54800 } else { 53564 };
+            assert!(y.sayi() == taban + 8);
+            let l = tehdit::Tehditler::eslesme(&e, &y);
+            let tek = |f: fn(&(usize, usize)) -> usize| l.iter().map(f).collect::<std::collections::HashSet<_>>().len();
+            assert!(tek(|x| x.0) == l.len() && tek(|x| x.1) == l.len());
+            assert!(epp != pp || l.len() == e.sayi()); // aynı düzenden hiçbir satır kaybolmaz
+            assert!(l.iter().all(|x| (x.1 >= taban) == (er && x.0 >= taban)));
+            let fen = |s| fen_konumu(&format!("r3k3/pp3p2/8/3Pp3/8/8/PP3PPP/R3K2R b KQq - {s} 40"));
+            let say = |s| {
+                let mut v = Vec::new();
+                y.gez(&fen(s), |a, b| v.push((a, b)));
+                v
+            };
+            let (az, cok) = (say(13), say(37));
+            assert!(cok[..az.len()] == az && cok[az.len()..] == [0, 1, 2].map(|i| (taban + i, taban + i)));
+        }
+    }
+
+    /// Yazılan binpack'ten okunan konumlar: zincirli hamlelerde sayaç, puan ve sonuç FEN'den kurulanla aynı
+    #[test]
+    fn sayacli_okuyucu() {
+        use sfbinpack::chess::{coords::Square, r#move::Move, position::Position};
+        // iki taraf da kalesini gidip getirir (sayaç 5'ten 65'e çıkar), 60. hamlede bir piyon sürülür (sayaç sıfırlanır)
+        let mut p = Position::from_fen("r3k3/p7/8/8/8/8/7P/4K2R w - - 5 30").unwrap();
+        let kare = |s: &str| Square::new(u32::from(s.as_bytes()[0] - b'a') + 8 * u32::from(s.as_bytes()[1] - b'1'));
+        let mut l = Vec::new();
+        for i in 0..90 {
+            let kale = |a: &str| p.piece_at(kare(a)).piece_type() == PieceType::Rook;
+            let h = match i {
+                60 => "h2h3",
+                _ if i % 2 == 0 => if kale("h1") { "h1g1" } else { "g1h1" },
+                _ => if kale("a8") { "a8b8" } else { "b8a8" },
+            };
+            let mv = Move::normal(kare(&h[..2]), kare(&h[2..]));
+            l.push(TrainingDataEntry { pos: p, mv, score: 7 * i as i16 - 100, ply: p.ply(), result: if i % 2 == 0 { 1 } else { -1 } });
+            p.do_move(mv);
+        }
+        let yol = env::temp_dir().join(format!("vezir-r50-{}.binpack", std::process::id()));
+        let mut w = sfbinpack::CompressedTrainingDataEntryWriter::new(File::create(&yol).unwrap()).unwrap();
+        l.iter().for_each(|e| w.write_entry(e).unwrap());
+        drop(w);
+        let mut beklenen: Vec<_> = l
+            .iter()
+            .map(|e| {
+                let mut k = fen_konumu(&e.pos.fen().unwrap());
+                (k.score, k.result) = (e.score, (e.result + 1) as u8);
+                k
+            })
+            .collect();
+        let o = okuyucu::SayacliOkuyucu::new(&[yol.to_str().unwrap().to_string()], 1, 2, |_: &TrainingDataEntry| true);
+        let mut gelen = Vec::new();
+        o.read_chunks(0, |k| {
+            gelen.extend_from_slice(k);
+            true
+        });
+        std::fs::remove_file(&yol).unwrap();
+        let sirala = |v: &mut Vec<ChessBoard>| {
+            v.sort_by_key(|k| (k.score, k.extra[0]));
+            v.dedup();
+        };
+        sirala(&mut beklenen);
+        sirala(&mut gelen);
+        assert!(beklenen.len() == 90 && beklenen.iter().any(|k| k.extra[0] == 65) && gelen == beklenen);
     }
 
     #[test]
