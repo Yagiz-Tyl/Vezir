@@ -5,6 +5,8 @@ Klasör Windows'ta: `vezir-windows\arama-26` (zip `vezir-windows` içine açıl�
 **Yalnız denetim (maç yok, bota dokunmaz):** `powershell -NoProfile -ExecutionPolicy Bypass -File arama-26\usta.ps1 -Kuru`
 **Başlatma:** `Testleri-Baslat.bat` ya da `powershell -NoProfile -ExecutionPolicy Bypass -File arama-26\Baslat.ps1`
 
+**ag-26 sürerken sıraya koyma:** `powershell -NoProfile -ExecutionPolicy Bypass -File arama-26\Baslat.ps1 -Betik Bekle.ps1`. ag-26 maçı sonuçlanıp `USTA BITTI` yazınca paketi kendisi başlatır. Vazgeçmek: `arama-26\IPTAL.txt`. ag-26 `BOTU-AC.txt` ile yarıda kesilirse başlamaz.
+
 Sırası:
 1. Botun ağı (t, k, tq, kq) kendiliğinden bulunur. Önceki paket sürüyorsa, yarımsa ya da botun motoru tanınmıyorsa hiçbir şeye dokunmadan durur.
 2. Denetim: yeni motorların hepsi bu ağı okuyup hamle üretmeli; `h` eskisiyle birebir aynı düğümü vermeli. Bot oyundaysa bitmesi beklenir, sonra kapanır.
