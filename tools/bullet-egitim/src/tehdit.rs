@@ -5,6 +5,19 @@
 use bullet_lib::game::formats::bulletformat::ChessBoard;
 
 pub const SAH: usize = 5;
+
+/// 50 hamle sayacı (R50): tehdit satırlarının sonunda R50_N satır. i. satır, sayaç R50_ESIK + i * R50_ADIM'a varınca etkin olur
+/// ve sonrasında etkin kalır: az görülen yüksek kovalar, öğrenmedikleri kadarını alttakilerden devralır. Motorda cengine/nnue.h.
+pub const R50_N: usize = 8;
+const R50_ESIK: usize = 14;
+const R50_ADIM: usize = 10;
+/// Sayacın etkin satır sayısı (0 = eşiğin altı)
+pub fn r50_kova(sayac: u8) -> usize {
+    match usize::from(sayac) {
+        s if s < R50_ESIK => 0,
+        s => ((s - R50_ESIK) / R50_ADIM + 1).min(R50_N),
+    }
+}
 const TUR_SAYISI: usize = 6;
 
 /// Boş tahtada ya da verilen dolulukta saldırılan kareler. tur: 0 piyon .. 4 vezir; renk 0 yukarı, 1 aşağı gider.
@@ -69,13 +82,15 @@ pub struct Tehditler {
     /// Piyon çiftleri (PP): aynı ya da komşu dosyadaki iki piyon; numaralar tehditlerden sonra, simetrik, -1 yok.
     /// piyon = (rakip ? 48 : 0) + kare − 8. Piyon → piyon tehditleri bunların alt kümesi olduğundan o zaman yazılmaz.
     piyon: Option<Box<[[i32; 96]; 96]>>,
+    /// 50 hamle sayacı satırlarının ilki (R50 kapalıysa yok)
+    r50: Option<usize>,
     toplam: usize,
 }
 
 const YONLER: [(i32, i32); 8] = [(1, 0), (0, 1), (1, 1), (-1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1)]; // ilk 4: artan kare
 
 impl Tehditler {
-    pub fn new(piyon_cifti: bool) -> Self {
+    pub fn new(piyon_cifti: bool, r50: bool) -> Self {
         let mut kume = [[(0u64, 0u32); 64]; 24];
         let mut adet = [0u32; 24];
         for satir in 0..24 {
@@ -115,17 +130,18 @@ impl Tehditler {
             }
             no
         });
-        Self { cift, kume, isin, piyon, toplam: toplam as usize }
+        let toplam = toplam as usize;
+        Self { cift, kume, isin, piyon, r50: r50.then_some(toplam), toplam: toplam + if r50 { R50_N } else { 0 } }
     }
 
-    /// Eski (piyon çiftsiz) numaralardan yenilere: (eski, yeni) listesi. Piyon → piyon tehdidi aynı iki piyonun çiftine gider;
+    /// Eski numaralardan yenilere: (eski, yeni) listesi. Eskide piyon çiftleri yoksa piyon → piyon tehdidi aynı iki piyonun çiftine gider;
     /// listede olmayan yeni girdilerin ağırlığı sıfırdan başlar.
     pub fn eslesme(eski: &Self, yeni: &Self) -> Vec<(usize, usize)> {
         let mut l = Vec::new();
         for a in 0..12 {
             for h in 0..12 {
                 let (at, ht) = (a % 6, h % 6);
-                if !cift_var(at, ht, false) || (at == ht && a / 6 != h / 6 && a >= 6) {
+                if !cift_var(at, ht, eski.piyon.is_some()) || (at == ht && a / 6 != h / 6 && a >= 6) {
                     continue;
                 }
                 let e = eski.cift[a][h];
@@ -149,6 +165,14 @@ impl Tehditler {
                     }
                 }
             }
+        }
+        if let (Some(e), Some(y)) = (&eski.piyon, &yeni.piyon) {
+            for u in 0..96 {
+                l.extend((u..96).filter(|&v| e[u][v] >= 0).map(|v| (e[u][v] as usize, y[u][v] as usize)));
+            }
+        }
+        if let (Some(e), Some(y)) = (eski.r50, yeni.r50) {
+            l.extend((0..R50_N).map(|i| (e + i, y + i)));
         }
         l
     }
@@ -185,7 +209,7 @@ impl Tehditler {
         (c.taban + ilk + (kume & ((1u64 << hk) - 1)).count_ones()) as usize
     }
 
-    /// Konumdaki her tehdit için (sıradaki tarafın girdisi, rakibin girdisi)
+    /// Konumdaki her tehdit (ve açıksa piyon çifti, 50 hamle satırı) için (sıradaki tarafın girdisi, rakibin girdisi)
     pub fn gez(&self, pos: &ChessBoard, mut f: impl FnMut(usize, usize)) {
         let mut tas = [0u8; 64];
         let (mut dolu, mut hedefler) = (0u64, 0u64);
@@ -234,6 +258,9 @@ impl Tehditler {
                     }
                 }
             }
+        }
+        if let Some(ilk) = self.r50 {
+            (ilk..ilk + r50_kova(pos.extra[0])).for_each(|i| f(i, i));
         }
     }
 }

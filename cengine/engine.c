@@ -453,7 +453,7 @@ static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, in
   if (us == BLACK) q->full++;
   q->side = them;
   q->key ^= Z_SIDE;
-  if (lazy) tt_prefetch(q->key); // çocuğun tablo girdisi, akümülatör hesaplanırken belleğe gelsin
+  if (lazy) tt_prefetch(TT_ANAHTAR(q)); // çocuğun tablo girdisi, akümülatör hesaplanırken belleğe gelsin
   if (nnue_on) {
     if (lazy) { q->acc_par = p; q->acc_d = nd; q->acc_dirty = 1; }
     else nnue_build(q, p, &nd);
@@ -503,7 +503,7 @@ static void make_null(const Pos *p, Pos *q) {
   if (nnue_on) { q->acc_par = p; q->acc_d.n_add = q->acc_d.n_sub = 0; q->acc_dirty = 1; }
   if (q->ep >= 0) { q->key ^= Z_EP[q->ep & 7]; q->ep = -1; }
   q->side ^= 1; q->key ^= Z_SIDE; q->half++;
-  tt_prefetch(q->key);
+  tt_prefetch(TT_ANAHTAR(q));
 }
 
 // Sözde-yasal hamle üretimi. caps: yalnız almalar + vezir terfileri (sakin arama).
