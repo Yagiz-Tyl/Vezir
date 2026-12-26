@@ -417,6 +417,122 @@ static int ay_L3_FARK = L3_FARK;
 #else
 #define AY_L3_FARK(X)
 #endif
+static int ay_S4_PIYON = S4_PIYON;
+#undef S4_PIYON
+#define S4_PIYON ay_S4_PIYON
+#define AY_S4_PIYON(X) X(S4_PIYON, 0, 128, 8)
+static int ay_S4_C1 = S4_C1;
+#undef S4_C1
+#define S4_C1 ay_S4_C1
+#define AY_S4_C1(X) X(S4_C1, 0, 200, 10)
+static int ay_S4_C2 = S4_C2;
+#undef S4_C2
+#define S4_C2 ay_S4_C2
+#define AY_S4_C2(X) X(S4_C2, 0, 160, 8)
+static int ay_S4_C4 = S4_C4;
+#undef S4_C4
+#define S4_C4 ay_S4_C4
+#define AY_S4_C4(X) X(S4_C4, 0, 128, 8)
+static int ay_S4_GIRIS = S4_GIRIS;
+#undef S4_GIRIS
+#define S4_GIRIS ay_S4_GIRIS
+#define AY_S4_GIRIS(X) X(S4_GIRIS, 0, 30000, 1500)
+static int ay_S4_HUCUM = S4_HUCUM;
+#undef S4_HUCUM
+#define S4_HUCUM ay_S4_HUCUM
+#define AY_S4_HUCUM(X) X(S4_HUCUM, 0, 16000, 900)
+static int ay_S4_DUVAR = S4_DUVAR;
+#undef S4_DUVAR
+#define S4_DUVAR ay_S4_DUVAR
+#define AY_S4_DUVAR(X) X(S4_DUVAR, 0, 16000, 900)
+static int ay_S4_SAH = S4_SAH;
+#undef S4_SAH
+#define S4_SAH ay_S4_SAH
+#define AY_S4_SAH(X) X(S4_SAH, 0, 30000, 1500)
+static int ay_G4_ANA = G4_ANA;
+#undef G4_ANA
+#define G4_ANA ay_G4_ANA
+#define AY_G4_ANA(X) X(G4_ANA, 0, 160, 8)
+static int ay_G4_C1 = G4_C1;
+#undef G4_C1
+#define G4_C1 ay_G4_C1
+#define AY_G4_C1(X) X(G4_C1, 0, 160, 8)
+static int ay_G4_C2 = G4_C2;
+#undef G4_C2
+#define G4_C2 ay_G4_C2
+#define AY_G4_C2(X) X(G4_C2, 0, 128, 7)
+static int ay_G4_C4 = G4_C4;
+#undef G4_C4
+#define G4_C4 ay_G4_C4
+#define AY_G4_C4(X) X(G4_C4, 0, 96, 6)
+static int ay_G4_PIYON = G4_PIYON;
+#undef G4_PIYON
+#define G4_PIYON ay_G4_PIYON
+#define AY_G4_PIYON(X) X(G4_PIYON, 0, 128, 7)
+static int ay_C4_PIYON = C4_PIYON;
+#undef C4_PIYON
+#define C4_PIYON ay_C4_PIYON
+#define AY_C4_PIYON(X) X(C4_PIYON, 0, 1200, 60)
+static int ay_C4_TAS = C4_TAS;
+#undef C4_TAS
+#define C4_TAS ay_C4_TAS
+#define AY_C4_TAS(X) X(C4_TAS, 0, 1200, 60)
+static int ay_C4_CONT = C4_CONT;
+#undef C4_CONT
+#define C4_CONT ay_C4_CONT
+#define AY_C4_CONT(X) X(C4_CONT, 0, 1200, 60)
+static int ay_C4_HIZ = C4_HIZ;
+#undef C4_HIZ
+#define C4_HIZ ay_C4_HIZ
+#define AY_C4_HIZ(X) X(C4_HIZ, 4, 48, 2)
+static int ay_SE4_PAY = SE4_PAY;
+#undef SE4_PAY
+#define SE4_PAY ay_SE4_PAY
+#define AY_SE4_PAY(X) X(SE4_PAY, 8, 96, 5)
+static int ay_SE4_IKI = SE4_IKI;
+#undef SE4_IKI
+#define SE4_IKI ay_SE4_IKI
+#define AY_SE4_IKI(X) X(SE4_IKI, -20, 60, 5)
+static int ay_SE4_UC = SE4_UC;
+#undef SE4_UC
+#define SE4_UC ay_SE4_UC
+#define AY_SE4_UC(X) X(SE4_UC, 10, 200, 12)
+static int ay_SE4_D = SE4_D;
+#undef SE4_D
+#define SE4_D ay_SE4_D
+#define AY_SE4_D(X) X(SE4_D, 4, 12, 1)
+static int ay_B4_GEC0 = B4_GEC0;
+#undef B4_GEC0
+#define B4_GEC0 ay_B4_GEC0
+#define AY_B4_GEC0(X) X(B4_GEC0, 0, 12, 1)
+static int ay_B4_GEC1 = B4_GEC1;
+#undef B4_GEC1
+#define B4_GEC1 ay_B4_GEC1
+#define AY_B4_GEC1(X) X(B4_GEC1, 24, 160, 8)
+static int ay_G4_CEZA = G4_CEZA;
+#undef G4_CEZA
+#define G4_CEZA ay_G4_CEZA
+#define AY_G4_CEZA(X) X(G4_CEZA, 16, 160, 8)
+static int ay_L4_ARTI = L4_ARTI;
+#undef L4_ARTI
+#define L4_ARTI ay_L4_ARTI
+#define AY_L4_ARTI(X) X(L4_ARTI, 0, 300, 15)
+static int ay_L4_EKSI = L4_EKSI;
+#undef L4_EKSI
+#define L4_EKSI ay_L4_EKSI
+#define AY_L4_EKSI(X) X(L4_EKSI, 0, 300, 12)
+static int ay_A4_ESIK = A4_ESIK;
+#undef A4_ESIK
+#define A4_ESIK ay_A4_ESIK
+#define AY_A4_ESIK(X) X(A4_ESIK, -50, 300, 15)
+static int ay_A4_KURBAN = A4_KURBAN;
+#undef A4_KURBAN
+#define A4_KURBAN ay_A4_KURBAN
+#define AY_A4_KURBAN(X) X(A4_KURBAN, 0, 50, 2)
+static int ay_K4_NMP_EK = K4_NMP_EK;
+#undef K4_NMP_EK
+#define K4_NMP_EK ay_K4_NMP_EK
+#define AY_K4_NMP_EK(X) X(K4_NMP_EK, 60, 500, 20)
 #define AYAR_LISTE(X) \
   AY_S2_KATIL(X) \
   AY_S2_KACIS(X) \
@@ -470,6 +586,36 @@ static int ay_L3_FARK = L3_FARK;
   AY_G2_ONCEKI(X) \
   AY_Q2_FUT(X) \
   AY_Q2_SEE(X) \
+  AY_S4_PIYON(X) \
+  AY_S4_C1(X) \
+  AY_S4_C2(X) \
+  AY_S4_C4(X) \
+  AY_S4_GIRIS(X) \
+  AY_S4_HUCUM(X) \
+  AY_S4_DUVAR(X) \
+  AY_S4_SAH(X) \
+  AY_G4_ANA(X) \
+  AY_G4_C1(X) \
+  AY_G4_C2(X) \
+  AY_G4_C4(X) \
+  AY_G4_PIYON(X) \
+  AY_C4_PIYON(X) \
+  AY_C4_TAS(X) \
+  AY_C4_CONT(X) \
+  AY_C4_HIZ(X) \
+  AY_SE4_PAY(X) \
+  AY_SE4_IKI(X) \
+  AY_SE4_UC(X) \
+  AY_SE4_D(X) \
+  AY_B4_GEC0(X) \
+  AY_B4_GEC1(X) \
+  AY_G4_CEZA(X) \
+  AY_L4_ARTI(X) \
+  AY_L4_EKSI(X) \
+  AY_A4_ESIK(X) \
+  AY_A4_KURBAN(X) \
+  AY_K4_NMP_EK(X) \
+
 
 typedef struct { const char *ad; int *deger; int az, cok, adim; } Ayar;
 #define AYAR_SATIR(ad, az, cok, adim) { #ad, &ay_##ad, az, cok, adim },

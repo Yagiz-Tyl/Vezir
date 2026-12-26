@@ -1,0 +1,51 @@
+# Arama tarafı gece çalışması (25–26 Aralık 2026)
+
+Dal: `claude/project-thread-yhul7v`. Yeni bayrakların hepsi varsayılan kapalı. Paket: `tools/uci-kuyruk/arama-26` (Windows'ta henüz denenmedi). Bulut maçları sabit düğümlüdür: hız ve süre farkını görmez, son karar Windows'ta.
+
+## Ne ölçüldü
+| İş | Sonuç | Karar |
+|---|---|---|
+| SPSA 2. tur (74 sayı, 14.368 oyun, 10 bin düğüm), 2,5 kat adım | çok katmanlı k25r ağıyla **+11,0 ± 6,7** (4328 oyun). Eski ağla: +33,0 ± 17,4 (1244 oyunluk üçlü lig, iki halden iyisi seçildiği için yüksek), ayrı maçta +12,9 ± 12,4 (1294 oyun). Hepsi 10 bin düğüm | pakette (`sayilar.txt`) |
+| Aynı sayılar, 1 kat adım | +12,3 ± 17,4 (1244 oyunluk üçlü lig) | 2,5 katı seçildi |
+| Hız işi (ağ tarafı, 9216070) | +31,0 ± 15,1 (2+0,02, 1000 oyun, ağ tarafının ölçümü); %10–13 hız | pakette |
+| İkisi birlikte (hız + sayılar), süreli | +10,4 ± 19,9 (300 oyun, 5+0,05, eski ağ, süre kaybı yok; kesin değil) | pakette |
+| Yedi arama fikri birlikte (GEC3 (PV'siz), SE4_D=6, YUMUSAK, PIYON_N=4096, TEKRAR, KOK2, QS3) | +3,5 ± 15,9 (2368 oyunluk dörtlü lig) | alınmadı; ayrıca düğüm hızı düşük |
+| OLCEK (kazanan taraf taş değişsin) | +0,7 ± 9,7 (1998 oyun) | alınmadı |
+
+## Tek ligde 15 fikir
+24 motor, her fikir motorların yarısında açık, fikirler birbirinden bağımsız dağıtılmış; 3191 oyun, 8 bin düğüm, doğrusal çözüm. Tek tek hata ±14…±17, yani yalnız büyük etkiler görünür; "eksi" olanlar kesin zararlı demek değil.
+
+| Fikir | Elo | | Fikir | Elo |
+|---|---|---|---|---|
+| SE4_D=6 | +13,6 ± 15,3 | | SPSA 1. turun 4 katı | −5 ± 14 |
+| GEC3 (PV'siz) | +9,6 ± 14,8 | | KUCUK4 | −10 ± 16 |
+| YUMUSAK | +4,7 ± 16,5 | | ONCEKI | −10 ± 14 |
+| PIYON_N=4096 | +3,7 ± 16,3 | | IYI2 | −13 ± 14 |
+| TEKRAR | +3 ± 16 | | GEC3_PV | −20 ± 14 |
+| KOK2 | +2 ± 15 | | QSTEH | −22 ± 16 |
+| QS3 | +2 ± 16 | | LMR4 | −23 ± 15 |
+| PC2 | −3 ± 16 | | | |
+
+Ders: güçlü motorlardan tek tek fikir taşımak artık az kazandırıyor. Kazanan yol kendi sayılarımızı ayarlamak.
+
+## Yalnız Windows'ta ölçülebilecek olanlar (pakette)
+- Çok çekirdek paketi: CONT_ORTAK, PIYON_ORTAK, SURE_OY, LMR_GURULTU, ARASONUC, PENCERE_SMP=2, SMP_HATA (yeni oyunda yardımcı tabloları silinmiyordu, yarım derinlikteki kanıtsız mat puanı oya giriyordu). Kısa sağlamlık maçı (4 iş parçacığı, 2+0,02): 91 oyunda çökme ve süre kaybı yok; gücü ölçülmedi.
+- SURE_SERT: zor hamlede üst sınır daha geniş. Geçerse botun `timePlanTm2` hesabı da: `soft * 0.9`, `hard = min(0.4 * avail, max(3 * soft, min(6 * soft, 0.25 * avail)))`.
+
+## Zirveye uzaklık
+Yeni arama + eski ağ (t1024-bt4), tek iş parçacığı, 8+0,08, dengesiz açılışlar (uho-50k), aynı makine:
+
+| Rakip | Oyun | Sonuç | Fark |
+|---|---|---|---|
+| Stockfish 18 | 134 | 6G 65B 63M | −158 (−202…−118) |
+| Reckless | 132 | 3G 69B 60M | −161 (−202…−123) |
+
+- Dengesiz açılışlar ve kısa süre farkı büyütür; Lichess'te dengeli açılışlarda fark daha küçük görünür.
+- k25r bu ölçümde yok; Windows'ta kendi eski ağımıza karşı +37 ± 15 aldı, rakibe karşı kazanç genelde daha azdır.
+
+## Bulunan hata
+`EvalFile` her gönderildiğinde ağ yeniden okunuyor ve ~80 MB bırakılmıyordu (eski sürümde de var). fastchess bunu her oyunda gönderdiği için bulutta maç ~145. oyunda bellekten ölüyordu. Artık aynı yol yeniden istenirse okunmuyor. Bot ağı bir kez yüklediği için etkilenmez.
+
+## Paket hakkında
+- `h` (yalnız hızlı) 9216070'ten derlenir ve y-1 ile birebir aynı düğümü verir; k25r ile de doğrulandı (11.356). Betik bunu Windows'ta başta denetler.
+- Dört ağ biçimi için de exe var (t, k, tq, kq), yani ag-26'nın sonucu ne olursa olsun yeniden derleme gerekmez. tq/kq profilleri `t` ve `k25r` ağlarının CVN7'ye birebir çevrilmiş kopyasıyla alındı.
