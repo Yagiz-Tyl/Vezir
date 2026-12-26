@@ -651,6 +651,17 @@ static int drawish_scale(const Pos *p, int v) {
   if (npm[WHITE] == VAL[BISHOP] && npm[BLACK] == VAL[BISHOP] && popcnt(wb) == 1 && popcnt(bb_) == 1 && !(wb & DARK) != !(bb_ & DARK)) return 32;
   return 64;
 }
+// Yeni konumun hemen ardından okunacak satırları: tablo, değerlendirme önbelleği, düzeltme tabloları
+static inline void cocuk_iste(const Pos *q) {
+  tt_prefetch(q->key);
+  __builtin_prefetch(&ec_key[q->key & 0xffff]);
+#if CORRHIST
+  const CorrTab *c = CORR_T;
+  __builtin_prefetch(&c->pawn[q->side][CORR_P(q)]);
+  __builtin_prefetch(&c->np[0][q->side][q->npk[0] & (CORR_N - 1)]);
+  __builtin_prefetch(&c->np[1][q->side][q->npk[1] & (CORR_N - 1)]);
+#endif
+}
 static inline int eval_cached(Pos *p) {
   int i = (int)(p->key & 0xffff);
   int v;
