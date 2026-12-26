@@ -10,6 +10,8 @@ Vezir'in geliştirme günlüğü. Aynı yazılar iki yerde yayımlanır: Lichess
 | `kapaklar/` | Kapak görselleri, 1600×900 JPG (TR ve `-en` İngilizce). Lichess'e bunlar yüklenir. |
 | `lichess/tr/`, `lichess/en/` | Lichess'e yapıştırmaya hazır metinler (üretilir, elle düzenleme). |
 | `kapak-kaynak/` | Kapakların çizim kodu (`lib.js` ortak parçalar, `kapak-0N.js` her kapak), yazı tipleri ve tasarım felsefesi (`FELSEFE.md`). |
+| `kapak-kaynak/3b/` | Kapaklardaki Paşa ve eşyaların 3B sahneleri (Blender kodu + çizilmiş saydam katmanlar). Yeniden çizmek için oradaki README. |
+| `pasa/` | Sitedeki 3B Paşa görselleri: dört yüz ifadesi, tam boy, ana sayfa kemeri, favicon. Hangi notta hangi ifadenin çıkacağı `site.js` içindeki `IFADE` tablosunda. |
 | `site.js` | Üretici: markdown → `docs/` sitesi + `lichess/` metinleri. |
 
 ## Lichess'te yayımlama
