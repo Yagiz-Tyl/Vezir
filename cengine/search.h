@@ -106,6 +106,36 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef THREATHIST
 #define THREATHIST 1
 #endif
+// SURE_SERT (aday, kapalı): süre çarpanının tavanı 2,5 yerine SERT_UST/100; sert sınır uci.c'de yumuşağın 3 yerine en çok
+//   SERT_KAT/10 katı olur ama 3 katı aşan bölüm kalan saatin %SERT_SAAT'ini geçemez (artışsız oyunda sert sınır eskisi gibi).
+//   Yumuşak pay SERT_PAY/100 ile çarpılır: zor hamleye giden süre kolay hamlelerden alınır, toplam harcama aynı kalır.
+#ifndef SURE_SERT
+#define SURE_SERT 0
+#endif
+#ifndef SERT_UST
+#define SERT_UST 400
+#endif
+#ifndef SERT_KAT
+#define SERT_KAT 60
+#endif
+#ifndef SERT_SAAT
+#define SERT_SAAT 25
+#endif
+#ifndef SERT_PAY
+#define SERT_PAY 90
+#endif
+// SURE_KARAR (aday, kapalı): puan eşikleri bizim ölçeğe çevrilir. TM2'nin sayıları Reckless'in iç biriminde yazılmıştı; orada
+//   1 bizim santipiyon ≈ 2 birim (kaba tahmin), yani puan düşüşüne yarı yarıya az, küçük oynamaya fazla hoşgörülüydük.
+#ifndef SURE_KARAR
+#define SURE_KARAR 0
+#endif
+#ifndef KARAR_EGIM // puan düşüşünün eğimi (binde / santipiyon)
+#define KARAR_EGIM (SURE_KARAR ? 100 : 48)
+#endif
+#ifndef KARAR_ESIK // puan bu kadar oynamadıysa kararlı sayılır
+#define KARAR_ESIK (SURE_KARAR ? 6 : 12)
+#endif
+#define TM_UST (SURE_SERT ? SERT_UST / 100.0 : 2.5)
 #define ROOTNODES (TMNODES || TM2)
 #if THREATHIST
 #define HIST_N (2 * 4 * 64 * 64)
@@ -2102,7 +2132,7 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
 #elif TM2
     if (s_tid == 0) {
       // Çarpanlar Reckless'in yayımlanmış süre yönetimi biçiminde (kendi yazımımız): kararlıysa erken, kararsızsa geç dur
-      if (tmHave && iabs(s_best_score - tmAvg) < 12) evStab++; else evStab = 0;
+      if (tmHave && iabs(s_best_score - tmAvg) < KARAR_ESIK) evStab++; else evStab = 0;
       tmAvg = tmHave ? (tmAvg + s_best_score) / 2 : s_best_score;
       if (tmHave && bestmove == tmLastBest) pvStab++; else pvStab = 0;
       tmLastBest = bestmove; tmHave = 1;
@@ -2110,12 +2140,12 @@ static int search_root(const Pos *root, double movetime, int maxDepth, double ma
         double frac = s_nodes > 0 ? root_nodes[M_FROM(bestmove) * 64 + M_TO(bestmove)] / s_nodes : 0.5;
         double fN = 3.18 - 2.65 * frac; if (fN < 0.55) fN = 0.55;
         double diff = tm_prev_valid ? (double)(tm_prev_score - s_best_score) : 0;
-        double fT = 0.74 + 0.048 * diff; if (fT < 0.72) fT = 0.72; if (fT > 1.40) fT = 1.40;
+        double fT = 0.74 + KARAR_EGIM / 1000.0 * diff; if (fT < 0.72) fT = 0.72; if (fT > 1.40) fT = 1.40;
         double fP = 1.29 - 0.044 * pvStab; if (fP < 0.72) fP = 0.72;
         double fE = 1.27 - 0.042 * evStab; if (fE < 0.86) fE = 0.86;
         static const double L1P[9] = {0, 0.223, 0.405, 0.560, 0.693, 0.811, 0.916, 1.012, 1.099}; // log(1 + 0.25·k)
         double fB = 1.15 + L1P[bm_changes < 8 ? bm_changes : 8];
-        double mult = fN * fT * fP * fE * fB; if (mult > 2.5) mult = 2.5;
+        double mult = fN * fT * fP * fE * fB; if (mult > TM_UST) mult = TM_UST;
         if (host_now() - s_start >= ext_soft_ms * mult) break;
       }
     }
