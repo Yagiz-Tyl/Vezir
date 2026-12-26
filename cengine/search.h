@@ -267,6 +267,94 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef L3_FARK
 #define L3_FARK 3
 #endif
+// 26 Ara: önceden koda gömülü ağırlıklar (varsayılanlar eski sabitler; 2. SPSA turu bunları da ayarlar)
+#ifndef S4_PIYON
+#define S4_PIYON 40
+#endif
+#ifndef S4_C1
+#define S4_C1 96
+#endif
+#ifndef S4_C2
+#define S4_C2 64
+#endif
+#ifndef S4_C4
+#define S4_C4 48
+#endif
+#ifndef S4_GIRIS
+#define S4_GIRIS 10000
+#endif
+#ifndef S4_HUCUM
+#define S4_HUCUM 4000
+#endif
+#ifndef S4_DUVAR
+#define S4_DUVAR 5000
+#endif
+#ifndef S4_SAH
+#define S4_SAH 12000
+#endif
+#ifndef G4_ANA
+#define G4_ANA 64
+#endif
+#ifndef G4_C1
+#define G4_C1 64
+#endif
+#ifndef G4_C2
+#define G4_C2 32
+#endif
+#ifndef G4_C4
+#define G4_C4 0
+#endif
+#ifndef G4_PIYON
+#define G4_PIYON 32
+#endif
+#ifndef C4_PIYON
+#define C4_PIYON 410
+#endif
+#ifndef C4_TAS
+#define C4_TAS 410
+#endif
+#ifndef C4_CONT
+#define C4_CONT 410
+#endif
+#ifndef C4_HIZ
+#define C4_HIZ 16
+#endif
+#ifndef SE4_PAY
+#define SE4_PAY 32
+#endif
+#ifndef SE4_IKI
+#define SE4_IKI 5
+#endif
+#ifndef SE4_UC
+#define SE4_UC 60
+#endif
+#ifndef SE4_D
+#define SE4_D 8
+#endif
+#ifndef B4_GEC0
+#define B4_GEC0 3
+#endif
+#ifndef B4_GEC1
+#define B4_GEC1 64
+#endif
+#ifndef G4_CEZA
+#define G4_CEZA 64
+#endif
+#ifndef L4_ARTI
+#define L4_ARTI 90
+#endif
+#ifndef L4_EKSI
+#define L4_EKSI 40
+#endif
+#ifndef A4_ESIK
+#define A4_ESIK 105
+#endif
+#ifndef A4_KURBAN
+#define A4_KURBAN 14
+#endif
+#ifndef K4_NMP_EK
+#define K4_NMP_EK 180
+#endif
 // Adayların sayıları (L2 azaltma 1/1024 yarım hamle; diğerleri santipiyon ya da geçmiş birimi). AYAR=1 derlemesinde UCI seçeneği olur.
 #ifndef Q2_FUT
 #define Q2_FUT 153
@@ -916,10 +1004,10 @@ static inline int sira_ek(const Pos *p, int m) {
   static const int KACIS[7] = {0, 0, 10000, 10000, 16000, 23000, 0};
   int f = M_FROM(m), t = M_TO(m), ty = p->board[f] & 7, v = 0;
   if (sr_tehdit[ty] & BIT(f)) v += KACIS[ty];
-  if (sr_tehdit[ty] & BIT(t)) v -= 10000;
-  if (sr_hucum[ty] & BIT(t)) v += 4000;
-  if (sr_duvar & BIT(f)) v -= 5000;
-  if ((sr_sah[ty] & BIT(t)) && see_ge(p, m, -75)) v += 12000;
+  if (sr_tehdit[ty] & BIT(t)) v -= S4_GIRIS;
+  if (sr_hucum[ty] & BIT(t)) v += S4_HUCUM;
+  if (sr_duvar & BIT(f)) v -= S4_DUVAR;
+  if ((sr_sah[ty] & BIT(t)) && see_ge(p, m, -75)) v += S4_SAH;
   return v * S2_KACIS / 1024;
 }
 #endif
@@ -937,10 +1025,10 @@ static int score_move(const Pos *p, int m, int ttMove, int ply, int ctx, int cou
   int promo = M_PROMO(m);
   if (promo) return promo == QUEEN ? 950000 : -900000 + promo;
 #if SIRA2
-  { int d = (p->board[M_FROM(m)] & 15) * 64 + M_TO(m), h = history_t[hist_index(p, m)] + piyon_t[piyon_index(p, p->board[M_FROM(m)] & 15, M_TO(m))] * 5 / 8;
-    if (ctx >= 0) h += cont_t[ctx + d] * 3 / 2;
-    if (ctx2 >= 0) h += cont_t[ctx2 + d];
-    if (ctx4 >= 0) h += cont_t[ctx4 + d] * 3 / 4;
+  { int d = (p->board[M_FROM(m)] & 15) * 64 + M_TO(m), h = history_t[hist_index(p, m)] + piyon_t[piyon_index(p, p->board[M_FROM(m)] & 15, M_TO(m))] * S4_PIYON / 64;
+    if (ctx >= 0) h += cont_t[ctx + d] * S4_C1 / 64;
+    if (ctx2 >= 0) h += cont_t[ctx2 + d] * S4_C2 / 64;
+    if (ctx4 >= 0) h += cont_t[ctx4 + d] * S4_C4 / 64;
     if (m == killers[ply * 2]) h += S2_KATIL; else if (m == killers[ply * 2 + 1]) h += S2_KATIL * 3 / 4;
     if (m == counterMove) h += S2_KATIL / 2;
     return h + sira_ek(p, m); }
@@ -981,9 +1069,9 @@ static inline int clamp_eval(int v) {
 /** Durağan değere eklenecek düzeltme (cp). cont: son iki hamlenin girdisi ya da 0. Tablolar 256 kat ölçekli, ağırlıklar 2/5. */
 static inline int corr_get(const Pos *p, const i16 *cont) {
   const CorrTab *c = CORR_T;
-  int v = c->pawn[p->side][CORR_P(p)] + c->np[0][p->side][p->npk[0] & (CORR_N - 1)] +
-          c->np[1][p->side][p->npk[1] & (CORR_N - 1)] + (cont ? *cont : 0);
-  return v * 2 / (5 * 256);
+  int v = c->pawn[p->side][CORR_P(p)] * C4_PIYON + (c->np[0][p->side][p->npk[0] & (CORR_N - 1)] + c->np[1][p->side][p->npk[1] & (CORR_N - 1)]) * C4_TAS +
+          (cont ? *cont : 0) * C4_CONT;
+  return v / (1024 * 256);
 }
 static inline void corr_step(i16 *c, int hedef, int w) {
   int u = (*c * (256 - w) + hedef * w) / 256, enCok = 32 * 256;
@@ -992,7 +1080,7 @@ static inline void corr_step(i16 *c, int hedef, int w) {
 /** fark: arama puanı − ham ağ değeri (cp); derin arama tabloları daha hızlı değiştirir. */
 static void corr_update(const Pos *p, i16 *cont, int fark, int depth) {
   CorrTab *c = CORR_T;
-  int w = depth + 1 < 16 ? depth + 1 : 16;
+  int w = (depth + 1) * C4_HIZ / 16; if (w > C4_HIZ) w = C4_HIZ;
   corr_step(&c->pawn[p->side][CORR_P(p)], fark * 256, w);
   corr_step(&c->np[0][p->side][p->npk[0] & (CORR_N - 1)], fark * 256, w);
   corr_step(&c->np[1][p->side][p->npk[1] & (CORR_N - 1)], fark * 256, w);
@@ -1280,7 +1368,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #if SINGULAR
   // Tablo girdisi alt aramalarda değişebilir: tekil hamle denetimi için şimdi okunur
   int seScore = ttHit ? e->score : 0;
-  int seOk = ttHit && !skipM && ply > 0 && depth >= SE_D && ttMove && TT_FL(e) != UPPER && e->depth >= depth - 3 && iabs(seScore) < MATE - MAX_PLY;
+  int seOk = ttHit && !skipM && ply > 0 && depth >= SE4_D && ttMove && TT_FL(e) != UPPER && e->depth >= depth - 3 && iabs(seScore) < MATE - MAX_PLY;
 #if SE2
   int seTam = TT_FL(e) == EXACT;
 #endif
@@ -1343,7 +1431,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       return (2 * tah + beta) / 3;
     if (allowNull && cutNode && depth >= 3 && ply >= nmp_enaz && tah >= beta && staticEval >= beta + K2_NMP - K2_NMP_M * depth && has_npm(pos, pos->side) &&
         iabs(beta) < MATE - 200 && !(ttFl == LOWER && ttMove && (M_FLAGS(ttMove) & F_CAP) && (pos->board[M_TO(ttMove)] & 7) >= KNIGHT)) {
-      int ex = (tah - beta) / 180; if (ex > 3) ex = 3; if (ex < 0) ex = 0;
+      int ex = (tah - beta) / K4_NMP_EK; if (ex > 3) ex = 3; if (ex < 0) ex = 0;
       int nd = depth - K2_NMP_R - depth / K2_NMP_BOL - ex;
 #if NMPTEK && SMP
       nd += s_tid & 1;
@@ -1525,7 +1613,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       int esik = 0;
       if (scores[bi] >= 1000000 && m != ttMove && (M_FLAGS(m) & F_CAP)) {
         int kurban = (M_FLAGS(m) & F_EP) ? PAWN : (pos->board[M_TO(m)] & 7);
-        esik = 105 - (14 * SEE_VAL[kurban] + caphist[cap_index(pos, m)] * 3 / 4) / 50;
+        esik = A4_ESIK - (A4_KURBAN * SEE_VAL[kurban] + caphist[cap_index(pos, m)] * 3 / 4) / 50;
         if (esik > 95) esik = 95;
       }
       if (scores[bi] < 1000000 || m == ttMove || M_PROMO(m) || see_ge(pos, m, esik)) break;
@@ -1561,11 +1649,11 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
     int pIdx = quiet ? piyon_index(pos, mPc, mTo) : -1;
 #endif
 #if LMR2 || BUDA2 || GEC2
-    int gec = !quiet ? (capI >= 0 ? caphist[capI] : 0) : history_t[hIdx] + (cIdx >= 0 ? cont_t[cIdx] : 0)
+    int gec = !quiet ? (capI >= 0 ? caphist[capI] : 0) : (history_t[hIdx] * G4_ANA + (cIdx >= 0 ? cont_t[cIdx] : 0) * G4_C1
 #if GEC2
-      + (cIdx2 >= 0 ? cont_t[cIdx2] : 0) / 2 + piyon_t[pIdx] / 2
+      + (cIdx2 >= 0 ? cont_t[cIdx2] : 0) * G4_C2 + piyon_t[pIdx] * G4_PIYON + (cIdx4 >= 0 ? cont_t[cIdx4] : 0) * G4_C4
 #endif
-      ;
+      ) / 64;
 #endif
     int badSee = 0;
 #if BUDA2
@@ -1589,7 +1677,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
 #if SINGULAR
     if (legal == 0 && m == ttMove && seOk) {
 #if SE2
-      int sBeta = seScore - (seTam ? (depth + 1) / 2 : depth) - (ttPv && !pvNode ? depth / 2 : 0);
+      int sBeta = seScore - (seTam ? (depth * SE4_PAY + 32) / 64 : depth * SE4_PAY / 32) - (ttPv && !pvNode ? depth / 2 : 0);
 #else
       int sBeta = seScore - depth;
 #endif
@@ -1602,7 +1690,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       pv_len[ply] = ply;
       if (s_stopped) return 0;
 #if SE2
-      if (sv < sBeta) ext = 1 + (sv < sBeta - (pvNode ? 180 : quiet ? 5 : 20)) + (sv < sBeta - (pvNode ? 300 : quiet ? 60 : 90)) - (!SAHSIZ && inCheck);
+      if (sv < sBeta) ext = 1 + (sv < sBeta - (pvNode ? 180 : quiet ? SE4_IKI : SE4_IKI + 15)) + (sv < sBeta - (pvNode ? 300 : quiet ? SE4_UC : SE4_UC + 30)) - (!SAHSIZ && inCheck);
 #else
       if (sv < sBeta) ext = 1 + (!pvNode && sv < sBeta - SE_DBL) - (!SAHSIZ && inCheck != 0); // şahta derinlik zaten bir artmıştı
 #endif
@@ -1661,7 +1749,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       int ld = depth - 1 - r2 / 1024; if (ld < 0) ld = 0; if (ld > depth) ld = depth;
       if (quiet) {
         if (!inCheck && !givesCheck) {
-          if (legal > (3 + depth * depth) >> (improving ? 0 : 1) && !(pvNode && depth > 8)) continue;
+          if (legal > (B4_GEC0 + depth * depth * B4_GEC1 / 64) >> (improving ? 0 : 1) && !(pvNode && depth > 8)) continue;
           int f = staticEval + B2_FUT + B2_FUT_M * ld + gec / B2_FUT_G;
           if (ld <= B2_FUT_D && f <= alpha) { if (bestScore < f && iabs(bestScore) < MATE - MAX_PLY) bestScore = f; continue; }
         }
@@ -1715,7 +1803,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
         if (nd > rd) score = -negamax(nd, -alpha - 1, -alpha, ply + 1, 1, givesCheck CUTA(!cutNode));
 #if LMR3
         if (quiet && !s_stopped) {
-          int b = score > alpha ? 90 : -40;
+          int b = score > alpha ? L4_ARTI : -L4_EKSI;
           if (cIdx >= 0) upd_cont(cIdx, b);
           if (cIdx2 >= 0) upd_cont(cIdx2, b);
         }
@@ -1804,7 +1892,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
             if (cIdx2 >= 0) upd_cont(cIdx2, bonus);
             if (cIdx4 >= 0) upd_cont(cIdx4, bonus / 2);
             for (int t = 0; t < triedN; t++) {
-              int mal = -(bonus * 16 / (16 + t)); // geç denenen hamlenin cezası azalır
+              int mal = -(bonus * G4_CEZA / (64 + 4 * t)); // geç denenen hamlenin cezası azalır
               upd_hist(tried_q[ply][t], mal); upd_piyon(tried_p[ply][t], mal);
               if (tried_c[ply][t] >= 0) upd_cont(tried_c[ply][t], mal);
               if (tried_c2[ply][t] >= 0) upd_cont(tried_c2[ply][t], mal);
