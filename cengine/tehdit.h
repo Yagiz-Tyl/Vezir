@@ -9,6 +9,7 @@
 //   Girdi no = SLOT[saldıran][hedef] + KARE[satır][saldıran kare] + (boş tahtadaki saldırı kümesinde hedefin sırası).
 // Piyon çiftleri (NNUE_PP=1): aynı ya da komşu dosyadaki her iki piyon (renk ayrımıyla) bir girdi; numaralar tehditlerden
 //   sonra gelir. Piyon → piyon tehditleri bunların alt kümesi olduğundan o zaman yazılmaz.
+// 50 hamle sayacı (NNUE_R50=1): en sondaki R50_N satır; listeye ve akümülatöre girmez, nnue.h değerlendirme anında ekler.
 // Akümülatör ayrı tutulur (tacc): şah kovası değişince yenilenmez, yalnız ayna değişince baştan kurulur.
 // Tehditler gizli katmanın yalnız ilk HT nöronuna bağlanır (HT ≤ H; dar satır = daha az bellek trafiği).
 // Ağırlıklar int8 [tehdit][HT]; dosyanın sonunda durur ve kopyalanmadan yerinde okunur (süreçler arası paylaşılır).
@@ -71,7 +72,7 @@ static void th_init(void) {
     PP_NO[u][v] = PP_NO[v][u] = su != sv && (PP_KOMSU[FILE_OF(su)] & BIT(sv)) ? off++ : -1;
   }
 #endif
-  th_dim = off;
+  th_dim = off + (NNUE_R50 ? R50_N : 0);
   for (int a = 0; a < 16; a++) for (int v = 0; v < 16; v++) {
     int at = a & 7, vt = v & 7, same = (a >> 3) == (v >> 3), ok = at >= PAWN && at <= QUEEN && vt >= PAWN && vt <= QUEEN;
     if (at == PAWN && (vt == BISHOP || vt == QUEEN)) ok = 0;
@@ -100,13 +101,24 @@ static inline int th_index(int persp, int kxor, int a, int as, int v, int vs) {
 }
 #define TH_MAX (NNUE_PP ? 384 : 256)
 typedef struct { int n, ix[2][TH_MAX]; } ThList; // iki bakış açısının girdi numaraları
-// Karşılıklı çiftin öbür yarısıysa n artmaz
-static inline void th_push(ThList *l, const int *kx, int a, int as, int v, int vs) {
+typedef struct { int n; uint32_t t[TH_MAX + 16]; } ThHam; // numaralanmamış tehditler: a << 16 | as << 10 | v << 6 | vs
+// Girdi olmayan çiftte ve karşılıklı çiftin öbür yarısında n artmaz
+static inline void th_push(ThHam *l, int a, int as, int v, int vs) {
   int k = TH_VALID[a][v];
-  if (!k) return;
-  l->ix[0][l->n] = th_index(0, kx[0], a, as, v, vs);
-  l->ix[1][l->n] = th_index(1, kx[1], a, as, v, vs);
+  l->t[l->n] = (uint32_t)(a << 16 | as << 10 | v << 6 | vs);
   l->n += (k & 1) | ((k >> 1) & (as < vs));
+}
+// Satırlar büyük tabloda dağınık durur (çoğu L2'de yok): numaralar belli olur olmaz istenir, uygulama taş farkından sonra
+static inline void th_iste(int no) {
+  const char *w = (const char *)(nn_wt + (unsigned long)no * NNUE_HT);
+  for (int b = 0; b < NNUE_HT; b += TH_PF_STEP) __builtin_prefetch(w + b);
+}
+static inline void th_numarala(ThList *l, const ThHam *h, const int *kx) {
+  const int n = l->n = h->n;
+  for (int i = 0; i < n; i++) {
+    const uint32_t t = h->t[i];
+    for (int c = 0; c < 2; c++) th_iste(l->ix[c][i] = th_index(c, kx[c], t >> 16, t >> 10 & 63, t >> 6 & 15, t & 63));
+  }
 }
 static inline U64 th_attacks(int pc, int s, U64 occ) {
   switch (pc & 7) {
@@ -149,11 +161,13 @@ static void pp_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *
 #endif
 // Konumdaki tüm tehditler (ve piyon çiftleri)
 static void th_all(const Pos *p, ThList *l, const int *kx) {
+  ThHam h; h.n = 0;
   U64 tgt = p->all & ~(p->bb[PC(KING, 0)] | p->bb[PC(KING, 1)]);
   for (U64 b = tgt; b; b &= b - 1) {
     int s = lsb(b), pc = p->board[s];
-    for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(l, kx, pc, s, p->board[v], v); }
+    for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(&h, pc, s, p->board[v], v); }
   }
+  th_numarala(l, &h, kx);
 #if NNUE_PP
   pp_all(p, l, kx);
 #endif
@@ -169,13 +183,13 @@ static void th_init_behind(void) {
   }
 }
 // other listesinde aynısı varsa ikisi birden düşer
-static inline void th_cancel(ThList *l, ThList *other, const int *kx, int a, int as, int v, int vs) {
+static inline void th_cancel(ThHam *l, ThHam *other, int a, int as, int v, int vs) {
   int n = l->n;
-  th_push(l, kx, a, as, v, vs);
+  th_push(l, a, as, v, vs);
   if (l->n == n) return;
-  for (int i = 0; i < other->n; i++) if (other->ix[0][i] == l->ix[0][n]) {
-    other->n--; l->n = n;
-    other->ix[0][i] = other->ix[0][other->n]; other->ix[1][i] = other->ix[1][other->n];
+  const uint32_t t = l->t[n];
+  for (int i = 0; i < other->n; i++) if (other->t[i] == t) {
+    l->n = n; other->t[i] = other->t[--other->n];
     return;
   }
 }
@@ -199,70 +213,75 @@ static inline U64 th_targets(const ThSq *x, int pc, int s, U64 occ) {
     default: return 0;
   }
 }
-static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *kx, ThList *add, ThList *sub) {
+static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, ThHam *add, ThHam *sub) {
   U64 occ = p->all;
   int cap = d->n_sub == 2 && d->sub_sq[0] == d->add_sq[0]; // almada hedef kare hep dolu kalır: ışın açılıp kapanmaz
   for (int i = d->n_sub - 1; i >= cap; i--) {
     int pc = d->sub_pc[i], s = d->sub_sq[i];
     occ &= ~BIT(s);
     ThSq x = th_square(p, s, occ);
-    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_cancel(sub, add, kx, pc, s, p->board[v], v); }
-    for (U64 a = x.in; a; a &= a - 1) { int k = lsb(a); th_push(sub, kx, p->board[k], k, pc, s); }
+    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_cancel(sub, add, pc, s, p->board[v], v); }
+    for (U64 a = x.in; a; a &= a - 1) { int k = lsb(a); th_push(sub, p->board[k], k, pc, s); }
     for (U64 a = x.sl; a; a &= a - 1) {
       int k = lsb(a), b = p->board[k];
-      th_cancel(sub, add, kx, b, k, pc, s);
+      th_cancel(sub, add, b, k, pc, s);
       U64 t = TH_BEHIND[k][s] & (x.rl | x.bl);
-      if (t) { int v = lsb(t); th_push(add, kx, b, k, p->board[v], v); }
+      if (t) { int v = lsb(t); th_push(add, b, k, p->board[v], v); }
     }
   }
   for (int i = 0; i < d->n_add; i++) {
     int pc = d->add_pc[i], s = d->add_sq[i], old = cap ? d->sub_pc[0] : 0;
     occ &= ~BIT(s);
     ThSq x = th_square(q, s, occ);
-    if (old) for (U64 t = th_targets(&x, old, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(sub, kx, old, s, q->board[v], v); }
-    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(add, kx, pc, s, q->board[v], v); }
+    if (old) for (U64 t = th_targets(&x, old, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(sub, old, s, q->board[v], v); }
+    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(add, pc, s, q->board[v], v); }
     for (U64 a = x.in; a; a &= a - 1) {
       int k = lsb(a), b = q->board[k];
-      if (old) th_push(sub, kx, b, k, old, s);
-      th_push(add, kx, b, k, pc, s);
+      if (old) th_push(sub, b, k, old, s);
+      th_push(add, b, k, pc, s);
     }
     for (U64 a = x.sl; a; a &= a - 1) {
       int k = lsb(a), b = q->board[k];
-      if (old) th_cancel(sub, add, kx, b, k, old, s);
-      else { U64 t = TH_BEHIND[k][s] & (x.rl | x.bl); if (t) { int v = lsb(t); th_cancel(sub, add, kx, b, k, q->board[v], v); } }
-      th_push(add, kx, b, k, pc, s);
+      if (old) th_cancel(sub, add, b, k, old, s);
+      else { U64 t = TH_BEHIND[k][s] & (x.rl | x.bl); if (t) { int v = lsb(t); th_cancel(sub, add, b, k, q->board[v], v); } }
+      th_push(add, b, k, pc, s);
     }
     occ |= BIT(s);
   }
 }
 
 // dst = src + Σ eklenen − Σ çıkan (int8 satırlar), tek geçişte
+// Karışık düzende (nnue.h, th_karistir) S += w ve O += w >> 8 yeter: alt yarı = S − 256·O − 128·(satır sayısı), üst yarı = O.
+#if TH_KARISIK
+#if NN_VEC == 32
+#define NN_SRA8(v) _mm512_srai_epi16((v), 8)
+#define NN_SLL8(v) _mm512_slli_epi16((v), 8)
+#define NN_SET16(x) _mm512_set1_epi16(x)
+#else
+#define NN_SRA8(v) _mm256_srai_epi16((v), 8)
+#define NN_SLL8(v) _mm256_slli_epi16((v), 8)
+#define NN_SET16(x) _mm256_set1_epi16(x)
+#endif
+#endif
 static void th_apply(i16 *restrict dst, const i16 *src, const int *ia, int na, const int *is, int ns) {
-#if NN_VEC && NNUE_HT % (8 * NN_VEC) == 0
-  enum { V = NN_VEC, B = 8 * NN_VEC };
+#if TH_KARISIK
+  enum { V = NN_VEC, C = NN_VEC == 32 ? 8 : 4, B = 2 * V * C }; // C çift yazmaç birden (AVX2'de 16 yazmaca sığsın)
+  const nnv sapma = NN_SET16((short)(128 * (na - ns)));
   for (int b = 0; b < NNUE_HT; b += B) {
-    nnv r0 = NN_LD(src + b), r1 = NN_LD(src + b + V), r2 = NN_LD(src + b + 2 * V), r3 = NN_LD(src + b + 3 * V),
-        r4 = NN_LD(src + b + 4 * V), r5 = NN_LD(src + b + 5 * V), r6 = NN_LD(src + b + 6 * V), r7 = NN_LD(src + b + 7 * V);
-#define TH_ROWOP(op) do { r0 = op(r0, NN_LD8(w)); r1 = op(r1, NN_LD8(w + V)); r2 = op(r2, NN_LD8(w + 2 * V)); r3 = op(r3, NN_LD8(w + 3 * V)); \
-      r4 = op(r4, NN_LD8(w + 4 * V)); r5 = op(r5, NN_LD8(w + 5 * V)); r6 = op(r6, NN_LD8(w + 6 * V)); r7 = op(r7, NN_LD8(w + 7 * V)); } while (0)
-    for (int i = 0; i < na; i++) { const int8_t *w = nn_wt + (unsigned long)ia[i] * NNUE_HT + b; TH_ROWOP(NN_ADD16); }
-    for (int i = 0; i < ns; i++) { const int8_t *w = nn_wt + (unsigned long)is[i] * NNUE_HT + b; TH_ROWOP(NN_SUB16); }
-#undef TH_ROWOP
-    NN_ST(dst + b, r0); NN_ST(dst + b + V, r1); NN_ST(dst + b + 2 * V, r2); NN_ST(dst + b + 3 * V, r3);
-    NN_ST(dst + b + 4 * V, r4); NN_ST(dst + b + 5 * V, r5); NN_ST(dst + b + 6 * V, r6); NN_ST(dst + b + 7 * V, r7);
+    nnv s[C], o[C];
+    for (int k = 0; k < C; k++) { s[k] = NN_LD(src + b + 2 * V * k); o[k] = NN_ZERO; }
+    for (int i = 0; i < na; i++) { const int8_t *w = nn_wt + (unsigned long)ia[i] * NNUE_HT + b; for (int k = 0; k < C; k++) { nnv x = NN_LD(w + 2 * V * k); s[k] = NN_ADD16(s[k], x); o[k] = NN_ADD16(o[k], NN_SRA8(x)); } }
+    for (int i = 0; i < ns; i++) { const int8_t *w = nn_wt + (unsigned long)is[i] * NNUE_HT + b; for (int k = 0; k < C; k++) { nnv x = NN_LD(w + 2 * V * k); s[k] = NN_SUB16(s[k], x); o[k] = NN_SUB16(o[k], NN_SRA8(x)); } }
+    for (int k = 0; k < C; k++) {
+      NN_ST(dst + b + 2 * V * k, NN_SUB16(NN_SUB16(s[k], NN_SLL8(o[k])), sapma));
+      NN_ST(dst + b + 2 * V * k + V, NN_ADD16(NN_LD(src + b + 2 * V * k + V), o[k]));
+    }
   }
 #else
   if (dst != src) MEMCPY(dst, src, NNUE_HT * sizeof(i16));
   for (int i = 0; i < na; i++) { const int8_t *w = nn_wt + (unsigned long)ia[i] * NNUE_HT; for (int k = 0; k < NNUE_HT; k++) dst[k] += w[k]; }
   for (int i = 0; i < ns; i++) { const int8_t *w = nn_wt + (unsigned long)is[i] * NNUE_HT; for (int k = 0; k < NNUE_HT; k++) dst[k] -= w[k]; }
 #endif
-}
-// Satırlar büyük tabloda dağınık durur (çoğu L2'de yok): numaralar belli olur olmaz istenir, uygulama taş farkından sonra
-static inline void th_prefetch(const int *ix, int n) {
-  for (int i = 0; i < n; i++) {
-    const char *w = (const char *)(nn_wt + (unsigned long)ix[i] * NNUE_HT);
-    for (int b = 0; b < NNUE_HT; b += TH_PF_STEP) __builtin_prefetch(w + b);
-  }
 }
 #define TH_KXOR(persp, kc) (((persp) == WHITE ? 0 : 56) ^ ((kc) >> 16))
 static const i16 th_zero[NNUE_HT] __attribute__((aligned(32)));
@@ -288,15 +307,17 @@ static void th_prepare(ThWork *w, const Pos *q, const Pos *p, const NnueDelta *d
     kx[c] = TH_KXOR(c, kn);
     w->ref[c] = (kn >> 16) != (nn_kctx(c, p->ksq[c]) >> 16);
   }
-  w->add.n = w->sub.n = 0;
-  th_delta(p, q, d, kx, &w->add, &w->sub);
+  ThHam ekle, cikar; ekle.n = cikar.n = 0;
+  th_delta(p, q, d, &ekle, &cikar);
+  th_numarala(&w->add, &ekle, kx); th_numarala(&w->sub, &cikar, kx);
 #if NNUE_PP
+  const int na = w->add.n, ns = w->sub.n;
   pp_delta(p, q, d, kx, &w->add, &w->sub);
+  for (int c = 0; c < 2; c++) { for (int i = na; i < w->add.n; i++) th_iste(w->add.ix[c][i]); for (int i = ns; i < w->sub.n; i++) th_iste(w->sub.ix[c][i]); }
 #endif
 #ifdef TH_STATS
   th_s_build++; th_s_add += w->add.n; th_s_sub += w->sub.n;
 #endif
-  for (int c = 0; c < 2; c++) if (!w->ref[c]) { th_prefetch(w->add.ix[c], w->add.n); th_prefetch(w->sub.ix[c], w->sub.n); }
 }
 static void th_finish(const ThWork *w, Pos *q, const Pos *p) {
   if (w->same) { q->tacc = p->tacc; return; }

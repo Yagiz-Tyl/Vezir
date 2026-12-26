@@ -5,6 +5,19 @@
 use bullet_lib::game::formats::bulletformat::ChessBoard;
 
 pub const SAH: usize = 5;
+
+/// 50 hamle sayacı (R50): tehdit satırlarının sonunda R50_N satır. i. satır, sayaç R50_ESIK + i * R50_ADIM'a varınca etkin olur
+/// ve sonrasında etkin kalır: az görülen yüksek kovalar, öğrenmedikleri kadarını alttakilerden devralır. Motorda cengine/nnue.h.
+pub const R50_N: usize = 8;
+const R50_ESIK: usize = 14;
+const R50_ADIM: usize = 10;
+/// Sayacın etkin satır sayısı (0 = eşiğin altı)
+pub fn r50_kova(sayac: u8) -> usize {
+    match usize::from(sayac) {
+        s if s < R50_ESIK => 0,
+        s => ((s - R50_ESIK) / R50_ADIM + 1).min(R50_N),
+    }
+}
 const TUR_SAYISI: usize = 6;
 
 /// Boş tahtada ya da verilen dolulukta saldırılan kareler. tur: 0 piyon .. 4 vezir; renk 0 yukarı, 1 aşağı gider.
@@ -69,13 +82,15 @@ pub struct Tehditler {
     /// Piyon çiftleri (PP): aynı ya da komşu dosyadaki iki piyon; numaralar tehditlerden sonra, simetrik, -1 yok.
     /// piyon = (rakip ? 48 : 0) + kare − 8. Piyon → piyon tehditleri bunların alt kümesi olduğundan o zaman yazılmaz.
     piyon: Option<Box<[[i32; 96]; 96]>>,
+    /// 50 hamle sayacı satırlarının ilki (R50 kapalıysa yok)
+    r50: Option<usize>,
     toplam: usize,
 }
 
 const YONLER: [(i32, i32); 8] = [(1, 0), (0, 1), (1, 1), (-1, 1), (-1, 0), (0, -1), (-1, -1), (1, -1)]; // ilk 4: artan kare
 
 impl Tehditler {
-    pub fn new(piyon_cifti: bool) -> Self {
+    pub fn new(piyon_cifti: bool, r50: bool) -> Self {
         let mut kume = [[(0u64, 0u32); 64]; 24];
         let mut adet = [0u32; 24];
         for satir in 0..24 {
@@ -115,17 +130,18 @@ impl Tehditler {
             }
             no
         });
-        Self { cift, kume, isin, piyon, toplam: toplam as usize }
+        let toplam = toplam as usize;
+        Self { cift, kume, isin, piyon, r50: r50.then_some(toplam), toplam: toplam + if r50 { R50_N } else { 0 } }
     }
 
-    /// Eski (piyon çiftsiz) numaralardan yenilere: (eski, yeni) listesi. Piyon → piyon tehdidi aynı iki piyonun çiftine gider;
+    /// Eski numaralardan yenilere: (eski, yeni) listesi. Eskide piyon çiftleri yoksa piyon → piyon tehdidi aynı iki piyonun çiftine gider;
     /// listede olmayan yeni girdilerin ağırlığı sıfırdan başlar.
     pub fn eslesme(eski: &Self, yeni: &Self) -> Vec<(usize, usize)> {
         let mut l = Vec::new();
         for a in 0..12 {
             for h in 0..12 {
                 let (at, ht) = (a % 6, h % 6);
-                if !cift_var(at, ht, false) || (at == ht && a / 6 != h / 6 && a >= 6) {
+                if !cift_var(at, ht, eski.piyon.is_some()) || (at == ht && a / 6 != h / 6 && a >= 6) {
                     continue;
                 }
                 let e = eski.cift[a][h];
@@ -150,6 +166,14 @@ impl Tehditler {
                 }
             }
         }
+        if let (Some(e), Some(y)) = (&eski.piyon, &yeni.piyon) {
+            for u in 0..96 {
+                l.extend((u..96).filter(|&v| e[u][v] >= 0).map(|v| (e[u][v] as usize, y[u][v] as usize)));
+            }
+        }
+        if let (Some(e), Some(y)) = (eski.r50, yeni.r50) {
+            l.extend((0..R50_N).map(|i| (e + i, y + i)));
+        }
         l
     }
 
@@ -157,21 +181,20 @@ impl Tehditler {
         self.toplam
     }
 
+    #[inline(always)]
     fn uzun(&self, kare: usize, dolu: u64, yonler: std::ops::Range<usize>) -> u64 {
         let mut a = 0;
         for d in yonler {
             let isin = self.isin[d][kare];
             let engel = isin & dolu;
-            a |= if engel == 0 {
-                isin
-            } else {
-                let ilk = if d < 4 { engel.trailing_zeros() } else { 63 - engel.leading_zeros() };
-                isin & !self.isin[d][ilk as usize]
-            };
+            // engel yoksa 63 (artan yönler) ya da 0 (azalan yönler): o kareden o yöne ışın zaten boş
+            let ilk = if d < 4 { (engel | 1 << 63).trailing_zeros() } else { 63 - (engel | 1).leading_zeros() };
+            a |= isin & !self.isin[d][ilk as usize & 63];
         }
         a
     }
 
+    #[inline(always)]
     fn numara(&self, mut a: usize, mut ak: usize, mut h: usize, mut hk: usize) -> usize {
         if a % 6 == h % 6 {
             let yer = if a / 6 == h / 6 { a % 6 != 0 && ak > hk } else { a >= 6 };
@@ -185,55 +208,179 @@ impl Tehditler {
         (c.taban + ilk + (kume & ((1u64 << hk) - 1)).count_ones()) as usize
     }
 
-    /// Konumdaki her tehdit için (sıradaki tarafın girdisi, rakibin girdisi)
+    /// Konumdaki her tehdit (ve açıksa piyon çifti, 50 hamle satırı) için (sıradaki tarafın girdisi, rakibin girdisi)
+    #[inline(always)]
     pub fn gez(&self, pos: &ChessBoard, mut f: impl FnMut(usize, usize)) {
+        let pp = self.piyon.is_some();
         let mut tas = [0u8; 64];
-        let (mut dolu, mut hedefler) = (0u64, 0u64);
-        let mut liste = [(0u8, 0u8); 32];
-        let mut n = 0;
+        let mut dolu = 0u64;
+        let mut tur = [0u64; TUR_SAYISI]; // iki rengin taşları birlikte
+        let mut rakip = 0u64;
         for (p, k) in pos.into_iter() {
-            let t = usize::from(p & 7) + if p & 8 != 0 { 6 } else { 0 }; // 0–5 sıradaki taraf, 6–11 rakip
-            tas[usize::from(k)] = t as u8;
-            dolu |= 1 << k;
-            if t % 6 != SAH {
-                hedefler |= 1 << k;
-                liste[n] = (t as u8, k);
-                n += 1;
+            let (t, b) = (usize::from(p & 7), 1u64 << k);
+            dolu |= b;
+            tur[t] |= b;
+            if p & 8 != 0 {
+                rakip |= b;
             }
+            tas[usize::from(k)] = (t + if p & 8 != 0 { 6 } else { 0 }) as u8; // 0–5 sıradaki taraf, 6–11 rakip
         }
         let ayna = |sah: u8| if sah % 8 > 3 { 7usize } else { 0 };
         let (bx, rx) = (ayna(pos.our_ksq()), 56 ^ ayna(pos.opp_ksq()));
-        // f–d eksenleri: YONLER içinde düz = 0,1,4,5; çapraz = 2,3,6,7
-        for &(a, ak) in &liste[..n] {
-            let (a, ak) = (usize::from(a), usize::from(ak));
-            let saldiri = match a % 6 {
+        // her saldıran türün yazılan hedefleri (cift_var)
+        let hedefler: [u64; SAH] =
+            std::array::from_fn(|a| (0..SAH).filter(|&h| cift_var(a, h, pp)).fold(0, |x, h| x | tur[h]));
+        let mut saldiranlar = dolu & !tur[SAH];
+        while saldiranlar != 0 {
+            let ak = saldiranlar.trailing_zeros() as usize;
+            let alt = (1u64 << ak) - 1; // daha küçük kareler
+            saldiranlar &= saldiranlar - 1;
+            let a = usize::from(tas[ak]);
+            let at = a % 6;
+            // f–d eksenleri: YONLER içinde düz = 0,1,4,5; çapraz = 2,3,6,7
+            let saldiri = match at {
                 0 | 1 => self.kume[a][ak].0,
                 2 => self.uzun(ak, dolu, 2..4) | self.uzun(ak, dolu, 6..8),
                 3 => self.uzun(ak, dolu, 0..2) | self.uzun(ak, dolu, 4..6),
                 _ => self.uzun(ak, dolu, 0..8),
             };
-            let mut kalan = saldiri & hedefler;
+            // karşılıklı çiftin (aynı tür; piyonda yalnız karşı renk) öbür yarısı yazılmaz
+            let es = if at == 0 { tur[0] & if a < 6 { rakip } else { !rakip } } else { tur[at] };
+            let mut kalan = saldiri & hedefler[at] & !(es & alt);
+            let ta = (a + 6) % 12;
             while kalan != 0 {
                 let hk = kalan.trailing_zeros() as usize;
                 kalan &= kalan - 1;
                 let h = usize::from(tas[hk]);
-                if !cift_var(a % 6, h % 6, self.piyon.is_some()) || (a % 6 == h % 6 && (a % 6 != 0 || a / 6 != h / 6) && ak > hk) {
-                    continue; // yok, ya da karşılıklı çiftin öbür yarısı
-                }
-                let ters = |t: usize| (t + 6) % 12;
-                f(self.numara(a, ak ^ bx, h, hk ^ bx), self.numara(ters(a), ak ^ rx, ters(h), hk ^ rx));
+                f(self.numara(a, ak ^ bx, h, hk ^ bx), self.numara(ta, ak ^ rx, (h + 6) % 12, hk ^ rx));
             }
         }
         if let Some(no) = &self.piyon {
-            let piyonlar = || liste[..n].iter().filter(|x| x.0 % 6 == 0).map(|&(t, k)| (usize::from(t / 6), usize::from(k)));
-            for (i, (r1, k1)) in piyonlar().enumerate() {
-                for (r2, k2) in piyonlar().skip(i + 1) {
-                    let bizden = no[r1 * 48 + (k1 ^ bx) - 8][r2 * 48 + (k2 ^ bx) - 8];
-                    if bizden >= 0 {
-                        f(bizden as usize, no[(1 - r1) * 48 + (k1 ^ rx) - 8][(1 - r2) * 48 + (k2 ^ rx) - 8] as usize);
+            const A: u64 = 0x0101_0101_0101_0101;
+            let mut ilk = tur[0];
+            while ilk != 0 {
+                let k1 = ilk.trailing_zeros() as usize;
+                ilk &= ilk - 1;
+                let d = k1 % 8;
+                let komsu = A << d | if d > 0 { A << (d - 1) } else { 0 } | if d < 7 { A << (d + 1) } else { 0 };
+                let r1 = usize::from(tas[k1] >= 6);
+                let (biz, onlar) = (&no[r1 * 48 + (k1 ^ bx) - 8], &no[(1 - r1) * 48 + (k1 ^ rx) - 8]);
+                let mut kalan = ilk & komsu; // ilk'te artık yalnız k1'den büyük kareler var
+                while kalan != 0 {
+                    let k2 = kalan.trailing_zeros() as usize;
+                    kalan &= kalan - 1;
+                    let r2 = usize::from(tas[k2] >= 6);
+                    f(biz[r2 * 48 + (k2 ^ bx) - 8] as usize, onlar[(1 - r2) * 48 + (k2 ^ rx) - 8] as usize);
+                }
+            }
+        }
+        if let Some(ilk) = self.r50 {
+            (ilk..ilk + r50_kova(pos.extra[0])).for_each(|i| f(i, i));
+        }
+    }
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    impl Tehditler {
+        /// `gez`in tanım gibi okunan hali: testte karşılaştırılır
+        fn gez_yalin(&self, pos: &ChessBoard, mut f: impl FnMut(usize, usize)) {
+            let mut tas = [0u8; 64];
+            let (mut dolu, mut hedefler) = (0u64, 0u64);
+            let mut liste = [(0u8, 0u8); 32];
+            let mut n = 0;
+            for (p, k) in pos.into_iter() {
+                let t = usize::from(p & 7) + if p & 8 != 0 { 6 } else { 0 }; // 0–5 sıradaki taraf, 6–11 rakip
+                tas[usize::from(k)] = t as u8;
+                dolu |= 1 << k;
+                if t % 6 != SAH {
+                    hedefler |= 1 << k;
+                    liste[n] = (t as u8, k);
+                    n += 1;
+                }
+            }
+            let ayna = |sah: u8| if sah % 8 > 3 { 7usize } else { 0 };
+            let (bx, rx) = (ayna(pos.our_ksq()), 56 ^ ayna(pos.opp_ksq()));
+            // f–d eksenleri: YONLER içinde düz = 0,1,4,5; çapraz = 2,3,6,7
+            for &(a, ak) in &liste[..n] {
+                let (a, ak) = (usize::from(a), usize::from(ak));
+                let saldiri = match a % 6 {
+                    0 | 1 => self.kume[a][ak].0,
+                    2 => self.uzun(ak, dolu, 2..4) | self.uzun(ak, dolu, 6..8),
+                    3 => self.uzun(ak, dolu, 0..2) | self.uzun(ak, dolu, 4..6),
+                    _ => self.uzun(ak, dolu, 0..8),
+                };
+                let mut kalan = saldiri & hedefler;
+                while kalan != 0 {
+                    let hk = kalan.trailing_zeros() as usize;
+                    kalan &= kalan - 1;
+                    let h = usize::from(tas[hk]);
+                    if !cift_var(a % 6, h % 6, self.piyon.is_some()) || (a % 6 == h % 6 && (a % 6 != 0 || a / 6 != h / 6) && ak > hk) {
+                        continue; // yok, ya da karşılıklı çiftin öbür yarısı
+                    }
+                    let ters = |t: usize| (t + 6) % 12;
+                    f(self.numara(a, ak ^ bx, h, hk ^ bx), self.numara(ters(a), ak ^ rx, ters(h), hk ^ rx));
+                }
+            }
+            if let Some(no) = &self.piyon {
+                let piyonlar = || liste[..n].iter().filter(|x| x.0 % 6 == 0).map(|&(t, k)| (usize::from(t / 6), usize::from(k)));
+                for (i, (r1, k1)) in piyonlar().enumerate() {
+                    for (r2, k2) in piyonlar().skip(i + 1) {
+                        let bizden = no[r1 * 48 + (k1 ^ bx) - 8][r2 * 48 + (k2 ^ bx) - 8];
+                        if bizden >= 0 {
+                            f(bizden as usize, no[(1 - r1) * 48 + (k1 ^ rx) - 8][(1 - r2) * 48 + (k2 ^ rx) - 8] as usize);
+                        }
                     }
                 }
             }
+        }
+    }
+
+    /// Hızlı `gez`, yalın haliyle aynı girdileri aynı sırada vermeli (rastgele dizilmiş tahtalar)
+    #[test]
+    fn hizli_gez_ayni() {
+        let mut x = 88172645463325252u64;
+        let mut rast = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 20) % n
+        };
+        for pp in [false, true] {
+            let t = Tehditler::new(pp, false);
+            let mut toplam = 0;
+            for _ in 0..200_000 {
+                let mut bbs = [0u64; 8];
+                let mut dolu = 0u64;
+                let mut koy = |r: usize, t: usize, k: u64, bbs: &mut [u64; 8]| {
+                    if dolu >> k & 1 == 0 {
+                        dolu |= 1 << k;
+                        bbs[r] |= 1 << k;
+                        bbs[2 + t] |= 1 << k;
+                    }
+                };
+                let (s1, mut s2) = (rast(64), rast(64));
+                if s1 == s2 {
+                    s2 ^= 1;
+                }
+                koy(0, SAH, s1, &mut bbs);
+                koy(1, SAH, s2, &mut bbs);
+                let taslar = rast(31);
+                for _ in 0..taslar {
+                    let t = [0, 0, 0, 1, 2, 3, 4][rast(7) as usize];
+                    let k = if t == 0 { 8 + rast(48) } else { rast(64) };
+                    koy(rast(2) as usize, t, k, &mut bbs);
+                }
+                let pos = ChessBoard::from_raw(bbs, rast(2) as usize, 0, 0.5).unwrap();
+                let (mut a, mut b) = (Vec::new(), Vec::new());
+                t.gez(&pos, |x, y| a.push((x, y)));
+                t.gez_yalin(&pos, |x, y| b.push((x, y)));
+                assert_eq!(a, b);
+                toplam += a.len();
+            }
+            assert!(toplam > 1_000_000);
         }
     }
 }

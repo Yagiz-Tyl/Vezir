@@ -22,7 +22,7 @@ __asm__(".section .rodata\n.balign 64\nuci_net:\n.incbin \"$W/bos.nnue\"\nuci_ne
 extern const unsigned char uci_net[] __attribute__((visibility("hidden"))), uci_net_end[] __attribute__((visibility("hidden")));
 #define uci_net_len ((unsigned int)(uci_net_end - uci_net))
 N
-  F="-O3 -march=${ARCH:-x86-64-v4} $EK -DSMP=1 -DSMP_TD_MAX=12 -DNNUE_H=1024 -DNNUE_BUCKETS=10 -DNNUE_HM=1 -DNNUE_OUT=$(s32 "$AG" 16) -DNNUE_ACT=$(s32 "$AG" 20) -DNNUE_THR=$(s32 "$AG" 56) -DNNUE_HT=512 -DNNUE_PP=$((OZ & 1)) -DNNUE_VK=$((OZ >> 1 & 1)) -fno-strict-aliasing -w $*"
+  F="-O3 -march=${ARCH:-x86-64-v4} $EK -DSMP=1 -DSMP_TD_MAX=12 -DNNUE_H=1024 -DNNUE_BUCKETS=10 -DNNUE_HM=1 -DNNUE_OUT=$(s32 "$AG" 16) -DNNUE_ACT=$(s32 "$AG" 20) -DNNUE_THR=$(s32 "$AG" 56) -DNNUE_HT=512 -DNNUE_PP=$((OZ & 1)) -DNNUE_VK=$((OZ >> 1 & 1)) -DNNUE_R50=$((OZ >> 2 & 1)) -fno-strict-aliasing -w $*"
   cd "$W"; clang $F -DTT_BITS=22 -DPGO_GEN -fprofile-instr-generate uci.c -o olc -lpthread -lm
   { echo uci; echo "setoption name EvalFile value $AG"; while read -r f; do echo ucinewgame; echo "position fen $f"; echo "go depth $D"; done < pgo-konumlar.txt; echo quit; } | LLVM_PROFILE_FILE=ham ./olc > /dev/null
   llvm-profdata merge -o p.prof ham

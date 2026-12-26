@@ -502,6 +502,7 @@ dependencies = [
  "bullet-compiler",
  "bullet-trainer",
  "bullet_lib",
+ "oorandom",
  "sfbinpack",
 ]
 

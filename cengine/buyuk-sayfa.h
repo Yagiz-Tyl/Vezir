@@ -51,43 +51,63 @@ static void *bs_ayir(size_t n, int *buyuk) {
 #if NNUE_THR
 #define BS_BOSLUK(len) ((int)((64 - ((size_t)(len) - NN_THR_BYTES) % 64) % 64))
 #define BS_BOSLUK_YAZ(n) (nn_wt_bosluk = (n))
+#define BS_KARISIK_YAZ(n) (nn_wt_karisik = (n))
 #else
 #define BS_BOSLUK(len) 0
 #define BS_BOSLUK_YAZ(n) ((void)0)
+#define BS_KARISIK_YAZ(n) ((void)0)
 #endif
 static void bs_yerlestir(uint8_t *m, const uint8_t *ag, int len) {
   size_t bas = (size_t)len - NN_THR_BYTES;
-  memcpy(m, ag, bas); memcpy(m + bas + BS_BOSLUK(len), ag + bas, NN_THR_BYTES);
+  memcpy(m, ag, bas);
+#if TH_KARISIK
+  th_karistir(m + bas + BS_BOSLUK(len), ag + bas, NN_THR_BYTES);
+#else
+  memcpy(m + bas + BS_BOSLUK(len), ag + bas, NN_THR_BYTES);
+#endif
+}
+static int bs_ayni(const uint8_t *m, const uint8_t *ag, int len) {
+  size_t bas = (size_t)len - NN_THR_BYTES;
+  if (memcmp(m, ag, bas)) return 0;
+  m += bas + BS_BOSLUK(len); ag += bas;
+#if TH_KARISIK
+  for (size_t b = 0; b < NN_THR_BYTES; b += NNUE_HT) { uint8_t t[NNUE_HT]; th_karistir(t, ag + b, NNUE_HT); if (memcmp(m + b, t, NNUE_HT)) return 0; }
+  return 1;
+#else
+  return !memcmp(m, ag, NN_THR_BYTES);
+#endif
 }
 /** Ağı büyük sayfalı salt okunur belleğe alır; olmazsa verilen adresi döndürür. */
 static const uint8_t *bs_ag(const uint8_t *ag, int len, int *buyuk) {
   *buyuk = 0;
-  BS_BOSLUK_YAZ(0);
+  BS_BOSLUK_YAZ(0); BS_KARISIK_YAZ(0);
   if ((size_t)len <= NN_THR_BYTES) return ag; // ağsız derleme (yalnız başlık) ya da kırpık dosya: denetimi net_load_from yapar
 #ifdef _WIN32
   // Yerleşim: [hazır bayrağı, 64 bayt][ağ, tehdit ağırlıklarından önce hizalama boşluğuyla]. Ad ağın özetinden gelir, içerik yine de karşılaştırılır.
-  if (!bs_izin()) return ag;
-  U64 oz = 1469598103934665603ULL ^ (U64)len ^ ((U64)BS_BOSLUK(len) << 40); // boşluksuz yerleşim kullanan eski sürümle ad çakışmasın
+  // Büyük sayfa yoksa sıradan sayfalı bölüm: karışık ağırlıkların kopyası yine süreçler arasında paylaşılır.
+  U64 oz = 1469598103934665603ULL ^ (U64)len ^ ((U64)BS_BOSLUK(len) << 40) ^ ((U64)(TH_KARISIK * NN_VEC) << 48); // başka yerleşimle ad çakışmasın
   for (int i = 0; i + 8 <= len; i += 8) { U64 x; memcpy(&x, ag + i, 8); oz = (oz ^ x) * 1099511628211ULL; oz ^= oz >> 29; }
-  char ad[64]; snprintf(ad, sizeof ad, "Local\\vezir-ag-%016llx", (unsigned long long)oz);
-  size_t L = BS_YUVARLA((size_t)len + 128);
-  HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE | SEC_COMMIT | SEC_LARGE_PAGES, (DWORD)((U64)L >> 32), (DWORD)L, ad);
-  int vardi = GetLastError() == ERROR_ALREADY_EXISTS;
-  if (!h) return ag;
-  uint8_t *m = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE | FILE_MAP_LARGE_PAGES, 0, 0, L);
-  if (!m) { CloseHandle(h); return ag; }
-  volatile LONG *hazir = (volatile LONG *)m;
-  if (!vardi) { bs_yerlestir(m + 64, ag, len); InterlockedExchange(hazir, 1); }
-  else for (int i = 0; i < 300 && !*hazir; i++) Sleep(10); // kuran süreç kopyalamayı bitirsin
-  size_t bas = (size_t)len - NN_THR_BYTES;
-  if (!*hazir || memcmp(m + 64, ag, bas) || memcmp(m + 64 + bas + BS_BOSLUK(len), ag + bas, NN_THR_BYTES)) { UnmapViewOfFile(m); CloseHandle(h); return ag; }
-  *buyuk = 1;
-  BS_BOSLUK_YAZ(BS_BOSLUK(len));
-  return m + 64; // tanıtıcı bilerek kapatılmaz: bölüm süreç boyunca yaşar
+  for (int b = bs_izin(); b >= 0; b--) {
+    char ad[64]; snprintf(ad, sizeof ad, "Local\\vezir-ag%s-%016llx", b ? "" : "k", (unsigned long long)oz);
+    size_t L = BS_YUVARLA((size_t)len + 128);
+    HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE | SEC_COMMIT | (b ? SEC_LARGE_PAGES : 0), (DWORD)((U64)L >> 32), (DWORD)L, ad);
+    int vardi = GetLastError() == ERROR_ALREADY_EXISTS;
+    if (!h) continue;
+    uint8_t *m = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE | (b ? FILE_MAP_LARGE_PAGES : 0), 0, 0, L);
+    if (!m) { CloseHandle(h); continue; }
+    volatile LONG *hazir = (volatile LONG *)m;
+    if (!vardi) { bs_yerlestir(m + 64, ag, len); InterlockedExchange(hazir, 1); }
+    else for (int i = 0; i < 300 && !*hazir; i++) Sleep(10); // kuran süreç kopyalamayı bitirsin
+    if (!*hazir || !bs_ayni(m + 64, ag, len)) { UnmapViewOfFile(m); CloseHandle(h); continue; }
+    *buyuk = b;
+    BS_BOSLUK_YAZ(BS_BOSLUK(len)); BS_KARISIK_YAZ(TH_KARISIK);
+    return m + 64; // tanıtıcı bilerek kapatılmaz: bölüm süreç boyunca yaşar
+  }
+  return ag;
 #elif defined(MADV_HUGEPAGE)
   uint8_t *m = bs_ayir((size_t)len + 64, buyuk);
   bs_yerlestir(m, ag, len);
-  BS_BOSLUK_YAZ(BS_BOSLUK(len));
+  BS_BOSLUK_YAZ(BS_BOSLUK(len)); BS_KARISIK_YAZ(TH_KARISIK);
   return m;
 #else
   return ag;

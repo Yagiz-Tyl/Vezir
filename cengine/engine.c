@@ -320,6 +320,7 @@ static void acc_materialize(Pos *q) { if (q->acc_dirty) nnue_build(q, (const Pos
 
 static int CASTLE_MASK[64];
 static inline void tt_prefetch(U64 key); // search.h
+static inline void cocuk_iste(const Pos *q); // search.h
 
 #if CORRHIST
 #define NPK_XOR(p, pc, s) ((p)->npk[(pc) >> 3] ^= Z_PC[pc][s])
@@ -413,7 +414,15 @@ static int parse_fen(Pos *p, const char *fen) {
 
 // Hamle yapar (kopyala-yap): q = p + hamle. Yasadışıysa 0.
 // Akümülatör kopyalanmaz: çocukta ya hemen ebeveyn + farktan kurulur ya da (lazy) gerektiğinde.
+#if NN_VEC // boyu sabit ve 64'ün katı: kitaplık çağrısı yerine satır satır
+static inline void pos_kopya(Pos *restrict q, const Pos *restrict p) {
+  _Static_assert(__builtin_offsetof(Pos, acc) % 64 == 0, "Pos.acc hizası");
+  for (unsigned b = 0; b < __builtin_offsetof(Pos, acc); b += NN_VEC * 2) NN_ST((char *)q + b, NN_LD((const char *)p + b));
+}
+#define POS_COPY(q, p) pos_kopya((q), (p))
+#else
 #define POS_COPY(q, p) MEMCPY((q), (p), __builtin_offsetof(Pos, acc))
+#endif
 static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, int lazy) {
   POS_COPY(q, p);
   int from = M_FROM(m), to = M_TO(m), promo = M_PROMO(m), fl = M_FLAGS(m);
@@ -453,7 +462,7 @@ static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, in
   if (us == BLACK) q->full++;
   q->side = them;
   q->key ^= Z_SIDE;
-  if (lazy) tt_prefetch(q->key); // çocuğun tablo girdisi, akümülatör hesaplanırken belleğe gelsin
+  if (lazy) cocuk_iste(q); // çocuğun tablo girdileri, akümülatör hesaplanırken belleğe gelsin
   if (nnue_on) {
     if (lazy) { q->acc_par = p; q->acc_d = nd; q->acc_dirty = 1; }
     else nnue_build(q, p, &nd);
@@ -503,7 +512,7 @@ static void make_null(const Pos *p, Pos *q) {
   if (nnue_on) { q->acc_par = p; q->acc_d.n_add = q->acc_d.n_sub = 0; q->acc_dirty = 1; }
   if (q->ep >= 0) { q->key ^= Z_EP[q->ep & 7]; q->ep = -1; }
   q->side ^= 1; q->key ^= Z_SIDE; q->half++;
-  tt_prefetch(q->key);
+  tt_prefetch(TT_ANAHTAR(q));
 }
 
 // Sözde-yasal hamle üretimi. caps: yalnız almalar + vezir terfileri (sakin arama).

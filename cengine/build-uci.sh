@@ -11,7 +11,7 @@ MAGIC=$(head -c4 "$NET")
 case "$MAGIC" in CVN2|CVN3|CVN4|CVN5|CVN6|CVN7) NETDEF="$NETDEF -DNNUE_BUCKETS=$(od -An -tu4 -j8 -N4 "$NET" | tr -d ' ') -DNNUE_HM=$(od -An -tu4 -j12 -N4 "$NET" | tr -d ' ')";; esac
 case "$MAGIC" in CVN3|CVN4|CVN5|CVN6|CVN7) NETDEF="$NETDEF -DNNUE_OUT=$(od -An -tu4 -j16 -N4 "$NET" | tr -d ' ') -DNNUE_ACT=$(od -An -tu4 -j20 -N4 "$NET" | tr -d ' ')";; esac
 case "$MAGIC" in CVN5|CVN6|CVN7) NETDEF="$NETDEF -DNNUE_THR=$(od -An -tu4 -j56 -N4 "$NET" | tr -d ' ') -DNNUE_HT=$(od -An -tu4 -j60 -N4 "$NET" | tr -d ' ')";; esac   # tehdit girdileri
-[ "$MAGIC" = CVN7 ] && OZ=$(od -An -tu4 -j72 -N4 "$NET" | tr -d ' ') && NETDEF="$NETDEF -DNNUE_PP=$((OZ & 1)) -DNNUE_VK=$((OZ >> 1 & 1))"   # piyon çiftleri, vezirli çıkış kovası
+[ "$MAGIC" = CVN7 ] && OZ=$(od -An -tu4 -j72 -N4 "$NET" | tr -d ' ') && NETDEF="$NETDEF -DNNUE_PP=$((OZ & 1)) -DNNUE_VK=$((OZ >> 1 & 1)) -DNNUE_R50=$((OZ >> 2 & 1))"   # piyon çiftleri, vezirli çıkış kovası, 50 hamle sayacı
 cd "$(dirname "$0")"
 mkdir -p gen dist
 MAC=; if [ "$(uname)" = "Darwin" ] || [ -n "$MAC_CC" ]; then MAC=1; fi
