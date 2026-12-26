@@ -47,7 +47,7 @@ $temel = [ordered]@{ H = '1024'; HT = '512'; WDL = '0'; LR = '0.0004'; EVAL_SCAL
   BASLA = $Ag; IYILESTIRICI = 'adamw'; SEYREK = $(if ($Mimari -eq 'k') { '0.005' } else { '0' }); SEYRELT = '0.7'; SEYRELT_ESIK = '1000'; KAYITSIZ = '1'
   R50 = $(if ($agR50) { '1' } else { '' }) }   # agdaki ozellik egitimde de acik olmali
 # Bu script'in degistirdigi ya da egiticiyi etkileyen her degisken; sonunda eski haline doner
-$degiskenler = @($temel.Keys) + 'PARTI', 'YIGIN', 'SIRALA', 'KARMA_MB', 'CPU_OLC', 'BULLET_CUDA_GRAPH', 'KOVALAR', 'OLCEK', 'KAYIT', 'DEVAM', 'DENE', 'DENE_KAYIT', 'LR_DUZEN', 'ISINMA', 'SABIT'
+$degiskenler = @($temel.Keys) + 'PARTI', 'YIGIN', 'SIRALA', 'KARMA_MB', 'CPU_OLC', 'BULLET_CUDA_GRAPH', 'KOVALAR', 'OLCEK', 'KAYIT', 'DEVAM', 'DENE', 'DENE_KAYIT', 'LR_DUZEN', 'ISINMA', 'SABIT', 'DENGE', 'SONUM'
 $eskiOrtam = @{}
 foreach ($d in $degiskenler) { $eskiOrtam[$d] = [Environment]::GetEnvironmentVariable($d) }
 $eskiYol = $env:PATH
