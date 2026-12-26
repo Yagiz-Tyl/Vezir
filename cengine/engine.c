@@ -414,7 +414,15 @@ static int parse_fen(Pos *p, const char *fen) {
 
 // Hamle yapar (kopyala-yap): q = p + hamle. Yasadışıysa 0.
 // Akümülatör kopyalanmaz: çocukta ya hemen ebeveyn + farktan kurulur ya da (lazy) gerektiğinde.
+#if NN_VEC // boyu sabit ve 64'ün katı: kitaplık çağrısı yerine satır satır
+static inline void pos_kopya(Pos *restrict q, const Pos *restrict p) {
+  _Static_assert(__builtin_offsetof(Pos, acc) % 64 == 0, "Pos.acc hizası");
+  for (unsigned b = 0; b < __builtin_offsetof(Pos, acc); b += NN_VEC * 2) NN_ST((char *)q + b, NN_LD((const char *)p + b));
+}
+#define POS_COPY(q, p) pos_kopya((q), (p))
+#else
 #define POS_COPY(q, p) MEMCPY((q), (p), __builtin_offsetof(Pos, acc))
+#endif
 static inline int make_move_core(const Pos *p, Pos *q, int m, int checkLegal, int lazy) {
   POS_COPY(q, p);
   int from = M_FROM(m), to = M_TO(m), promo = M_PROMO(m), fl = M_FLAGS(m);
