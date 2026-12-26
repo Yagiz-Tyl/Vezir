@@ -137,9 +137,11 @@ def glb(ad):
         once = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(MODEL, ad + '.glb'))
         o = [q for q in bpy.data.objects if q not in once and q.type == 'MESH'][0]
     o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
-    zs = [v.co.z for v in o.data.vertices]; o.data.transform(Matrix.Translation((0, 0, -min(zs)))); o['boy'] = max(zs) - min(zs)
+    zs = [v.co.z for v in o.data.vertices]; h = max(zs) - min(zs); k = PASA_BOY / h if ad == 'vezir-pasa' else 1
+    o.data.transform(Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, -min(zs)))); o['boy'] = h * k
     return o
-SARIK_Z = 1.44           # modelde sarığın dolamasının üstü (boy ≈ 1,904)
+PASA_BOY = 1.904          # Paşa hep bu boya getirilir; aşağıdaki kesim yükseklikleri buna göre
+SARIK_Z = 1.44           # modelde sarığın dolamasının üstü
 def pasa(x, z, boy, don=0, sarik=1.0, y=0.0):
     """Paşa'nın modeli: taban ortası (x, z), sarık normal boydayken yükseklik boy. sarik: külahın boy çarpanı."""
     o = glb('vezir-pasa')

@@ -11,3 +11,5 @@ python paketle.py                           # CIKTI/*.png → 3b/*.webp + blog/p
 ```
 
 Hızlı deneme: `OLCEK=0.5 ORNEK=16`. 3B modeller büyük olduğu ve yayılmaması gerektiği için repoda durmaz (proje dosyaları: `meshy-vezir-pasa/`).
+
+Hangi model: yayındaki kapaklar `meshy-vezir-pasa/ham/` ile çizildi (sarık beyaz, dört ifade görseliyle aynı ton). `modeller-tam/` içindeki düzeltilmiş model de çalışır ama sarığı krem; krem kâğıtta siliniyor ve ifadelerle tutmuyor. Paşa'yı arkadan ya da yandan gösteren bir sahne gerekirse onu kullan.
