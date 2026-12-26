@@ -355,11 +355,14 @@ static void setoption(const char *s) {
   else if (!strcmp(name, "timemanager")) opt_tm_new = !strcmp(val, "new");
   else if (!strcmp(name, "contempt")) opt_contempt = atoi(val);
   else if (!strcmp(name, "evalfile")) { // ağı dosyadan yükle (gizli katman boyu derlemeyle aynı olmalı); boş/<gomulu> = gömülü ağ
+    static char yuklu[1100]; // aynı dosya yeniden istenirse (fastchess her oyunda gönderir) okunmaz: her yükleme ~80 MB bellek bırakıyordu
     int n = 0, ext = *val && strcmp(val, "<gomulu>");
+    if (ext && !strcmp(yuklu, val)) { out("info string ag yuklendi: %s", val); return; }
+    yuklu[0] = 0;
     const uint8_t *m = ext ? map_file(val, &n) : uci_net;
     if (!ext) n = (int)uci_net_len;
     if (!m || !net_yukle(m, n)) { net_yukle(uci_net, (int)uci_net_len); out("info string EvalFile yuklenemedi, gomulu ag kullaniliyor: %s", val); }
-    else out("info string ag yuklendi: %s", ext ? val : "<gomulu>");
+    else { if (ext && strlen(val) < sizeof yuklu) strcpy(yuklu, val); out("info string ag yuklendi: %s", ext ? val : "<gomulu>"); }
   }
 #if AYAR
   else for (const Ayar *a = AYARLAR; a->ad; a++) {
