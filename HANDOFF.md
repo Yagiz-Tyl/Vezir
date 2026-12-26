@@ -1,6 +1,6 @@
 # Devir notu (6 Aralık 2026)
 
-> **26 Ara 2026: ağ tarafı gece çalışması.** Motor aynı hamlelerle bulutta yaklaşık %9–13 hızlı (Windows'ta ölçülmedi). Eğiticide yeni, varsayılan kapalı seçenekler: `R50`, `DENGE`, `SONUM`, `SIRALA`; eğitim hızı denemesi `tools/bullet-egitim/hiz-olc.ps1`. k25r ve ag-26 sonucuna göre sıradaki eğitim: `notlar/ag-gece-2026-12-26.md`.
+> **26 Ara 2026: ağ tarafı gece çalışması.** Motor aynı hamlelerle bulutta yaklaşık %8–13 hızlı, bulutta 2+0,02 maçta +31 ± 15 Elo (1000 oyun; Windows'ta denenmedi). Eğiticide yeni, varsayılan kapalı seçenekler: `R50`, `DENGE`, `SONUM`, `SIRALA`; eğitim hızı denemesi `tools/bullet-egitim/hiz-olc.ps1`. k25r ve ag-26 sonucuna göre sıradaki eğitim: `notlar/ag-gece-2026-12-26.md`.
 >
 > **25 Ara 2026: ağ paketi 26 HAZIR ve ONAYLI, 25 Aralık paketi bitince başlayacak.** Piyon çifti girdileri, vezirli çıkış kovası, kararı belli konumları azaltma ve yeni öğrenme hızı düzeni tek eğitimde (`NNUE_PP`, `NNUE_VK`, CVN7; varsayılan ağ değişmedi). Paket `tools/uci-kuyruk/ag-26`, gerekçe ve denetimler `notlar/ag-paketi-2026-12-25.md`.
 >
