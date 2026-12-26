@@ -875,12 +875,24 @@ static inline void erken_iste(const Pos *p, int m) {
   if (p->ep >= 0) k ^= Z_EP[p->ep & 7];
   tt_prefetch(k);
 }
-// s[i..n) içindeki en büyüğün (eşitse ilkinin) yeri. İki geçiş: en büyük değer dallanmasız (derleyici vektörler), sonra yeri
+// s[i..n) içindeki en büyüğün (eşitse ilkinin) yeri. İki geçiş: en büyük değer dallanmasız, sonra yeri
+// (yazmaçlı yol dizinin sonrasını okur: s en az n + 15 elemanlık olmalı; fazlası değeri etkilemez)
 static inline int en_buyuk(const int *s, int i, int n) {
+#if NN_VEC == 32
+  __m512i m = _mm512_set1_epi32(s[i]);
+  for (int j = i; j < n; j += 16) m = _mm512_mask_max_epi32(m, (__mmask16)(n - j >= 16 ? 0xFFFF : (1 << (n - j)) - 1), m, _mm512_loadu_si512((const void *)(s + j)));
+  m = _mm512_set1_epi32(_mm512_reduce_max_epi32(m));
+  for (;; i += 16) { unsigned k = _mm512_cmpeq_epi32_mask(m, _mm512_loadu_si512((const void *)(s + i))); if (k) return i + __builtin_ctz(k); }
+#else
   int b = s[i];
   for (int j = i + 1; j < n; j++) b = s[j] > b ? s[j] : b;
+#if NN_VEC == 16
+  const __m256i m = _mm256_set1_epi32(b);
+  for (;; i += 8) { unsigned k = (unsigned)_mm256_movemask_ps(_mm256_castsi256_ps(_mm256_cmpeq_epi32(m, _mm256_loadu_si256((const __m256i *)(s + i))))); if (k) return i + __builtin_ctz(k); }
+#endif
   while (s[i] != b) i++;
   return i;
+#endif
 }
 
 #if SIRA2
