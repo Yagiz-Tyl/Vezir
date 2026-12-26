@@ -171,6 +171,43 @@ fn seyrelt(e: &TrainingDataEntry, esik: u16, at: f32) -> bool {
     e.score.unsigned_abs() <= esik || (okuyucu::rastgele() >> 40) as f32 / (1u64 << 24) as f32 >= at
 }
 
+/// Taş sayısına göre istenen göreli sıklık: ucu 0, 8, 16, 24, 32 taşta olan doğru parçaları (taş sayısı orta oyunda yoğun, ince oyun sonu seyrek)
+fn istenen_siklik(tas: usize) -> f64 {
+    const UC: [f64; 5] = [0.0, 0.45, 1.0, 0.95, 0.75];
+    let (i, k) = (tas.min(31) / 8, (tas - tas.min(31) / 8 * 8) as f64 / 8.0);
+    UC[i] + (UC[i + 1] - UC[i]) * k
+}
+
+/// Taş sayısı dengesi (DENGE=0..1): verideki dağılımı istenen sıklığa yaklaştıran kabul olasılıkları. Toplam kabul oranı en az
+/// `kabul` kalacak kadar yaklaşır; hiçbir konum çoğaltılmaz, fazla görülenler atılır.
+fn denge_tablosu(dagilim: &[u64; 33], kabul: f64) -> [f32; 33] {
+    let top = dagilim.iter().sum::<u64>().max(1) as f64;
+    let oran = |c: f64, n: usize| if dagilim[n] == 0 { 1.0 } else { (c * istenen_siklik(n) * top / dagilim[n] as f64).min(1.0) };
+    let toplam = |c: f64| (0..33).map(|n| oran(c, n) * dagilim[n] as f64).sum::<f64>() / top;
+    let (mut a, mut b) = (0.0, 1e9);
+    for _ in 0..100 {
+        let o = (a + b) / 2.0;
+        if toplam(o) < kabul { a = o } else { b = o }
+    }
+    std::array::from_fn(|n| oran(b, n) as f32)
+}
+
+/// Dengenin ölçüsü: her dosyanın başından, süzgeçten geçen konumların taş sayısı
+fn tas_dagilimi(veri: &[String]) -> [u64; 33] {
+    let mut d = [0u64; 33];
+    for yol in veri {
+        let (mut r, mut n) = (okuyucu(yol), 0);
+        while r.has_next() && n < 2_000_000 {
+            let e = r.next();
+            n += 1;
+            if filtre(&e) {
+                d[(e.pos.occupied().count() as usize).min(32)] += 1;
+            }
+        }
+    }
+    d
+}
+
 /// Isınma-sabit-düşüş: ilk `isinma` superbatch'te doğrusal artış, `sabit` superbatch'in sonuna kadar `ust`, sonra kosinüsle `alt`a
 #[derive(Clone, Debug)]
 struct IsinmaSabitDusus {
@@ -302,21 +339,21 @@ const EN_COK_TEHDIT_PP: usize = 128;
 /// t ve k eğitiminde seçilebilen iyileştiriciler (IYILESTIRICI ortam değişkeni)
 trait Iyilestirici: OptimiserState<ExecutionContext> {
     const AD: &'static str;
-    /// ağırlıkları [-sinir, sinir] aralığında kırpan ayar (diğer alanlar varsayılan)
-    fn sinirli(sinir: f32) -> Self::Params;
+    /// ağırlıkları [-sinir, sinir] aralığında kırpan, `sonum` ağırlık sönümlü ayar (diğer alanlar varsayılan)
+    fn sinirli(sinir: f32, sonum: f32) -> Self::Params;
 }
 
 impl Iyilestirici for adam::AdamW<ExecutionContext> {
     const AD: &'static str = "adamw";
-    fn sinirli(sinir: f32) -> Self::Params {
-        AdamWParams { max_weight: sinir, min_weight: -sinir, ..Default::default() }
+    fn sinirli(sinir: f32, sonum: f32) -> Self::Params {
+        AdamWParams { decay: sonum, max_weight: sinir, min_weight: -sinir, ..Default::default() }
     }
 }
 
 impl Iyilestirici for ranger::Ranger<ExecutionContext> {
     const AD: &'static str = "ranger";
-    fn sinirli(sinir: f32) -> Self::Params {
-        ranger::RangerParams { max_weight: sinir, min_weight: -sinir, ..Default::default() }
+    fn sinirli(sinir: f32, sonum: f32) -> Self::Params {
+        ranger::RangerParams { decay: sonum, max_weight: sinir, min_weight: -sinir, ..Default::default() }
     }
 }
 
@@ -578,7 +615,20 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         })
     };
 
-    let suz = move |e: &TrainingDataEntry| filtre(e) && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at));
+    let kabul: f64 = sayi("DENGE", 1.0); // 1: kapalı; ör. 0.6: konumların %60'ı kalana dek taş sayısı dengelenir
+    let denge = (kabul < 1.0 && superbatch > 0 && dene_kayit == 0).then(|| {
+        let t = denge_tablosu(&tas_dagilimi(veri), kabul);
+        eprintln!("taş sayısı dengesi {kabul}, kabul olasılıkları (2..32): {:.2?}", &t[2..]);
+        t
+    });
+    let suz = move |e: &TrainingDataEntry| {
+        filtre(e)
+            && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at))
+            && denge.is_none_or(|t| {
+                let p = t[(e.pos.occupied().count() as usize).min(32)];
+                p >= 1.0 || ((okuyucu::rastgele() >> 40) as f32 / (1u64 << 24) as f32) < p
+            })
+    };
     let karma_mb: usize = sayi("KARMA_MB", 1024);
     let okuyucu = if r50 {
         if superbatch > 0 && dene_kayit == 0 {
@@ -614,11 +664,12 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     let mut egitici = Optimiser::<_, O>::new(tanim, agirliklar, cihaz.clone(), Default::default()).unwrap();
     // Sınırlar: AdamW kırpmayı kendi adımında, Ranger içteki RAdam adımında yapar (Lookahead sınır içindeki iki
     // ağırlığın ortalamasını alır, dışarı çıkamaz). Burada ayarlanmayanlar iki durumda da varsayılan ±1,98.
-    let siki = O::sinirli(0.99);
+    let sonum: f32 = sayi("SONUM", 0.01); // girdi katmanlarının ağırlık sönümü (bullet varsayılanı 0,01)
+    let siki = O::sinirli(0.99, sonum);
     egitici.set_params_for_weight("l0w", siki.clone());
     egitici.set_params_for_weight("l0f", siki);
     let i8_sinir = 127.0 / f32::from(QA);
-    egitici.set_params_for_weight("l0t", O::sinirli(i8_sinir));
+    egitici.set_params_for_weight("l0t", O::sinirli(i8_sinir, sonum));
 
     let carp = move |_: &_, w: Vec<f32>| w.into_iter().map(|x| x * olcek).collect::<Vec<f32>>();
     let mut bicim = vec![
@@ -1339,6 +1390,24 @@ mod testler {
             false
         });
         assert!(kac == 5000 / 256 && degisen);
+    }
+
+    #[test]
+    fn tas_dengesi() {
+        // açılışı fazla, oyun sonu az bir dağılım
+        let mut d = [0u64; 33];
+        (2..=32).for_each(|n| d[n] = 1000 + 400 * n as u64);
+        for kabul in [0.4, 0.6, 0.9] {
+            let t = denge_tablosu(&d, kabul);
+            assert!(t.iter().all(|&p| (0.0..=1.0).contains(&p)));
+            let (kalan, top) = (2..=32).fold((0.0, 0.0), |(a, b), n| (a + f64::from(t[n]) * d[n] as f64, b + d[n] as f64));
+            assert!((kalan / top - kabul).abs() < 1e-3, "{kabul}: {}", kalan / top);
+        }
+        assert!(istenen_siklik(0) == 0.0 && istenen_siklik(16) == 1.0 && istenen_siklik(32) == 0.75 && (istenen_siklik(12) - 0.725).abs() < 1e-9);
+        // kırpılmayan yerlerde sonuç tam istenen sıklıkta
+        let t = denge_tablosu(&d, 0.4);
+        let y = |n: usize| f64::from(t[n]) * d[n] as f64 / istenen_siklik(n);
+        assert!((y(20) / y(30) - 1.0).abs() < 1e-3);
     }
 
     #[test]
