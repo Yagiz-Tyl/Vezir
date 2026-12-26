@@ -7,6 +7,8 @@
 //   Aynı tür iki taş birbirine karşılıklı saldırır, çift tek girdidir: renkler farklıysa bakış açısının taşı saldıran
 //   yazılır; renkler aynıysa (piyon hariç, piyonlar tek yönlü korur) küçük kareden büyüğe.
 //   Girdi no = SLOT[saldıran][hedef] + KARE[satır][saldıran kare] + (boş tahtadaki saldırı kümesinde hedefin sırası).
+// Piyon çiftleri (NNUE_PP=1): aynı ya da komşu dosyadaki her iki piyon (renk ayrımıyla) bir girdi; numaralar tehditlerden
+//   sonra gelir. Piyon → piyon tehditleri bunların alt kümesi olduğundan o zaman yazılmaz.
 // Akümülatör ayrı tutulur (tacc): şah kovası değişince yenilenmez, yalnız ayna değişince baştan kurulur.
 // Tehditler gizli katmanın yalnız ilk HT nöronuna bağlanır (HT ≤ H; dar satır = daha az bellek trafiği).
 // Ağırlıklar int8 [tehdit][HT]; dosyanın sonunda durur ve kopyalanmadan yerinde okunur (süreçler arası paylaşılır).
@@ -24,6 +26,11 @@ typedef struct { int slot; uint8_t att, half, sw, pad; } ThPv;
 static ThPv TH_PV[2][16][16];    // [bakış][saldıran][hedef]; sw: 1 yer değiştir, 2 kare sırasına göre
 static uint8_t TH_VALID[16][16]; // gerçek taş kodlarıyla: 0 yok, 1 var, 2 karşılıklı çift (yalnız küçük kareden yazılır)
 static int th_dim = 0;
+#if NNUE_PP
+#define PP_SAYI 1488
+static int PP_NO[96][96];  // [piyon][piyon] → girdi no (simetrik; -1 yok); piyon = (rakip ? 48 : 0) + kare − 8
+static U64 PP_KOMSU[8];    // dosya → kendisi ve komşu dosyalar
+#endif
 
 static void th_init_behind(void);
 static void th_init(void) {
@@ -50,17 +57,26 @@ static void th_init(void) {
     if (at == KING || vt == KING) ok = 0;
     if (at == PAWN && (vt == BISHOP || vt == QUEEN)) ok = 0;
     if ((at == BISHOP || at == ROOK) && vt == QUEEN) ok = 0;
+    if (NNUE_PP && at == PAWN && vt == PAWN) ok = 0;
     if (at == vt && !same && a >= 6) ok = 0;            // renkler farklı çift: hep kendi taşımız saldıran
     if (at == vt && same && at != PAWN) row = a + 12;   // aynı renk çift: küçük kareden büyüğe
     TH_ROW[a][v] = (uint8_t)row;
     TH_SLOT[a][v] = ok ? off : -1;
     if (ok) off += cnt[row];
   }
+#if NNUE_PP
+  for (int f = 0; f < 8; f++) { PP_KOMSU[f] = 0; for (int s = 0; s < 64; s++) if (FILE_OF(s) >= f - 1 && FILE_OF(s) <= f + 1) PP_KOMSU[f] |= BIT(s); }
+  for (int u = 0; u < 96; u++) for (int v = u; v < 96; v++) {
+    int su = u % 48 + 8, sv = v % 48 + 8;
+    PP_NO[u][v] = PP_NO[v][u] = su != sv && (PP_KOMSU[FILE_OF(su)] & BIT(sv)) ? off++ : -1;
+  }
+#endif
   th_dim = off;
   for (int a = 0; a < 16; a++) for (int v = 0; v < 16; v++) {
     int at = a & 7, vt = v & 7, same = (a >> 3) == (v >> 3), ok = at >= PAWN && at <= QUEEN && vt >= PAWN && vt <= QUEEN;
     if (at == PAWN && (vt == BISHOP || vt == QUEEN)) ok = 0;
     if ((at == BISHOP || at == ROOK) && vt == QUEEN) ok = 0;
+    if (NNUE_PP && at == PAWN && vt == PAWN) ok = 0;
     TH_VALID[a][v] = (uint8_t)(!ok ? 0 : (at == vt && (at != PAWN || !same)) ? 2 : 1);
     for (int c = 0; c < 2 && ok; c++) {
       int ra = ((a >> 3) == c ? 0 : 6) + at - 1, rv = ((v >> 3) == c ? 0 : 6) + vt - 1, sw = 0;
@@ -82,7 +98,7 @@ static inline int th_index(int persp, int kxor, int a, int as, int v, int vs) {
   U64 below = (BIT(vs) - 1) & ~(((BIT(as) << 1) - 1) & (0 - (U64)e->half));
   return e->slot + TH_OFF[e->half][e->att][as] + popcnt(TH_ATT[e->att][as] & below);
 }
-#define TH_MAX 256
+#define TH_MAX (NNUE_PP ? 384 : 256)
 typedef struct { int n, ix[2][TH_MAX]; } ThList; // iki bakış açısının girdi numaraları
 // Karşılıklı çiftin öbür yarısıysa n artmaz
 static inline void th_push(ThList *l, const int *kx, int a, int as, int v, int vs) {
@@ -102,13 +118,45 @@ static inline U64 th_attacks(int pc, int s, U64 occ) {
     default: return 0;
   }
 }
-// Konumdaki tüm tehditler
+#if NNUE_PP
+#define PP_PIYON(c, s, kx, persp) (((c) != (persp)) * 48 + ((s) ^ (kx)[persp]) - 8)
+// (c, s) piyonunun ak (beyaz) ve kara (siyah) kümelerindeki piyonlarla çiftleri
+static inline void pp_push(ThList *l, const int *kx, int c, int s, U64 ak, U64 kara) {
+  const int *sat0 = PP_NO[PP_PIYON(c, s, kx, 0)], *sat1 = PP_NO[PP_PIYON(c, s, kx, 1)];
+  const U64 kom = PP_KOMSU[FILE_OF(s)] & ~BIT(s);
+  for (int r = 0; r < 2; r++) for (U64 b = (r ? kara : ak) & kom; b; b &= b - 1) {
+    int v = lsb(b);
+    l->ix[0][l->n] = sat0[PP_PIYON(r, v, kx, 0)];
+    l->ix[1][l->n++] = sat1[PP_PIYON(r, v, kx, 1)];
+  }
+}
+#define PP_AK(p) ((p)->bb[PC(PAWN, WHITE)])
+#define PP_KARA(p) ((p)->bb[PC(PAWN, BLACK)])
+static void pp_all(const Pos *p, ThList *l, const int *kx) {
+  U64 k[2] = { PP_AK(p), PP_KARA(p) };
+  for (int c = 0; c < 2; c++) while (k[c]) { int s = lsb(k[c]); k[c] &= k[c] - 1; pp_push(l, kx, c, s, k[0], k[1]); }
+}
+// Yalnız kalkan ve konan piyonların çiftleri değişir; işlenen piyon kümeden düşer, çift iki kez yazılmaz
+static void pp_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *kx, ThList *add, ThList *sub) {
+  U64 k[2] = { PP_AK(p), PP_KARA(p) }, y[2] = { PP_AK(q), PP_KARA(q) };
+  for (int i = 0; i < d->n_sub; i++) if ((d->sub_pc[i] & 7) == PAWN) {
+    int c = d->sub_pc[i] >> 3; k[c] &= ~BIT(d->sub_sq[i]); pp_push(sub, kx, c, d->sub_sq[i], k[0], k[1]);
+  }
+  for (int i = 0; i < d->n_add; i++) if ((d->add_pc[i] & 7) == PAWN) {
+    int c = d->add_pc[i] >> 3; y[c] &= ~BIT(d->add_sq[i]); pp_push(add, kx, c, d->add_sq[i], y[0], y[1]);
+  }
+}
+#endif
+// Konumdaki tüm tehditler (ve piyon çiftleri)
 static void th_all(const Pos *p, ThList *l, const int *kx) {
   U64 tgt = p->all & ~(p->bb[PC(KING, 0)] | p->bb[PC(KING, 1)]);
   for (U64 b = tgt; b; b &= b - 1) {
     int s = lsb(b), pc = p->board[s];
     for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(l, kx, pc, s, p->board[v], v); }
   }
+#if NNUE_PP
+  pp_all(p, l, kx);
+#endif
 }
 // p → q hamlesinin tehdit farkı (d: taş farkı). Hamle, taşları sırayla kaldırıp koyarak izlenir; her karede tek bir
 // "ilk engeller" kümesi (kale + fil ışınları) hem o kareye saldıran uzun menzillileri, hem o karedeki taşın hedeflerini,
@@ -242,6 +290,9 @@ static void th_prepare(ThWork *w, const Pos *q, const Pos *p, const NnueDelta *d
   }
   w->add.n = w->sub.n = 0;
   th_delta(p, q, d, kx, &w->add, &w->sub);
+#if NNUE_PP
+  pp_delta(p, q, d, kx, &w->add, &w->sub);
+#endif
 #ifdef TH_STATS
   th_s_build++; th_s_add += w->add.n; th_s_sub += w->sub.n;
 #endif

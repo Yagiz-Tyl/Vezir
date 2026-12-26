@@ -1,6 +1,7 @@
 // Tehdit girdilerinin eğiticiyle aynı numaralandığını denetlemek için: stdin'den FEN okur, her bakış açısının (önce
 // sıradaki taraf) sıralı girdi listesini yazar. Aynı çıktı: vezir-egit tehdit <fen_dosyasi>
 //   gcc -O2 -mavx2 -DNNUE_H=128 -DNNUE_THR=53564 -DNNUE_BUCKETS=10 -DNNUE_HM=1 cengine/tehdit-test.c -o tehdit-test -lm
+// Piyon çiftleriyle: -DNNUE_PP=1 -DNNUE_THR=54800 (karşısı PP=1); vezirli çıkış kovasıyla: -DNNUE_VK=1 -DNNUE_OUT=32 (karşısı VK=1)
 #include <stdio.h>
 #include <stdlib.h>
 #include "engine.c"
@@ -18,8 +19,12 @@ int main(void) {
       int *ix = l.ix[p.side ^ k];
       qsort(ix, (size_t)l.n, sizeof *ix, cmp);
       for (int i = 0; i < l.n; i++) printf("%d ", ix[i]);
-      printf(k ? "\n" : "| ");
+      if (!k) printf("| ");
     }
+#if NNUE_VK
+    printf("| %d", nn_out_bucket(NN_TASLAR(&p)));
+#endif
+    puts("");
   }
   return 0;
 }

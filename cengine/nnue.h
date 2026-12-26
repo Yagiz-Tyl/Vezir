@@ -9,6 +9,9 @@
 // "CVN5": CVN4 başlığı + int32 tehdit girdisi sayısı + int32 HT; gövde CVN4 gibi, en sonda int8 WT[tehdit][HT]. Tehdit girdileri
 //   (hangi taş neye saldırıyor) tehdit.h'de; ayrı akümülatörde (Pos.tacc) tutulur, değerlendirmede ilk HT nörona eklenir.
 // "CVN6": CVN5 başlığı + çok katmanlı çıkış (aktivasyon 2); ayrıntı katman.h'de.
+// "CVN7": CVN6 başlığı (aktivasyon 1 ise K1 = K2 = 0) + int32 özellikler, toplam 128 bayt; gövde aktivasyona göre CVN5 ya da CVN6.
+//   Özellik 1 = piyon çiftleri (NNUE_PP, tehdit.h; tehdit sayısı ikisinin toplamı), 2 = çıkış kovasında vezir bilgisi
+//   (NNUE_VK): kova = taş kovası * 4 + sıradaki tarafın veziri var * 2 + rakibin veziri var.
 #ifndef NNUE_H
 #define NNUE_H 256
 #endif
@@ -29,6 +32,18 @@
 #endif
 #ifndef NNUE_HT
 #define NNUE_HT NNUE_H   // tehditlerin bağlandığı nöron sayısı (gizli katmanın başından; ≤ NNUE_H)
+#endif
+#ifndef NNUE_PP
+#define NNUE_PP 0        // 1: piyon çifti girdileri (tehdit satırlarının sonunda); piyon-piyon tehditleri yazılmaz
+#endif
+#ifndef NNUE_VK
+#define NNUE_VK 0        // 1: çıkış kovası vezirlere de bakar (NNUE_OUT = 4 × taş kovası)
+#endif
+#if NNUE_PP && !NNUE_THR
+#error "NNUE_PP tehdit girdileri ister"
+#endif
+#if NNUE_VK && NNUE_OUT % 4
+#error "NNUE_VK: NNUE_OUT 4'ün katı olmalı"
 #endif
 #define NNUE_IN (768 * NNUE_BUCKETS)
 #define NNUE_QA 255
@@ -66,8 +81,18 @@ static const int8_t *nn_wt = 0; // tehdit ağırlıkları: ağ arabelleğinin i�
 #define NN_TPAR
 #define NN_SUM(k, i) (acc[k][i])
 #endif
+// Değerlendirmeye verilen taş bilgisi: taş sayısı, NNUE_VK'de ayrıca bit 8 rakibin, bit 9 sıradaki tarafın veziri var
+#if NNUE_VK
+#define NN_TASLAR(p) (popcnt((p)->all) | (((p)->bb[PC(QUEEN, (p)->side ^ 1)] != 0) << 8) | (((p)->bb[PC(QUEEN, (p)->side)] != 0) << 9))
+#else
+#define NN_TASLAR(p) popcnt((p)->all)
+#endif
 static inline int nn_out_bucket(int npieces) {
-#if NNUE_OUT == 1
+#if NNUE_VK
+  enum { TK = NNUE_OUT / 4 };
+  int b = ((npieces & 255) - 2) / ((32 + TK - 1) / TK);
+  return (b < 0 ? 0 : b >= TK ? TK - 1 : b) * 4 + (npieces >> 8);
+#elif NNUE_OUT == 1
   (void)npieces; return 0;
 #else
   int b = (npieces - 2) / ((32 + NNUE_OUT - 1) / NNUE_OUT);
@@ -284,7 +309,7 @@ static int nnue_eval_acc(i16 acc[2][NNUE_H] NN_TPAR, int side, int npieces) {
 // Ağı bayt dizisinden yükler; başarıda 1. "CVN1": int32 H (kova 1, ayna yok); "CVN2": int32 H, int32 kova, int32 ayna;
 // "CVN3": CVN2 + int32 çıkış kovası + int32 aktivasyon; "CVN4": CVN3 + uint8 şah kovası haritası[32]; "CVN5": CVN4 + int32 tehdit sayısı + int32 HT. Derlemedeki NNUE_* ayarlarıyla uyuşmayan ağ reddedilir.
 static int nnue_load(const uint8_t *buf, int len) {
-  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '6') return 0;
+  if (len < 8 || buf[0] != 'C' || buf[1] != 'V' || buf[2] != 'N' || buf[3] < '1' || buf[3] > '7') return 0;
   int ver = buf[3] - '0';
 #define RD32(o) (int32_t)(buf[o] | (buf[(o) + 1] << 8) | (buf[(o) + 2] << 16) | ((uint32_t)buf[(o) + 3] << 24))
   int h = RD32(4);
@@ -294,11 +319,12 @@ static int nnue_load(const uint8_t *buf, int len) {
   if (ver >= 4) off = 56;
   int thr = 0;
   if (ver >= 5) { if (len < 64) return 0; thr = RD32(56); if (RD32(60) != NNUE_HT) return 0; off = 64; }
+  if (ver >= 6) { if (len < 128) return 0; off = 128; }
+  if ((ver == 7 ? RD32(72) : 0) != (NNUE_PP | NNUE_VK << 1)) return 0;
 #if NNUE_ACT == 2
-  if (ver != 6 || len < 128 || RD32(64) != NNUE_K1 || RD32(68) != NNUE_K2) return 0;
-  off = 128;
+  if (ver < 6 || RD32(64) != NNUE_K1 || RD32(68) != NNUE_K2) return 0;
 #else
-  if (ver >= 6) return 0;
+  if (ver == 6) return 0;
 #endif
 #undef RD32
 #if NNUE_ACT == 2
