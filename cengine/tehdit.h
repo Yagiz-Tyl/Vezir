@@ -237,19 +237,31 @@ static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *
 }
 
 // dst = src + Σ eklenen − Σ çıkan (int8 satırlar), tek geçişte
+// Karışık düzende (nnue.h, th_karistir) S += w ve O += w >> 8 yeter: alt yarı = S − 256·O − 128·(satır sayısı), üst yarı = O.
+#if TH_KARISIK
+#if NN_VEC == 32
+#define NN_SRA8(v) _mm512_srai_epi16((v), 8)
+#define NN_SLL8(v) _mm512_slli_epi16((v), 8)
+#define NN_SET16(x) _mm512_set1_epi16(x)
+#else
+#define NN_SRA8(v) _mm256_srai_epi16((v), 8)
+#define NN_SLL8(v) _mm256_slli_epi16((v), 8)
+#define NN_SET16(x) _mm256_set1_epi16(x)
+#endif
+#endif
 static void th_apply(i16 *restrict dst, const i16 *src, const int *ia, int na, const int *is, int ns) {
-#if NN_VEC && NNUE_HT % (8 * NN_VEC) == 0
-  enum { V = NN_VEC, B = 8 * NN_VEC };
+#if TH_KARISIK
+  enum { V = NN_VEC, C = NN_VEC == 32 ? 8 : 4, B = 2 * V * C }; // C çift yazmaç birden (AVX2'de 16 yazmaca sığsın)
+  const nnv sapma = NN_SET16((short)(128 * (na - ns)));
   for (int b = 0; b < NNUE_HT; b += B) {
-    nnv r0 = NN_LD(src + b), r1 = NN_LD(src + b + V), r2 = NN_LD(src + b + 2 * V), r3 = NN_LD(src + b + 3 * V),
-        r4 = NN_LD(src + b + 4 * V), r5 = NN_LD(src + b + 5 * V), r6 = NN_LD(src + b + 6 * V), r7 = NN_LD(src + b + 7 * V);
-#define TH_ROWOP(op) do { r0 = op(r0, NN_LD8(w)); r1 = op(r1, NN_LD8(w + V)); r2 = op(r2, NN_LD8(w + 2 * V)); r3 = op(r3, NN_LD8(w + 3 * V)); \
-      r4 = op(r4, NN_LD8(w + 4 * V)); r5 = op(r5, NN_LD8(w + 5 * V)); r6 = op(r6, NN_LD8(w + 6 * V)); r7 = op(r7, NN_LD8(w + 7 * V)); } while (0)
-    for (int i = 0; i < na; i++) { const int8_t *w = nn_wt + (unsigned long)ia[i] * NNUE_HT + b; TH_ROWOP(NN_ADD16); }
-    for (int i = 0; i < ns; i++) { const int8_t *w = nn_wt + (unsigned long)is[i] * NNUE_HT + b; TH_ROWOP(NN_SUB16); }
-#undef TH_ROWOP
-    NN_ST(dst + b, r0); NN_ST(dst + b + V, r1); NN_ST(dst + b + 2 * V, r2); NN_ST(dst + b + 3 * V, r3);
-    NN_ST(dst + b + 4 * V, r4); NN_ST(dst + b + 5 * V, r5); NN_ST(dst + b + 6 * V, r6); NN_ST(dst + b + 7 * V, r7);
+    nnv s[C], o[C];
+    for (int k = 0; k < C; k++) { s[k] = NN_LD(src + b + 2 * V * k); o[k] = NN_ZERO; }
+    for (int i = 0; i < na; i++) { const int8_t *w = nn_wt + (unsigned long)ia[i] * NNUE_HT + b; for (int k = 0; k < C; k++) { nnv x = NN_LD(w + 2 * V * k); s[k] = NN_ADD16(s[k], x); o[k] = NN_ADD16(o[k], NN_SRA8(x)); } }
+    for (int i = 0; i < ns; i++) { const int8_t *w = nn_wt + (unsigned long)is[i] * NNUE_HT + b; for (int k = 0; k < C; k++) { nnv x = NN_LD(w + 2 * V * k); s[k] = NN_SUB16(s[k], x); o[k] = NN_SUB16(o[k], NN_SRA8(x)); } }
+    for (int k = 0; k < C; k++) {
+      NN_ST(dst + b + 2 * V * k, NN_SUB16(NN_SUB16(s[k], NN_SLL8(o[k])), sapma));
+      NN_ST(dst + b + 2 * V * k + V, NN_ADD16(NN_LD(src + b + 2 * V * k + V), o[k]));
+    }
   }
 #else
   if (dst != src) MEMCPY(dst, src, NNUE_HT * sizeof(i16));

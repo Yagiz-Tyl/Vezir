@@ -71,6 +71,7 @@ static int32_t NN_B2[NNUE_OUT];
 #if NNUE_THR
 static int nn_wt_bosluk = 0; // bs_ag tehdit ağırlıklarını önbellek satırına hizalarken araya koyduğu bayt sayısı
 static const int8_t *nn_wt = 0; // tehdit ağırlıkları: ağ arabelleğinin içinde, kopyalanmaz (arabellek yaşamalı)
+static int nn_wt_karisik = 0;   // bs_ag ağırlıkları TH_KARISIK düzeninde yerleştirdi
 #define NN_THR_BYTES ((unsigned long)NNUE_THR * NNUE_HT)
 #define NN_TACC(p) , (p)->tacc.v
 #define NN_TPAR , i16 tacc[2][NNUE_HT]
@@ -191,6 +192,18 @@ static inline void acc_sub(i16 *a, int f) {
 #else
 static inline void acc_add(i16 *a, int f) { const i16 *w = NN_W1 + f * NNUE_H; for (int i = 0; i < NNUE_H; i++) a[i] += w[i]; }
 static inline void acc_sub(i16 *a, int f) { const i16 *w = NN_W1 + f * NNUE_H; for (int i = 0; i < NNUE_H; i++) a[i] -= w[i]; }
+#endif
+
+// Yazmaçlı yolda tehdit ağırlıkları yüklenirken bir kez karıştırılır (th_apply genişletme karıştırması yapmasın diye): her 2V
+// baytlık parçada j. int16'nın alt baytı w[j] ^ 0x80, üst baytı w[j + V]. Akümülatör sırası değişmez.
+#if NNUE_THR && NN_VEC && NNUE_HT % (8 * NN_VEC) == 0
+#define TH_KARISIK 1
+#include <stdlib.h>
+static void th_karistir(uint8_t *restrict o, const uint8_t *restrict w, unsigned long n) {
+  for (unsigned long b = 0; b < n; b += 2 * NN_VEC) for (int j = 0; j < NN_VEC; j++) { o[b + 2 * j] = w[b + j] ^ 0x80; o[b + 2 * j + 1] = w[b + j + NN_VEC]; }
+}
+#else
+#define TH_KARISIK 0
 #endif
 
 static void nnue_refresh_persp(i16 *a, const uint8_t *board, int persp, int kc) {
@@ -356,6 +369,15 @@ static int nnue_load(const uint8_t *buf, int len) {
   for (int k = 0; k < NNUE_OUT; k++, q += 4) NN_B2[k] = (int32_t)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24));
 #endif
 #if NNUE_THR
+#if TH_KARISIK
+  static uint8_t *kopya = 0; // ağ olduğu yerde okunuyorsa karışık düzen için ayrı kopya
+  free(kopya); kopya = 0;
+  if (!nn_wt_karisik) {
+    if (!(kopya = malloc(NN_THR_BYTES + 64))) return 0;
+    uint8_t *h = (uint8_t *)(((uintptr_t)kopya + 63) & ~(uintptr_t)63);
+    th_karistir(h, q, NN_THR_BYTES); nn_wt = (const int8_t *)h;
+  } else
+#endif
   nn_wt = (const int8_t *)q + nn_wt_bosluk;
 #endif
   nnue_on = 1;
