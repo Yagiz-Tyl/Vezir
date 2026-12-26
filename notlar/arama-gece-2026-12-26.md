@@ -49,3 +49,7 @@ Yeni arama + eski ağ (t1024-bt4), tek iş parçacığı, 8+0,08, dengesiz açı
 ## Paket hakkında
 - `h` (yalnız hızlı) 9216070'ten derlenir ve y-1 ile birebir aynı düğümü verir; k25r ile de doğrulandı (11.356). Betik bunu Windows'ta başta denetler.
 - Dört ağ biçimi için de exe var (t, k, tq, kq), yani ag-26'nın sonucu ne olursa olsun yeniden derleme gerekmez. tq/kq profilleri `t` ve `k25r` ağlarının CVN7'ye birebir çevrilmiş kopyasıyla alındı.
+
+## Düğüm sayısı (main'e alırken)
+
+Dalın varsayılan düğümü main'den farklı: `uci-dene.sh` bugünkü ağla 411.705 (main 410.489), k25r ile 326.760 (main 337.280). Neden: 059726e'de bazı ağırlıkların 1/64 ve 1/1024 paylarına çevrilirken yuvarlanması; güç etkisi beklenmiyor. Dal main'e alınınca beklenen sayı yenisidir. arama-26 paketi sabit sayı kullanmaz: `y-1` ile `h`'yi birbiriyle karşılaştırır, `h` yuvarlamadan önceki 9216070'ten derlenir.
