@@ -269,7 +269,7 @@ static const uint8_t *map_file(const char *path, int *len) {
 }
 
 #if BUYUK_SAYFA
-static int bs_tt, bs_td, bs_net; // büyük sayfa alınabildi mi (tablo, arama tabloları, ağ)
+static int bs_tt, bs_td, bs_net, bs_ortak; // büyük sayfa alınabildi mi (tablo, arama tabloları, ağ)
 #endif
 // Ağı (varsa büyük sayfalı belleğe alarak) yükler
 static int net_yukle(const uint8_t *buf, int len) {
@@ -338,6 +338,9 @@ int main(void) {
   tt = bs_ayir(sizeof(TTE) * TT_SIZE, &bs_tt);
   td_all = bs_ayir(sizeof(ThreadData) * SMP_TD_MAX, &bs_td);
   td = &td_all[0];
+#if ORTAK_SAYFA
+  ortak = bs_ayir(sizeof(OrtakTab), &bs_ortak);
+#endif
 #endif
   cv_init();
   if (!net_yukle(uci_net, (int)uci_net_len) && !yandaki_ag()) { out("info string NNUE agi yuklenemedi, el yapimi degerlendirme kullaniliyor"); }
