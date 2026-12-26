@@ -30,7 +30,23 @@ jobs:
           $env:RUSTFLAGS = "-C target-cpu=x86-64-v3"
           cargo build --release --features cuda
           New-Item -ItemType Directory -Force paket | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item target\release\vezir-egit.exe paket\
+          # Hiz denemesi (hiz-olc.ps1) icin ayni egitici bullet'in yeni surumuyle ve satir dilimli geri yayilim dalinin
+          # commit'iyle. Bunlar derlenemezse asil paket yine cikar.
+          $ErrorActionPreference = 'Continue'
+          $yeniRev = 'ba82af5be80205abb930a9f94a7024d7ecd3ea6a'; $dalRev = 'f62220e9ff2e579fdbbe8757f6c4a35dfc6b3163'
+          New-Item -ItemType Directory -Force satirca-bullet | Out-Null
+          (Get-Content yeni-bullet\Cargo.toml -Raw).Replace($yeniRev, $dalRev) | Set-Content satirca-bullet\Cargo.toml
+          Copy-Item yeni-bullet\Cargo.lock satirca-bullet\
+          foreach ($x in @('yeni', 'satirca')) {
+            Push-Location "$x-bullet"
+            cargo build --release --features cuda
+            if ($LASTEXITCODE -eq 0) { Copy-Item target\release\vezir-egit-yeni.exe "..\paket\vezir-egit-$x.exe" } else { echo "UYARI: vezir-egit-$x.exe derlenemedi" }
+            Pop-Location
+          }
+          $global:LASTEXITCODE = 0
+          Copy-Item hiz-olc.ps1 paket\
           Copy-Item cuda-dll-indir.ps1 paket\
           Copy-Item dene-karsilastir.ps1 paket\
           Get-ChildItem paket

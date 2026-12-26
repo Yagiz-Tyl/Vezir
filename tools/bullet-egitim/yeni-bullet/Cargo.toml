@@ -1,0 +1,26 @@
+# Aynı eğitici, bullet'in 23 Aralık 2026 sürümüyle (adımlar GPU'da sıraya konur #582, geri yayılım CUDA graph #583).
+# Hız karşılaştırması için (hiz-olc.ps1); varsayılan eğitici bir üst klasördeki. BULLET_CUDA_GRAPH=0 graph'ı kapatır.
+[package]
+name = "vezir-egit-yeni"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "vezir-egit-yeni"
+path = "../src/main.rs"
+
+[dependencies]
+bullet_lib = { git = "https://github.com/jw1912/bullet", rev = "ba82af5be80205abb930a9f94a7024d7ecd3ea6a", package = "bullet_lib" }
+bullet_trainer = { git = "https://github.com/jw1912/bullet", rev = "ba82af5be80205abb930a9f94a7024d7ecd3ea6a", package = "bullet-trainer" }
+bullet_compiler = { git = "https://github.com/jw1912/bullet", rev = "ba82af5be80205abb930a9f94a7024d7ecd3ea6a", package = "bullet-compiler" }
+sfbinpack = "0.6.4"
+oorandom = "11"
+
+[features]
+default = ["yeni-bullet"]
+yeni-bullet = []
+cuda = ["bullet_lib/cuda"]
+
+[profile.release]
+opt-level = 3

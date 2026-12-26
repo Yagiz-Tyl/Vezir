@@ -9,9 +9,14 @@ bullet_lib = { git = "https://github.com/jw1912/bullet", rev = "d8a6bee2654fa47c
 bullet_trainer = { git = "https://github.com/jw1912/bullet", rev = "d8a6bee2654fa47c2ac826a5562d72287d703016", package = "bullet-trainer" }
 bullet_compiler = { git = "https://github.com/jw1912/bullet", rev = "d8a6bee2654fa47c2ac826a5562d72287d703016", package = "bullet-compiler" }
 sfbinpack = "0.6.4"
+oorandom = "11"
 
 [features]
 cuda = ["bullet_lib/cuda"]
+
+# yeni-bullet/Cargo.toml aynı kaynağı bullet'in daha yeni sürümüyle derler
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("yeni-bullet"))'] }
 
 [profile.release]
 opt-level = 3

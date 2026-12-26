@@ -25,10 +25,15 @@
 //!       Bir superbatch = 6104 × 16384 ≈ 100 M konum (PARTI ile superbatch başına yığın sayısı değişir; deneme için).
 //!       DENE=<fen_dosyasi> (yalnız c ve t): eğitim bitince her FEN için eğiticinin kendi değerlendirmesini yazar
 //!       (motor santipiyonu ölçeğinde, ham çıktı × 154); motorun aynı ağla verdiği değerle karşılaştırmak için.
+//!       YIGIN: yığın (batch) boyu, varsayılan 16384 (yalnız t ve k; PARTI verilmezse superbatch yine ~100 M konum olur).
+//!       KARMA_MB: karıştırma tamponu, varsayılan 1024 (yalnız t ve k).
+//!       SIRALA=1: her yığının içini şah kovası + piyon yapısına göre sıralar (yalnız t ve k; içerik aynı, GPU önbelleği için).
+//!       CPU_OLC=1: eğitim yerine yalnız veri hattının (GPU'suz) konum/sn hızı ölçülür. KAYITSIZ=1: hiçbir dosya yazılmaz (hiz-olc.ps1).
 //!       t ve k'de superbatch 0 verilirse eğitim yapılmaz: rastgele başlangıç ağı yazılır (uzun eğitimden önce uyum denetimi).
 //!       DENE_KAYIT=N ile eğitim yapılmaz: checkpoints/<ad>-N yüklenir, DENE değerleri yazılır, <ad>-N.nnue üretilir
 //!       (motorun UCI "eval" komutuyla karşılaştırma: tools/bullet-egitim/dene-karsilastir.ps1).
 //!   vezir-egit ornek <veri.binpack> <adet> [atla]   → "FEN;puan;sonuç" satırları (filtreden geçenler, sıradaki taraf açısından)
+//!   vezir-egit cpuolc <veri.binpack> [en_cok]       → veri hattının aşama aşama hızı (tek iş parçacığı)
 //!   vezir-egit say <veri.binpack> [en_cok]          → toplam ve filtreden geçen konum sayısı
 //!   vezir-egit tehdit <fen_dosyasi>                 → her FEN için tehdit girdi numaraları (motorla karşılaştırmak için)
 //!   vezir-egit cevir <a|b|c|t> <kayit_dizini> <cikis.nnue>  → bir kontrol noktasını motorun ağ dosyasına çevirir
@@ -70,7 +75,7 @@ use bullet_lib::{
     value::{
         ValueTrainerBuilder,
         save::save_to_checkpoint,
-        loader::sfbinpack::{MoveType, PieceType, SfBinpackLoader, TrainingDataEntry},
+        loader::sfbinpack::{Color, MoveType, PieceType, SfBinpackLoader, TrainingDataEntry},
     },
 };
 use bullet_trainer::{
@@ -345,6 +350,127 @@ fn kayit_denetle<O: Iyilestirici>(kayit_dizini: &str) {
     }
 }
 
+/// SIRALA=1: her yığını, yakın girdileri kullanan konumlar yan yana gelecek biçimde sıralar. Yığının içeriği aynıdır (gradyan
+/// toplamı sıraya bağlı değil); amaç GPU önbelleğinin (3060'ta 3 MB L2) girdi satırlarını yeniden kullanabilmesi.
+/// `yigin` 0 ise dokunmaz.
+#[derive(Clone)]
+struct Sirali<R> {
+    ic: R,
+    yigin: usize,
+    duzen: [usize; 32],
+}
+
+/// Şah kovaları ve aynalar, sonra piyon yapısı (4 + 1 + 1 + 4 + 48 bit; piyonlar sıradaki tarafın gözünden, renk ayrımsız)
+fn sira_anahtari(pos: &ChessBoard, duzen: &[usize; 32]) -> u64 {
+    let sah = |k: u8| {
+        let (r, f) = (usize::from(k / 8), usize::from(k % 8));
+        (duzen[r * 4 + if f > 3 { 7 - f } else { f }] as u64, u64::from(f > 3))
+    };
+    let ((kb, ab), (ko, ao)) = (sah(pos.our_ksq()), sah(pos.opp_ksq()));
+    let piyon = pos.into_iter().filter(|(p, _)| p & 7 == 0).fold(0u64, |a, (_, k)| a | 1 << k);
+    // kova sayısı en çok 32
+    kb << 59 | ab << 58 | ao << 57 | ko << 52 | (piyon >> 8 & 0xffff_ffff_ffff) << 4
+}
+
+fn sirala(yigin: &[ChessBoard], duzen: &[usize; 32], sira: &mut Vec<(u64, u32)>, cikti: &mut Vec<ChessBoard>) {
+    sira.clear();
+    sira.extend(yigin.iter().enumerate().map(|(i, p)| (sira_anahtari(p, duzen), i as u32)));
+    sira.sort_unstable();
+    cikti.clear();
+    cikti.extend(sira.iter().map(|&(_, i)| yigin[i as usize]));
+}
+
+impl<R: DataReader<ChessBoard>> DataReader<ChessBoard> for Sirali<R> {
+    fn read_chunks<F: FnMut(&[ChessBoard]) -> bool>(&self, atla: usize, mut f: F) {
+        if self.yigin == 0 {
+            return self.ic.read_chunks(atla, f);
+        }
+        // yığın sınırları ReadMapLoader'ınkiyle aynı: parçaların arası da kesintisiz bölünür
+        let (mut artan, mut sira, mut cikti) = (Vec::<ChessBoard>::new(), Vec::new(), Vec::new());
+        self.ic.read_chunks(atla, |mut parca| {
+            if !artan.is_empty() {
+                let n = (self.yigin - artan.len()).min(parca.len());
+                artan.extend_from_slice(&parca[..n]);
+                parca = &parca[n..];
+                if artan.len() < self.yigin {
+                    return false;
+                }
+                sirala(&artan, &self.duzen, &mut sira, &mut cikti);
+                artan.clear();
+                if f(&cikti) {
+                    return true;
+                }
+            }
+            let yiginlar = parca.chunks_exact(self.yigin);
+            artan.extend_from_slice(yiginlar.remainder());
+            for y in yiginlar {
+                sirala(y, &self.duzen, &mut sira, &mut cikti);
+                if f(&cikti) {
+                    return true;
+                }
+            }
+            false
+        });
+    }
+}
+
+/// Bir konumu t ve k eğitiminin girdi dizilerine yazar (dizilerin sonu -1; kalanı tanımsız)
+struct Esleyen {
+    taslar: ChessBucketsMirrored,
+    tehditler: Arc<tehdit::Tehditler>,
+    en_cok: usize,
+    vk: bool,
+    ters_olcek: f32,
+    wdl_orani: f32,
+}
+
+impl Esleyen {
+    fn esle(&self, pos: &ChessBoard, girdi: [&mut [i32]; 5], hedef: &mut [f32]) {
+        #[cfg(target_arch = "x86_64")]
+        if is_x86_feature_detected!("popcnt") && is_x86_feature_detected!("bmi1") && is_x86_feature_detected!("lzcnt") {
+            // Güvenli: komutlar yukarıda denetlendi
+            return unsafe { self.esle_bmi(pos, girdi, hedef) };
+        }
+        self.esle_ic(pos, girdi, hedef);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "popcnt,bmi1,lzcnt")]
+    fn esle_bmi(&self, pos: &ChessBoard, girdi: [&mut [i32]; 5], hedef: &mut [f32]) {
+        self.esle_ic(pos, girdi, hedef);
+    }
+
+    #[inline(always)]
+    fn esle_ic(&self, pos: &ChessBoard, [stm, ntm, stm_t, ntm_t, kova]: [&mut [i32]; 5], hedef: &mut [f32]) {
+        let mut n = 0;
+        self.taslar.map_features(pos, |a, b| {
+            stm[n] = a as i32;
+            ntm[n] = b as i32;
+            n += 1;
+        });
+        if n < stm.len() {
+            stm[n] = -1;
+            ntm[n] = -1;
+        }
+        let mut n = 0;
+        self.tehditler.gez(pos, |a, b| {
+            if n < self.en_cok {
+                stm_t[n] = a as i32;
+                ntm_t[n] = b as i32;
+                n += 1;
+            }
+        });
+        if n < self.en_cok {
+            stm_t[n] = -1;
+            ntm_t[n] = -1;
+        }
+        kova[0] = cikis_kovasi(pos, self.vk);
+        let puan = 1.0 / (1.0 + (-self.ters_olcek * f32::from(pos.score)).exp());
+        let sonuc = f32::from(pos.result) / 2.0;
+        hedef[0] = self.wdl_orani * sonuc + (1.0 - self.wdl_orani) * puan;
+    }
+}
+
 /// c mimarisi + tehdit girdileri. Tehditler ayrı bir seyrek girdi: ağırlıkları int8'e sığsın diye ±127/255 ile kırpılır.
 /// katmanli: k mimarisi (çok katmanlı çıkış); girdiler, veri ve eğitim düzeni t ile aynı.
 fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], katmanli: bool) {
@@ -446,37 +572,39 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
     });
 
     let esleyici = {
-        let tehditler = tehditler.clone();
-        let ters_olcek = 1.0 / eval_scale;
+        let esleyen = Esleyen { taslar, tehditler: tehditler.clone(), en_cok, vk, ters_olcek: 1.0 / eval_scale, wdl_orani };
         ModelInputsMapper::build(&girdiler, move |pos: &ChessBoard, _, (((((stm, ntm), stm_t), ntm_t), kova), hedef)| {
-            let mut n = 0;
-            taslar.map_features(pos, |a, b| {
-                stm[n] = a as i32;
-                ntm[n] = b as i32;
-                n += 1;
-            });
-            if n < stm.len() {
-                stm[n] = -1;
-                ntm[n] = -1;
-            }
-            let mut n = 0;
-            tehditler.gez(pos, |a, b| {
-                if n < en_cok {
-                    stm_t[n] = a as i32;
-                    ntm_t[n] = b as i32;
-                    n += 1;
-                }
-            });
-            if n < en_cok {
-                stm_t[n] = -1;
-                ntm_t[n] = -1;
-            }
-            kova[0] = cikis_kovasi(pos, vk);
-            let puan = 1.0 / (1.0 + (-ters_olcek * f32::from(pos.score)).exp());
-            let sonuc = f32::from(pos.result) / 2.0;
-            hedef[0] = wdl_orani * sonuc + (1.0 - wdl_orani) * puan;
+            esleyen.esle(pos, [stm, ntm, stm_t, ntm_t, kova], hedef);
         })
     };
+
+    let suz = move |e: &TrainingDataEntry| filtre(e) && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at));
+    let karma_mb: usize = sayi("KARMA_MB", 1024);
+    let okuyucu = if r50 {
+        if superbatch > 0 && dene_kayit == 0 {
+            veri.iter().for_each(|yol| sayac_denetle(yol));
+        }
+        Veri::Sayacli(okuyucu::SayacliOkuyucu::new(veri, karma_mb, is, suz))
+    } else {
+        let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
+        Veri::Duz(SfBinpackLoader::new_concat_multiple(&yollar, karma_mb, is, suz))
+    };
+    let yigin: usize = sayi("YIGIN", 16_384);
+    let siralama = sayi("SIRALA", 0) != 0;
+    let okuyucu = Sirali { ic: okuyucu, yigin: if siralama { yigin } else { 0 }, duzen };
+    // hız ölçümü: kayıt ve ağ dosyası yazılmaz
+    let kayitsiz = sayi("KAYITSIZ", 0) != 0;
+    let parti: usize = sayi("PARTI", (6104 * 16_384 / yigin).max(1));
+    let adimlar = TrainingSteps {
+        batch_size: yigin,
+        batches_per_superbatch: parti,
+        start_superbatch: devam + 1,
+        end_superbatch: superbatch,
+    };
+    if sayi("CPU_OLC", 0) != 0 {
+        run::measure_max_cpu_throughput(ReadMapLoader::new(okuyucu, esleyici, esleme), adimlar).unwrap();
+        return;
+    }
 
     let cihaz = DefaultDevice::new(0).unwrap();
     let mut agirliklar = ModelWeights::new(&tanim, 198273612);
@@ -534,23 +662,9 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
         kayit_damgala::<O>(&format!("checkpoints/{ad}-0"));
     } else if dene_kayit == 0 {
         let _ = std::fs::create_dir("checkpoints");
-        let suz = move |e: &TrainingDataEntry| filtre(e) && (seyrelt_at <= 0.0 || seyrelt(e, seyrelt_esik, seyrelt_at));
-        let okuyucu = if r50 {
-            veri.iter().for_each(|yol| sayac_denetle(yol));
-            Veri::Sayacli(okuyucu::SayacliOkuyucu::new(veri, sayi("ARABELLEK", 1024), is, suz))
-        } else {
-            let yollar: Vec<&str> = veri.iter().map(|s| s.as_str()).collect();
-            Veri::Duz(SfBinpackLoader::new_concat_multiple(&yollar, 1024, is, suz))
-        };
-        let parti: usize = sayi("PARTI", 6104);
         let lr_son = lr0 * 0.3f32.powi(5);
         let plan = run::TrainingSchedule {
-            steps: TrainingSteps {
-                batch_size: 16_384,
-                batches_per_superbatch: parti,
-                start_superbatch: devam + 1,
-                end_superbatch: superbatch,
-            },
+            steps: adimlar,
             log_rate: 128,
             lr_schedule: if isd {
                 IsinmaSabitDusus {
@@ -571,9 +685,15 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
             &mut egitici,
             plan,
             ReadMapLoader::new(okuyucu, esleyici.clone(), esleme),
+            #[cfg(not(feature = "yeni-bullet"))]
             |_, _, _| {},
+            #[cfg(feature = "yeni-bullet")]
+            |_, _| {},
             |egitici, adim| {
                 let sb = adim.superbatch();
+                if kayitsiz {
+                    return;
+                }
                 if sb.is_multiple_of(kayit) || sb == adim.final_superbatch() {
                     save_to_checkpoint(egitici, &bicim, &format!("checkpoints/{ad}-{sb}"));
                     kayit_damgala::<O>(&format!("checkpoints/{ad}-{sb}"));
@@ -582,6 +702,9 @@ fn egit_tehdit<O: Iyilestirici>(ad: &str, superbatch: usize, veri: &[String], ka
             },
         )
         .unwrap();
+        if kayitsiz {
+            return;
+        }
     }
 
     if let Ok(yol) = env::var("DENE") {
@@ -738,6 +861,104 @@ fn tehdit_yaz(yol: &str) {
             write!(out, "| {}", cikis_kovasi(&pos, true)).unwrap();
         }
         writeln!(out).unwrap();
+    }
+}
+
+/// bullet'in convert_to_bulletformat'ı (orada gizli)
+fn donustur(e: &TrainingDataEntry) -> ChessBoard {
+    let r = |c| e.pos.pieces_bb(c).bits();
+    let t = |pt| e.pos.pieces_bb_color(Color::Black, pt).bits() | e.pos.pieces_bb_color(Color::White, pt).bits();
+    let bbs = [
+        r(Color::White),
+        r(Color::Black),
+        t(PieceType::Pawn),
+        t(PieceType::Knight),
+        t(PieceType::Bishop),
+        t(PieceType::Rook),
+        t(PieceType::Queen),
+        t(PieceType::King),
+    ];
+    let siyah = e.pos.side_to_move() == Color::Black;
+    let sonuc = f32::from(1 + e.result) / 2.0;
+    let (puan, sonuc) = if siyah { (-e.score, 1.0 - sonuc) } else { (e.score, sonuc) };
+    ChessBoard::from_raw(bbs, usize::from(siyah), puan, sonuc).expect("bozuk binpack")
+}
+
+/// bullet'in shuffle'ı
+fn karistir(v: &mut [ChessBoard], tohum: u128) {
+    let mut r = oorandom::Rand64::new(tohum);
+    for i in (0..v.len()).rev() {
+        let j = r.rand_range(0..i as u64 + 1) as usize;
+        v.swap(i, j);
+    }
+}
+
+/// Tek iş parçacığında veri hattının her aşamasının hızı (GPU kullanılmaz). Bütün hat: egit ... CPU_OLC=1.
+fn cpu_asamalari(yol: &str, en_cok_konum: usize) {
+    let sn = std::time::Instant::now;
+    let yaz = |ad: &str, n: usize, t: std::time::Instant| {
+        let s = t.elapsed().as_secs_f64();
+        println!("{ad:<34} {:>7.3} M konum/sn  ({:.0} ns/konum)", n as f64 / s / 1e6, 1e9 * s / n as f64);
+    };
+    let (t, mut r, mut n, mut gecen) = (sn(), okuyucu(yol), 0, 0);
+    while r.has_next() && n < en_cok_konum {
+        gecen += usize::from(filtre(&r.next()));
+        n += 1;
+    }
+    yaz("okuma + filtre (okunan)", n, t);
+    yaz("okuma + filtre (gecen)", gecen, t);
+    let (mut r, mut girisler) = (okuyucu(yol), Vec::new());
+    while r.has_next() && girisler.len() < 100_000 {
+        girisler.push(r.next());
+    }
+    let mut ozet = 0u64;
+    let t = sn();
+    for _ in 0..10 {
+        for e in &girisler {
+            ozet ^= donustur(e).occ();
+        }
+    }
+    yaz("donusum", 10 * girisler.len(), t);
+    for mb in [32usize, 512] {
+        let mut v = vec![donustur(&girisler[0]); mb * 1024 * 1024 / size_of::<ChessBoard>()];
+        let t = sn();
+        karistir(&mut v, 12345);
+        yaz(&format!("karma ({mb} MB)"), v.len(), t);
+        ozet ^= v[7].occ();
+    }
+    println!("    ozet {ozet:x}");
+    let konumlar = std::cell::RefCell::new(Vec::<ChessBoard>::new());
+    let t = sn();
+    SfBinpackLoader::new_concat_multiple(&[yol], 64, 1, filtre).read_chunks(0, |x| {
+        konumlar.borrow_mut().extend_from_slice(x);
+        true
+    });
+    let konumlar = konumlar.into_inner();
+    yaz("okuma + filtre + donusum + karma", konumlar.len(), t);
+    for pp in [false, true] {
+        let e = Esleyen {
+            taslar: ChessBucketsMirrored::new(kovalar()),
+            tehditler: Arc::new(tehdit::Tehditler::new(pp, false)),
+            en_cok: if pp { EN_COK_TEHDIT_PP } else { EN_COK_TEHDIT },
+            vk: vezir_kovasi(),
+            ters_olcek: 1.0 / 400.0,
+            wdl_orani: 0.25,
+        };
+        let (mut tas, mut teh, mut ozet) = (0usize, 0usize, 0u64);
+        let (mut a, mut b, mut c, mut d) = ([0; 32], [0; 32], [0; EN_COK_TEHDIT_PP], [0; EN_COK_TEHDIT_PP]);
+        let t = sn();
+        for pos in &konumlar {
+            let mut hedef = [0f32];
+            e.esle(pos, [&mut a, &mut b, &mut c, &mut d, &mut [0]], &mut hedef);
+            ozet = ozet.wrapping_add(c[0] as u64 ^ u64::from(hedef[0].to_bits()));
+        }
+        yaz(if pp { "girdi esleme (PP=1)" } else { "girdi esleme (PP=0)" }, konumlar.len(), t);
+        for pos in &konumlar {
+            tas += pos.into_iter().count();
+            e.tehditler.gez(pos, |_, _| teh += 1);
+        }
+        let m = konumlar.len() as f64;
+        println!("    ortalama tas {:.1}, tehdit {:.1} (ozet {ozet:x})", tas as f64 / m, teh as f64 / m);
     }
 }
 
@@ -969,9 +1190,10 @@ fn main() {
             cevir(&a[2], sayi("H", if a[2] == "a" { 512 } else { 1024 }), &a[3], &a[4])
         }
         Some("tehdit") if a.len() >= 3 => tehdit_yaz(&a[2]),
+        Some("cpuolc") if a.len() >= 3 => cpu_asamalari(&a[2], a.get(3).and_then(|s| s.parse().ok()).unwrap_or(3_000_000)),
         Some("say") if a.len() >= 3 => say(&a[2], a.get(3).and_then(|s| s.parse().ok()).unwrap_or(u64::MAX)),
         _ => {
-            eprintln!("kullanım:\n  vezir-egit egit <a|b|c|t|k> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]\n  vezir-egit cevir <a|b|c|t|k> <kayit_dizini> <cikis.nnue>");
+            eprintln!("kullanım:\n  vezir-egit egit <a|b|c|t|k> <ad> <superbatch> <veri.binpack>...\n  vezir-egit ornek <veri.binpack> <adet> [atla]\n  vezir-egit say <veri.binpack> [en_cok]\n  vezir-egit cpuolc <veri.binpack> [en_cok]\n  vezir-egit cevir <a|b|c|t|k> <kayit_dizini> <cikis.nnue>");
             std::process::exit(2);
         }
     }
@@ -1073,6 +1295,50 @@ mod testler {
         sirala(&mut beklenen);
         sirala(&mut gelen);
         assert!(beklenen.len() == 90 && beklenen.iter().any(|k| k.extra[0] == 65) && gelen == beklenen);
+    }
+
+    #[test]
+    fn siralama_yiginlari_korur() {
+        #[derive(Clone)]
+        struct Parcali(Vec<ChessBoard>);
+        impl DataReader<ChessBoard> for Parcali {
+            fn read_chunks<F: FnMut(&[ChessBoard]) -> bool>(&self, _: usize, mut f: F) {
+                // düzensiz boylarda parçalar
+                let (mut kalan, mut n) = (&self.0[..], 1);
+                while !kalan.is_empty() {
+                    let (a, b) = kalan.split_at(n.min(kalan.len()));
+                    if f(a) {
+                        return;
+                    }
+                    (kalan, n) = (b, n * 7 % 523 + 1);
+                }
+            }
+        }
+        let konumlar: Vec<ChessBoard> = (0..5000i32)
+            .map(|i| {
+                let (sah, piyon) = (i * 7 % 64, 8 + i * 13 % 48);
+                let mut bb = [0u64; 8];
+                (bb[0], bb[7], bb[2]) = (1 << sah, 1 << sah | 1 << (sah ^ 63), 0);
+                bb[1] = 1 << (sah ^ 63);
+                if (bb[0] | bb[1]) >> piyon & 1 == 0 {
+                    bb[0] |= 1 << piyon;
+                    bb[2] |= 1 << piyon;
+                }
+                ChessBoard::from_raw(bb, 0, i as i16, 0.5).unwrap()
+            })
+            .collect();
+        let duzen = VARSAYILAN_KOVALAR;
+        let (mut kac, mut degisen) = (0, false);
+        Sirali { ic: Parcali(konumlar.clone()), yigin: 256, duzen }.read_chunks(0, |y| {
+            assert!(y.len() == 256 && y.is_sorted_by_key(|p| sira_anahtari(p, &duzen)));
+            let mut no: Vec<i16> = y.iter().map(|p| p.score).collect();
+            degisen |= !no.is_sorted();
+            no.sort_unstable();
+            assert!(no.iter().enumerate().all(|(i, &x)| x as usize == kac * 256 + i));
+            kac += 1;
+            false
+        });
+        assert!(kac == 5000 / 256 && degisen);
     }
 
     #[test]
