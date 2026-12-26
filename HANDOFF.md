@@ -1,5 +1,7 @@
 # Devir notu (6 Aralık 2026)
 
+> **26 Ara 2026: ağ tarafı gece çalışması.** Motor aynı hamlelerle bulutta yaklaşık %9–13 hızlı (Windows'ta ölçülmedi). Eğiticide yeni, varsayılan kapalı seçenekler: `R50`, `DENGE`, `SONUM`, `SIRALA`; eğitim hızı denemesi `tools/bullet-egitim/hiz-olc.ps1`. k25r ve ag-26 sonucuna göre sıradaki eğitim: `notlar/ag-gece-2026-12-26.md`.
+>
 > **25 Ara 2026: ağ paketi 26 HAZIR ve ONAYLI, 25 Aralık paketi bitince başlayacak.** Piyon çifti girdileri, vezirli çıkış kovası, kararı belli konumları azaltma ve yeni öğrenme hızı düzeni tek eğitimde (`NNUE_PP`, `NNUE_VK`, CVN7; varsayılan ağ değişmedi). Paket `tools/uci-kuyruk/ag-26`, gerekçe ve denetimler `notlar/ag-paketi-2026-12-25.md`.
 >
 > **25 Ara 2026: ikinci arama paketi KABUL, varsayılan; çok katmanlı ağ eğitimi sürüyor.** Windows, SPRT [0,5], süre kaybı ve çökme yok: SIRA2 + LMR3 + KUCUK3 + ALMA2 + SPSA ile ayarlanan 49 sayı + bellek hizalaması **+58,5 ± 17,6 KABUL** (414 oyun, 137G 68M 209B, 8+0,08, LLR 2,96); üstüne CORR_ORTAK + NMPTEK **+10,9 ± 7,4 KABUL** (2136 oyun, 531G 464M 1141B, 4 iş parçacığı, 4+0,04, LLR 2,98). Erken biten maçın sayısı gerçek farktan yüksek olabilir. `uci-dene.sh` düğümü artık 410.489 (önce 1.474.408). Çok katmanlı ağ `k25r` (Ranger, 200 superbatch) 25 Ara 17:52'de (TR) Windows'ta eğitime başladı; sonra `ag-k-25` maçı, sonra bot geçenlerle ve açılış kitabıyla (Yağız onayladı) kendiliğinden açılır. O zamana kadar bot kapalı. Hedef Lichess 3000+. Plan ve ölçümler: `notlar/3000-plani-2026-12-25.md`; kuyruk: `tools/uci-kuyruk/gece-25ara/`.
