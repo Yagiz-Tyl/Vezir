@@ -96,6 +96,7 @@ Gece testlerinde **işe yaramayanlar** (tekrar denemeye gerek yok): düzeltme ge
 - Profesyonel okuyucu turları (7 Ara gecesi): TR editör, EN editör, dış okur, satranç programcısı (olgu kontrolü), tasarımcı; iki tur, düzeltmeler uygulandı.
 - Yağız kendi yaşadıklarını kendi cümleleriyle anlatacak; bunlar yazılara harmanlanacak.
 - Site: lacivert "gece divanı" + kâğıt okuma yüzeyi, Gloock + Crimson Pro (OFL, kendi sunucumuzdan).
+- **26 Ara: blogda 3B Vezir Paşa.** Kapaklardaki Paşa ve eşyalar, ana sayfa kemeri, alt bilgi ve “Paşa der ki” yüzleri artık 3B modelden çizilmiş görsel (`blog/kapak-kaynak/3b/`, `blog/pasa/`); sayfada canlı 3B yok. Kapak yazıları hâlâ `kapak-NN.js`'te. 3B model dosyaları repoda durmaz.
 - PR #1'deki eski blog ve Canva kapakları artık kullanılmıyor.
 - **Sitede ve yazılarda Claude adı geçmeyecek.** Bot hesabının adı metinde geçmez; Yağız kararı (7 Ara): yalnız profil linki verilir (yazı I ve IV, site menüsü).
 

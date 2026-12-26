@@ -4,7 +4,7 @@
 
 Divan Geometrisi, eski bir müzenin vitrinindeki levhalarla bugünün dergi kapağı arasında bir yerde durur. Her kapak tek bir fikri taşır ve onu tek bir büyük biçimle söyler: bir kemer, bir terazi, bir sıra mezar taşı, bir kum saati. Biçim sahnenin ortasında, sakin ve emin durur; çevresindeki boşluk, biçim kadar özenle hesaplanmıştır. Boşluk süs değil, nefestir.
 
-Renk, İznik çinisinin dar ve kararlı paletinden gelir: derin kobalt, turkuaz, mercan kırmızısı, altın ve bunların hepsini taşıyan kemik rengi kâğıt. Bir kapakta dört renkten fazlası konuşmaz. Gölge yoktur, derinlik yoktur; minyatür geleneğinde olduğu gibi her şey düzdür ve her düzlem bir renk lekesidir. Derinliği yalnızca kâğıdın kendisi verir: ince bir doku, elde boyanmış bir yüzeyin hafif kusuru.
+Renk, İznik çinisinin dar ve kararlı paletinden gelir: derin kobalt, turkuaz, mercan kırmızısı, altın ve bunların hepsini taşıyan kemik rengi kâğıt. Bir kapakta dört renkten fazlası konuşmaz. Paşa ve eşyası, sırlı porselen ve pirinçten yapılmış küçük bir sahne takımı gibi, kâğıdın üstünde gerçekten durur: ışık sol üstten gelir, gölge yumuşak ve sıcaktır. Yazı, ölçü ve çerçeve ise kâğıda basılmıştır, düz kalır. Bilgi kâğıtta, hikâye sahnede.
 
 Ritim tekrardan doğar. Sekiz köşeli yıldızlar, ince altın tezhip çerçeveleri, sıra sıra kareler: bunlar sabırla, tek tek yerleştirilmiş görünmelidir, sanki bir müzehhip haftalarca aynı motifi çizmiş gibi. Her tekrarın aralığı ölçülüdür; her çizgi aynı kalınlıktadır; hiçbir şey rastlantıya bırakılmamıştır. Bu titizlik görülmez ama hissedilir. Bitmiş iş, alanının en iyisi olan birinin sayısız saatini almış gibi durmalıdır.
 

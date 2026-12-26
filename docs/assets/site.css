@@ -39,8 +39,6 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .cta { display: inline-block; font: 400 20px/1 var(--display); color: var(--night); background: var(--gold-l); text-decoration: none; padding: 17px 26px 15px; border-radius: 2px; box-shadow: 0 0 0 1px var(--night), 0 0 0 2px var(--gold); }
 .cta:hover { background: var(--cream); }
 .hero-art { width: 100%; max-width: 560px; justify-self: center; display: block; margin-bottom: -2px; }
-.hero-art .st { animation: yak 1.4s ease-out both; }
-@keyframes yak { from { opacity: 0; } to { opacity: 1; } }
 
 /* Levhalar (yazı listesi) */
 .plates { padding: clamp(56px, 8vw, 112px) clamp(20px, 6vw, 96px) clamp(40px, 6vw, 80px); max-width: 1380px; margin: 0 auto; }
@@ -128,7 +126,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .dk { margin: 1.6em 0; padding: 14px 0; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); }
 .dk p { margin: 0; font-style: italic; font-size: 19px; line-height: 1.45; color: var(--ink-2); }
 .dk-h { display: block; font: normal 400 16px/1 var(--display); color: var(--coral); letter-spacing: .02em; margin: 9px 0 8px; }
-.pasha-face { float: left; width: 38px; height: auto; margin: 0 10px 0 0; border-radius: 50%; background: var(--night); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--gold); }
+.pasha-face { float: left; width: 56px; height: auto; margin: 0 14px 4px 0; border-radius: 50%; background: var(--night); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--gold); }
 .olc { margin: 1.6em 0; max-width: 300px; }
 .olc p { margin: 0; }
 .olc-h { font: italic 400 15px/1 var(--text); color: var(--ink-2); margin-bottom: 6px !important; }
@@ -184,7 +182,7 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
   .sn.flash { animation: flash 1.4s ease-out; }
   @keyframes flash { 0%, 30% { background: rgba(220, 180, 104, .45); } 100% { background: transparent; } }
   .dk { padding: 0; border: 0; }
-  .dk .pasha-face { width: 40px; margin: -2px 10px 0 0; }
+  .dk .pasha-face { width: 56px; margin: -4px 12px 4px 0; }
   .dk p { font-size: 17.5px; line-height: 1.42; }
   .dk-h { margin: 10px 0 12px; }
   .prose .notes-h, .prose ol.notes, .prose .notes-orn { display: none; }
@@ -194,12 +192,12 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .foot { background: var(--night); color: rgba(248, 241, 225, .78); padding: 44px clamp(20px, 6vw, 96px); font-size: 18px; }
 .foot-in { max-width: 1380px; margin: 0 auto; display: flex; align-items: center; gap: 24px; }
 .foot-vezir { position: relative; flex: none; display: block; width: 64px; padding: 4px; margin: -4px; border-radius: 4px; }
-.foot-vezir svg { display: block; width: 100%; height: auto; transform-origin: 50% 98%; }
+.foot-pasa { display: block; width: 100%; height: auto; transform-origin: 50% 98%; }
 .foot-vezir .bubble { z-index: 3; position: absolute; left: 50%; bottom: calc(100% + 12px); white-space: nowrap; font: italic 400 17px/1 var(--text); color: var(--night); background: var(--cream); padding: 9px 13px 10px; border-radius: 3px; border: 1.5px solid var(--ink); opacity: 0; transform: translate(-30px, 6px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .foot-vezir .bubble::before { content: ''; position: absolute; left: 22px; top: 100%; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--cream); filter: drop-shadow(0 1.5px 0 var(--ink)); }
-.foot-vezir:hover svg, .foot-vezir:focus-visible svg { animation: temenna .95s cubic-bezier(.45, 0, .3, 1) both; }
+.foot-vezir:hover .foot-pasa, .foot-vezir:focus-visible .foot-pasa { animation: temenna .95s cubic-bezier(.45, 0, .3, 1) both; }
 .foot-vezir:hover .bubble, .foot-vezir:focus-visible .bubble { opacity: 1; transform: translate(-30px, 0); }
-.foot-vezir:active svg { transform: scale(.94); }
+.foot-vezir:active .foot-pasa { transform: scale(.94); }
 @keyframes temenna { 0% { transform: none; } 35% { transform: translateY(3px) scaleY(.93) rotate(-8deg); } 65% { transform: translateY(3px) scaleY(.93) rotate(-8deg); } 100% { transform: none; } }
 .foot p { margin: 0; }
 .foot a { color: var(--gold-l); }

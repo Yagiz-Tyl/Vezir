@@ -3,7 +3,6 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const K = require('./kapak-kaynak/lib.js');
 
 const ROOT = path.join(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs');
@@ -16,7 +15,7 @@ const T = {
     nav: { posts: 'Yazılar', bot: 'Bota meydan oku', code: 'Kod' }, levha: 'Bölüm',
     heroTitle: ['Vezir’in', 'Divanı'],
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
-    heroCta: 'İlk yazıdan başla',
+    heroCta: 'İlk yazıdan başla', heroAlt: 'Vezir Paşa, yıldızlı bir kemerin altında elinde fermanıyla duruyor',
     listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. Bu blog altı bölümde tamamlandı; hikâye yeni blogda, <a href="sefer/index.html">Vezir’in Seferi</a>’nde sürüyor.', ogBase: 'https://yagiz-tyl.github.io/vezir/',
     read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', gameH: 'Bu oyun Lichess’te', gameP: 'Hamle hamle izlemek için tahtaya dokunun.', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
@@ -27,7 +26,7 @@ const T = {
     nav: { posts: 'Posts', bot: 'Challenge the bot', code: 'Code' }, levha: 'Part',
     heroTitle: ['The Vizier’s', 'Divan'],
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
-    heroCta: 'Start with the first post',
+    heroCta: 'Start with the first post', heroAlt: 'Vezir Pasha standing under a starry arch, a decree in his hands',
     listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. This blog is complete in six parts; the story continues in the new blog, <a href="../sefer/en/index.html">The Vizier’s Campaign</a>.', ogBase: 'https://yagiz-tyl.github.io/vezir/',
     read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', gameH: 'This game is on Lichess', gameP: 'Tap the board to replay it move by move.', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
@@ -58,10 +57,16 @@ function inline(s) {
   s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
   return s;
 }
-// Paşa'nın küçük portresi (derkenar ve yürüyen vezir için).
-const head = () => `<svg class="pasha-face" viewBox="-100 -424 200 200" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
-const mini = () => `<svg class="pasha-mini" viewBox="-110 -470 220 480" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
-function markdown(src, t) {
+// Paşa'nın 3B görselleri (blog/pasa/ → assets/pasa/): yüz ifadeleri ("Paşa der ki") ve tam boy (yürüyen vezir, alt bilgi, tahta).
+const YUZ = { m: 'memnun', d: 'dusunuyor', s: 'sasirmis', k: 'kutluyor' };
+// Her yazıdaki "Paşa der ki" notlarının ifadesi, sırayla (m memnun, d düşünüyor, s şaşırmış, k kutluyor).
+const IFADE = { '01': 'dm', '02': 'ms', '03': 'mk', '04': 'sd', '05': 'dm', '06': 'kdm', s01: 'dmksdm' };
+const head = (rel, k) => `<img class="pasha-face" src="${rel}assets/pasa/yuz-${YUZ[k] || 'memnun'}.webp" width="132" height="132" alt="" loading="lazy" decoding="async">`;
+const boy = (rel, cls) => `<img class="${cls}" src="${rel}assets/pasa/boy.webp" width="200" height="${BOY_H}" alt="" loading="lazy" decoding="async">`;
+const BOY_H = webpSize(path.join(__dirname, 'pasa', 'boy.webp'))[1], KEMER = webpSize(path.join(__dirname, 'pasa', 'kemer.webp'));
+function webpSize(f) { return execFileSync('identify', ['-format', '%w %h', f]).toString().trim().split(' ').map(Number); }
+function markdown(src, t, rel = '', ifade = '') {
+  let nDk = 0;
   const lines = src.replace(/\r/g, '').split('\n');
   const out = []; let i = 0; let notes = false; const noteText = {};
   const para = [];
@@ -83,7 +88,7 @@ function markdown(src, t) {
     }
     if ((m = l.trim().match(/^https:\/\/lichess\.org\/([A-Za-z0-9]{8})$/))) {
       flush();
-      out.push(gameCard(t, m[1]));
+      out.push(gameCard(t, m[1], rel));
       i++; continue;
     }
     if (/^---+$/.test(l.trim())) { flush(); out.push(ORN); i++; continue; }
@@ -100,7 +105,7 @@ function markdown(src, t) {
     if (/^>> /.test(l)) {
       flush(); const buf = [];
       while (i < lines.length && /^>> ?/.test(lines[i])) buf.push(lines[i++].replace(/^>> ?/, ''));
-      out.push({ dk: `<aside class="dk">${head()}<p><span class="dk-h">${t.pasha}:</span> ${inline(buf.join(' '))}</p></aside>` }); continue;
+      out.push({ dk: `<aside class="dk">${head(rel, ifade[nDk++])}<p><span class="dk-h">${t.pasha}:</span> ${inline(buf.join(' '))}</p></aside>` }); continue;
     }
     if (/^> /.test(l)) {
       flush(); const buf = [];
@@ -167,39 +172,19 @@ const fmtDate = (d, t) => { const [y, mo, da] = d.split('-').map(Number); return
 
 // ------------------------------------------------------------------ Şablonlar
 // Lichess oyunu: önce elle çizilmiş bir tahta kartı; sayfa kendi başına açıldıysa (GitHub Pages) yerine canlı tahta gelir.
-function gameBoard() {
+function gameBoard(rel) {
   let sq = '';
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) sq += `<rect x="${c * 30}" y="${r * 30}" width="30" height="30"/>`;
   return `<svg class="gc-board" viewBox="-6 -6 252 252" aria-hidden="true"><rect x="-6" y="-6" width="252" height="252" fill="#10224d"/><rect x="0" y="0" width="240" height="240" fill="#efe5cf"/><g fill="#d6c49c">${sq}</g>
     <g transform="translate(105 0)"><rect width="30" height="240" fill="#dcb468" opacity=".28"/></g>
-    <g transform="translate(120 222) scale(.36)">${K.vezir(0, 0, 1, { mood: 'calm' })}</g></svg>`;
+    <image href="${rel}assets/pasa/boy.webp" x="${120 - 170 / BOY_H * 100}" y="52" width="${170 / BOY_H * 200}" height="170"/></svg>`;
 }
-function gameCard(t, id) {
+function gameCard(t, id, rel) {
   const url = `https://lichess.org/${id}`;
-  return `<figure class="game" data-game="${id}"><a class="gc" href="${url}" rel="noopener" target="_blank">${gameBoard()}<span class="gc-t"><span class="gc-h">${t.gameH}</span><span class="gc-p">${t.gameP}</span><span class="gc-b">${t.openGame}</span></span></a><figcaption><a href="${url}" rel="noopener">${t.openGame}</a></figcaption></figure>`;
+  return `<figure class="game" data-game="${id}"><a class="gc" href="${url}" rel="noopener" target="_blank">${gameBoard(rel)}<span class="gc-t"><span class="gc-h">${t.gameH}</span><span class="gc-p">${t.gameP}</span><span class="gc-b">${t.openGame}</span></span></a><figcaption><a href="${url}" rel="noopener">${t.openGame}</a></figcaption></figure>`;
 }
 
-function heroArt() {
-  const w = 560, h = 720, cx = w / 2, by = h - 10;
-  const arch = K.archPath(cx, by, 460, 660, 400);
-  const outer = K.archPath(cx, by, 496, 690, 400);
-  const mid = K.archPath(cx, by, 478, 675, 400);
-  let stars = '';
-  for (let r = 0; r < 14; r++) for (let c = 0; c < 9; c++) {
-    const x = cx - 220 + c * 55 + (r % 2 ? 27 : 0), y = 90 + r * 44;
-    if (x < cx - 222 || x > cx + 222) continue;
-    stars += `<g class="st" style="animation-delay:${((r * 7 + c * 3) % 11) * 0.11}s">${K.star8(x, y, r % 3 === 0 ? 3.8 : 2.6, '#dcb468')}</g>`;
-  }
-  return `<svg class="hero-art" viewBox="0 0 ${w} ${h}" role="img" aria-label="Vezir Paşa, kemerin altında">
-    <path d="${outer}" fill="none" stroke="#c39338" stroke-width="1.6"/>
-    <path d="${mid}" fill="none" stroke="#dcb468" stroke-width="5" stroke-dasharray="2 5" opacity=".8"/>
-    <path d="${arch}" fill="#0b1a3d"/>
-    <clipPath id="ha"><path d="${arch}"/></clipPath>
-    <g clip-path="url(#ha)">${stars}<circle cx="${cx + 130}" cy="170" r="40" fill="#dcb468"/><circle cx="${cx + 148}" cy="159" r="36" fill="#0b1a3d"/></g>
-    ${K.vezir(cx, by, 1.12, { mood: 'calm' })}
-  </svg>`;
-}
-const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -480 300 300"><rect x="-150" y="-480" width="300" height="300" rx="56" fill="#10224d"/>${K.vezir(0, 0, 1, { mood: 'calm' })}</svg>`;
+const heroArt = (rel, t) => `<img class="hero-art" src="${rel}assets/pasa/kemer.webp" width="${KEMER[0]}" height="${KEMER[1]}" alt="${t.heroAlt}" fetchpriority="high">`;
 
 function layout({ t, title, desc, body, rel, cls, image }) {
   const alt = t.lang === 'tr' ? 'en/' : '';
@@ -213,7 +198,7 @@ function layout({ t, title, desc, body, rel, cls, image }) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 ${image ? `<meta property="og:image" content="${t.ogBase}assets/kapaklar/${image}"><meta name="twitter:card" content="summary_large_image">` : ''}
-<link rel="icon" href="${rel}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${rel}assets/pasa/favicon.png" type="image/png">
 <link rel="preload" href="${rel}assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${rel}assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${rel}assets/site.css">
@@ -232,7 +217,7 @@ ${image ? `<meta property="og:image" content="${t.ogBase}assets/kapaklar/${image
 ${body}
 <footer class="foot">
   <div class="foot-in">
-    <a class="foot-vezir" href="${REPO}" rel="noopener" aria-label="${t.footAria}"><svg viewBox="-110 -470 220 480" aria-hidden="true">${K.vezir(0, 0, 1, { mood: 'calm' })}</svg><span class="bubble" aria-hidden="true">${t.footHi}</span></a>
+    <a class="foot-vezir" href="${REPO}" rel="noopener" aria-label="${t.footAria}">${boy(rel, 'foot-pasa')}<span class="bubble" aria-hidden="true">${t.footHi}</span></a>
     <p>${t.footer}<br><a href="${REPO}" rel="noopener">${t.footerCode}</a></p>
   </div>
 </footer>
@@ -262,7 +247,7 @@ function home(t, posts) {
       <p>${t.heroText}</p>
       <a class="cta" href="${postHref(t, posts[0], rel)}">${t.heroCta}</a>
     </div>
-    ${heroArt()}
+    ${heroArt(rel, t)}
   </section>
   <section class="plates" id="bolumler">
     <div class="plates-head"><h2>${t.listTitle}</h2><p>${t.listNote}</p></div>
@@ -275,13 +260,13 @@ function home(t, posts) {
 function post(t, p, posts) {
   const rel = t.lang === 'tr' ? '../' : '../../';
   const i = posts.indexOf(p), prev = posts[i - 1], next = posts[i + 1];
-  const html = markdown(p.body, t);
+  const html = markdown(p.body, t, rel, IFADE[p.kapak.split('-')[0]]);
   const heads = [...html.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)];
   const rail = `<aside class="rail" aria-label="${t.inThis}"><div class="rail-in">
       <p class="rail-num">${t.levha} ${ROMAN[p.seri]}</p>
       <p class="rail-h">${p.baslik}</p>
       <div class="toc-wrap"><ol class="toc">${heads.map(([, id, h]) => `<li><a href="#${id}">${h.replace(/<[^>]+>/g, '')}</a></li>`).join('')}</ol>
-      <div class="walker">${mini()}</div></div>
+      <div class="walker">${boy(rel, 'pasha-mini')}</div></div>
       <p class="rail-left" data-min="${p.minutes}">${t.left(p.minutes)}</p>
     </div></aside>`;
   const body = `
@@ -362,7 +347,7 @@ function build(root, docs, TT, lich, covers) {
   for (const f of fs.readdirSync(path.join(__dirname, 'kapaklar')).filter((f) => f.endsWith('.jpg') && covers(f))) {
     execFileSync('convert', [path.join(__dirname, 'kapaklar', f), '-strip', '-quality', '84', '-sampling-factor', '4:2:0', path.join(docs, 'assets', 'kapaklar', f)]);
   }
-  writeFile(path.join(docs, 'assets', 'favicon.svg'), favicon);
+  fs.cpSync(path.join(__dirname, 'pasa'), path.join(docs, 'assets', 'pasa'), { recursive: true });
   for (const lang of ['tr', 'en']) {
     const t = TT[lang];
     if (!fs.existsSync(path.join(root, lang))) continue;

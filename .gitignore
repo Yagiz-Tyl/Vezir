@@ -21,3 +21,4 @@ sonuclar/
 veri/
 bot/bot-davetler.json
 cengine/gen/uci-net.h
+__pycache__/
