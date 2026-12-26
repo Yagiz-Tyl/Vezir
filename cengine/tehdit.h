@@ -100,13 +100,16 @@ static inline int th_index(int persp, int kxor, int a, int as, int v, int vs) {
 }
 #define TH_MAX (NNUE_PP ? 384 : 256)
 typedef struct { int n, ix[2][TH_MAX]; } ThList; // iki bakış açısının girdi numaraları
-// Karşılıklı çiftin öbür yarısıysa n artmaz
-static inline void th_push(ThList *l, const int *kx, int a, int as, int v, int vs) {
+typedef struct { int n; uint32_t t[TH_MAX + 16]; } ThHam; // numaralanmamış tehditler: a << 16 | as << 10 | v << 6 | vs
+// Girdi olmayan çiftte ve karşılıklı çiftin öbür yarısında n artmaz
+static inline void th_push(ThHam *l, int a, int as, int v, int vs) {
   int k = TH_VALID[a][v];
-  if (!k) return;
-  l->ix[0][l->n] = th_index(0, kx[0], a, as, v, vs);
-  l->ix[1][l->n] = th_index(1, kx[1], a, as, v, vs);
+  l->t[l->n] = (uint32_t)(a << 16 | as << 10 | v << 6 | vs);
   l->n += (k & 1) | ((k >> 1) & (as < vs));
+}
+static inline void th_numarala(ThList *l, const ThHam *h, const int *kx) {
+  for (int c = 0; c < 2; c++) for (int i = 0; i < h->n; i++) { uint32_t t = h->t[i]; l->ix[c][i] = th_index(c, kx[c], t >> 16, t >> 10 & 63, t >> 6 & 15, t & 63); }
+  l->n = h->n;
 }
 static inline U64 th_attacks(int pc, int s, U64 occ) {
   switch (pc & 7) {
@@ -149,11 +152,13 @@ static void pp_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *
 #endif
 // Konumdaki tüm tehditler (ve piyon çiftleri)
 static void th_all(const Pos *p, ThList *l, const int *kx) {
+  ThHam h; h.n = 0;
   U64 tgt = p->all & ~(p->bb[PC(KING, 0)] | p->bb[PC(KING, 1)]);
   for (U64 b = tgt; b; b &= b - 1) {
     int s = lsb(b), pc = p->board[s];
-    for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(l, kx, pc, s, p->board[v], v); }
+    for (U64 a = th_attacks(pc, s, p->all) & tgt; a; a &= a - 1) { int v = lsb(a); th_push(&h, pc, s, p->board[v], v); }
   }
+  th_numarala(l, &h, kx);
 #if NNUE_PP
   pp_all(p, l, kx);
 #endif
@@ -169,13 +174,13 @@ static void th_init_behind(void) {
   }
 }
 // other listesinde aynısı varsa ikisi birden düşer
-static inline void th_cancel(ThList *l, ThList *other, const int *kx, int a, int as, int v, int vs) {
+static inline void th_cancel(ThHam *l, ThHam *other, int a, int as, int v, int vs) {
   int n = l->n;
-  th_push(l, kx, a, as, v, vs);
+  th_push(l, a, as, v, vs);
   if (l->n == n) return;
-  for (int i = 0; i < other->n; i++) if (other->ix[0][i] == l->ix[0][n]) {
-    other->n--; l->n = n;
-    other->ix[0][i] = other->ix[0][other->n]; other->ix[1][i] = other->ix[1][other->n];
+  const uint32_t t = l->t[n];
+  for (int i = 0; i < other->n; i++) if (other->t[i] == t) {
+    l->n = n; other->t[i] = other->t[--other->n];
     return;
   }
 }
@@ -199,38 +204,38 @@ static inline U64 th_targets(const ThSq *x, int pc, int s, U64 occ) {
     default: return 0;
   }
 }
-static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, const int *kx, ThList *add, ThList *sub) {
+static void th_delta(const Pos *p, const Pos *q, const NnueDelta *d, ThHam *add, ThHam *sub) {
   U64 occ = p->all;
   int cap = d->n_sub == 2 && d->sub_sq[0] == d->add_sq[0]; // almada hedef kare hep dolu kalır: ışın açılıp kapanmaz
   for (int i = d->n_sub - 1; i >= cap; i--) {
     int pc = d->sub_pc[i], s = d->sub_sq[i];
     occ &= ~BIT(s);
     ThSq x = th_square(p, s, occ);
-    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_cancel(sub, add, kx, pc, s, p->board[v], v); }
-    for (U64 a = x.in; a; a &= a - 1) { int k = lsb(a); th_push(sub, kx, p->board[k], k, pc, s); }
+    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_cancel(sub, add, pc, s, p->board[v], v); }
+    for (U64 a = x.in; a; a &= a - 1) { int k = lsb(a); th_push(sub, p->board[k], k, pc, s); }
     for (U64 a = x.sl; a; a &= a - 1) {
       int k = lsb(a), b = p->board[k];
-      th_cancel(sub, add, kx, b, k, pc, s);
+      th_cancel(sub, add, b, k, pc, s);
       U64 t = TH_BEHIND[k][s] & (x.rl | x.bl);
-      if (t) { int v = lsb(t); th_push(add, kx, b, k, p->board[v], v); }
+      if (t) { int v = lsb(t); th_push(add, b, k, p->board[v], v); }
     }
   }
   for (int i = 0; i < d->n_add; i++) {
     int pc = d->add_pc[i], s = d->add_sq[i], old = cap ? d->sub_pc[0] : 0;
     occ &= ~BIT(s);
     ThSq x = th_square(q, s, occ);
-    if (old) for (U64 t = th_targets(&x, old, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(sub, kx, old, s, q->board[v], v); }
-    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(add, kx, pc, s, q->board[v], v); }
+    if (old) for (U64 t = th_targets(&x, old, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(sub, old, s, q->board[v], v); }
+    for (U64 t = th_targets(&x, pc, s, occ); t; t &= t - 1) { int v = lsb(t); th_push(add, pc, s, q->board[v], v); }
     for (U64 a = x.in; a; a &= a - 1) {
       int k = lsb(a), b = q->board[k];
-      if (old) th_push(sub, kx, b, k, old, s);
-      th_push(add, kx, b, k, pc, s);
+      if (old) th_push(sub, b, k, old, s);
+      th_push(add, b, k, pc, s);
     }
     for (U64 a = x.sl; a; a &= a - 1) {
       int k = lsb(a), b = q->board[k];
-      if (old) th_cancel(sub, add, kx, b, k, old, s);
-      else { U64 t = TH_BEHIND[k][s] & (x.rl | x.bl); if (t) { int v = lsb(t); th_cancel(sub, add, kx, b, k, q->board[v], v); } }
-      th_push(add, kx, b, k, pc, s);
+      if (old) th_cancel(sub, add, b, k, old, s);
+      else { U64 t = TH_BEHIND[k][s] & (x.rl | x.bl); if (t) { int v = lsb(t); th_cancel(sub, add, b, k, q->board[v], v); } }
+      th_push(add, b, k, pc, s);
     }
     occ |= BIT(s);
   }
@@ -300,8 +305,9 @@ static void th_prepare(ThWork *w, const Pos *q, const Pos *p, const NnueDelta *d
     kx[c] = TH_KXOR(c, kn);
     w->ref[c] = (kn >> 16) != (nn_kctx(c, p->ksq[c]) >> 16);
   }
-  w->add.n = w->sub.n = 0;
-  th_delta(p, q, d, kx, &w->add, &w->sub);
+  ThHam ekle, cikar; ekle.n = cikar.n = 0;
+  th_delta(p, q, d, &ekle, &cikar);
+  th_numarala(&w->add, &ekle, kx); th_numarala(&w->sub, &cikar, kx);
 #if NNUE_PP
   pp_delta(p, q, d, kx, &w->add, &w->sub);
 #endif
