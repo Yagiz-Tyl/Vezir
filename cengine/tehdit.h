@@ -107,9 +107,17 @@ static inline void th_push(ThHam *l, int a, int as, int v, int vs) {
   l->t[l->n] = (uint32_t)(a << 16 | as << 10 | v << 6 | vs);
   l->n += (k & 1) | ((k >> 1) & (as < vs));
 }
+// Satırlar büyük tabloda dağınık durur (çoğu L2'de yok): numaralar belli olur olmaz istenir, uygulama taş farkından sonra
+static inline void th_iste(int no) {
+  const char *w = (const char *)(nn_wt + (unsigned long)no * NNUE_HT);
+  for (int b = 0; b < NNUE_HT; b += TH_PF_STEP) __builtin_prefetch(w + b);
+}
 static inline void th_numarala(ThList *l, const ThHam *h, const int *kx) {
-  for (int c = 0; c < 2; c++) for (int i = 0; i < h->n; i++) { uint32_t t = h->t[i]; l->ix[c][i] = th_index(c, kx[c], t >> 16, t >> 10 & 63, t >> 6 & 15, t & 63); }
-  l->n = h->n;
+  const int n = l->n = h->n;
+  for (int i = 0; i < n; i++) {
+    const uint32_t t = h->t[i];
+    for (int c = 0; c < 2; c++) th_iste(l->ix[c][i] = th_index(c, kx[c], t >> 16, t >> 10 & 63, t >> 6 & 15, t & 63));
+  }
 }
 static inline U64 th_attacks(int pc, int s, U64 occ) {
   switch (pc & 7) {
@@ -274,13 +282,6 @@ static void th_apply(i16 *restrict dst, const i16 *src, const int *ia, int na, c
   for (int i = 0; i < ns; i++) { const int8_t *w = nn_wt + (unsigned long)is[i] * NNUE_HT; for (int k = 0; k < NNUE_HT; k++) dst[k] -= w[k]; }
 #endif
 }
-// Satırlar büyük tabloda dağınık durur (çoğu L2'de yok): numaralar belli olur olmaz istenir, uygulama taş farkından sonra
-static inline void th_prefetch(const int *ix, int n) {
-  for (int i = 0; i < n; i++) {
-    const char *w = (const char *)(nn_wt + (unsigned long)ix[i] * NNUE_HT);
-    for (int b = 0; b < NNUE_HT; b += TH_PF_STEP) __builtin_prefetch(w + b);
-  }
-}
 #define TH_KXOR(persp, kc) (((persp) == WHITE ? 0 : 56) ^ ((kc) >> 16))
 static const i16 th_zero[NNUE_HT] __attribute__((aligned(32)));
 static void th_refresh(Pos *q) {
@@ -309,12 +310,13 @@ static void th_prepare(ThWork *w, const Pos *q, const Pos *p, const NnueDelta *d
   th_delta(p, q, d, &ekle, &cikar);
   th_numarala(&w->add, &ekle, kx); th_numarala(&w->sub, &cikar, kx);
 #if NNUE_PP
+  const int na = w->add.n, ns = w->sub.n;
   pp_delta(p, q, d, kx, &w->add, &w->sub);
+  for (int c = 0; c < 2; c++) { for (int i = na; i < w->add.n; i++) th_iste(w->add.ix[c][i]); for (int i = ns; i < w->sub.n; i++) th_iste(w->sub.ix[c][i]); }
 #endif
 #ifdef TH_STATS
   th_s_build++; th_s_add += w->add.n; th_s_sub += w->sub.n;
 #endif
-  for (int c = 0; c < 2; c++) if (!w->ref[c]) { th_prefetch(w->add.ix[c], w->add.n); th_prefetch(w->sub.ix[c], w->sub.n); }
 }
 static void th_finish(const ThWork *w, Pos *q, const Pos *p) {
   if (w->same) { q->tacc = p->tacc; return; }
