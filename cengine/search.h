@@ -106,11 +106,11 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef THREATHIST
 #define THREATHIST 1
 #endif
-// SURE_SERT (aday, kapalı): süre çarpanının tavanı 2,5 yerine SERT_UST/100; sert sınır uci.c'de yumuşağın 3 yerine en çok
+// SURE_SERT (SPRT KABUL +7,3 ± 5,6, 3740 oyun, 8+0,08, 27 Ara 2026): süre çarpanının tavanı 2,5 yerine SERT_UST/100; sert sınır uci.c'de yumuşağın 3 yerine en çok
 //   SERT_KAT/10 katı olur ama 3 katı aşan bölüm kalan saatin %SERT_SAAT'ini geçemez (artışsız oyunda sert sınır eskisi gibi).
 //   Yumuşak pay SERT_PAY/100 ile çarpılır: zor hamleye giden süre kolay hamlelerden alınır, toplam harcama aynı kalır.
 #ifndef SURE_SERT
-#define SURE_SERT 0
+#define SURE_SERT 1
 #endif
 #ifndef SERT_UST
 #define SERT_UST 400
@@ -166,7 +166,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define CHK_EXT_D 1000
 #endif
 #ifndef LMR_HIST_DIV
-#define LMR_HIST_DIV 4960
+#define LMR_HIST_DIV 4698
 #endif
 
 // 24 Ara paketi (notlar/gece-plani-2026-12-24.md). KOK dışındakiler birlikte SPRT KABUL (+122,3 ± 18,7, 414 oyun, 8+0,08) ve
@@ -394,217 +394,218 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef SMP_HATA
 #define SMP_HATA 0
 #endif
+// Aşağıdaki sayılar (B2_/K2_/L2_/… dahil) 2. SPSA turundan; hız işiyle birlikte SPRT KABUL +11,0 ± 7,3 (2250 oyun, 8+0,08, 26 Ara 2026)
 #ifndef S2_KATIL
-#define S2_KATIL 8137
+#define S2_KATIL 8861
 #endif
 #ifndef S2_KACIS
-#define S2_KACIS 880   // tehdit puanlarının 1/1024 ölçeği
+#define S2_KACIS 566   // tehdit puanlarının 1/1024 ölçeği
 #endif
 #ifndef L3_ALFA
-#define L3_ALFA 1366
+#define L3_ALFA 1026
 #endif
 #ifndef L3_TTALT
-#define L3_TTALT 541
+#define L3_TTALT 585
 #endif
 #ifndef L3_FARK
-#define L3_FARK 3
+#define L3_FARK 4
 #endif
-// 26 Ara: önceden koda gömülü ağırlıklar (varsayılanlar eski sabitler; 2. SPSA turu bunları da ayarlar)
+// 26 Ara: önceden koda gömülü ağırlıklar da ayarlanabilir (2. SPSA turu)
 #ifndef S4_PIYON
-#define S4_PIYON 40
+#define S4_PIYON 45
 #endif
 #ifndef S4_C1
-#define S4_C1 96
+#define S4_C1 92
 #endif
 #ifndef S4_C2
-#define S4_C2 64
+#define S4_C2 55
 #endif
 #ifndef S4_C4
-#define S4_C4 48
+#define S4_C4 43
 #endif
 #ifndef S4_GIRIS
-#define S4_GIRIS 10000
+#define S4_GIRIS 6675
 #endif
 #ifndef S4_HUCUM
-#define S4_HUCUM 4000
+#define S4_HUCUM 2478
 #endif
 #ifndef S4_DUVAR
-#define S4_DUVAR 5000
+#define S4_DUVAR 5910
 #endif
 #ifndef S4_SAH
-#define S4_SAH 12000
+#define S4_SAH 15969
 #endif
 #ifndef G4_ANA
-#define G4_ANA 64
+#define G4_ANA 59
 #endif
 #ifndef G4_C1
-#define G4_C1 64
+#define G4_C1 82
 #endif
 #ifndef G4_C2
-#define G4_C2 32
+#define G4_C2 30
 #endif
 #ifndef G4_C4
-#define G4_C4 0
+#define G4_C4 2
 #endif
 #ifndef G4_PIYON
-#define G4_PIYON 32
+#define G4_PIYON 31
 #endif
 #ifndef C4_PIYON
-#define C4_PIYON 410
+#define C4_PIYON 337
 #endif
 #ifndef C4_TAS
-#define C4_TAS 410
+#define C4_TAS 595
 #endif
 #ifndef C4_CONT
-#define C4_CONT 410
+#define C4_CONT 393
 #endif
 #ifndef C4_HIZ
-#define C4_HIZ 16
+#define C4_HIZ 22
 #endif
 #ifndef SE4_PAY
-#define SE4_PAY 32
+#define SE4_PAY 33
 #endif
 #ifndef SE4_IKI
 #define SE4_IKI 5
 #endif
 #ifndef SE4_UC
-#define SE4_UC 60
+#define SE4_UC 45
 #endif
 #ifndef SE4_D
-#define SE4_D 8
+#define SE4_D 5
 #endif
 #ifndef B4_GEC0
-#define B4_GEC0 3
+#define B4_GEC0 5
 #endif
 #ifndef B4_GEC1
-#define B4_GEC1 64
+#define B4_GEC1 67
 #endif
 #ifndef G4_CEZA
-#define G4_CEZA 64
+#define G4_CEZA 88
 #endif
 #ifndef L4_ARTI
-#define L4_ARTI 90
+#define L4_ARTI 92
 #endif
 #ifndef L4_EKSI
-#define L4_EKSI 40
+#define L4_EKSI 23
 #endif
 #ifndef A4_ESIK
-#define A4_ESIK 105
+#define A4_ESIK 106
 #endif
 #ifndef A4_KURBAN
-#define A4_KURBAN 14
+#define A4_KURBAN 23
 #endif
 #ifndef K4_NMP_EK
-#define K4_NMP_EK 180
+#define K4_NMP_EK 153
 #endif
 // Adayların sayıları (L2 azaltma 1/1024 yarım hamle; diğerleri santipiyon ya da geçmiş birimi). AYAR=1 derlemesinde UCI seçeneği olur.
 #ifndef Q2_FUT
-#define Q2_FUT 153
+#define Q2_FUT 139
 #endif
 #ifndef Q2_MC
 #define Q2_MC 3
 #endif
 #ifndef Q2_SEE
-#define Q2_SEE (-6)
+#define Q2_SEE (-20)
 #endif
 #ifndef L2_TABAN
-#define L2_TABAN 375
+#define L2_TABAN 326
 #endif
 #ifndef L2_BOL
-#define L2_BOL 583
+#define L2_BOL 602
 #endif
 #ifndef L2_IYI
-#define L2_IYI 682
+#define L2_IYI 706
 #endif
 #ifndef L2_KESME
-#define L2_KESME 1390
+#define L2_KESME 1426
 #endif
 #ifndef L2_KESME_TT
-#define L2_KESME_TT 701
+#define L2_KESME_TT 591
 #endif
 #ifndef L2_TTALMA
-#define L2_TTALMA 672
+#define L2_TTALMA 668
 #endif
 #ifndef L2_PV
-#define L2_PV 798
+#define L2_PV 836
 #endif
 #ifndef L2_IZ
-#define L2_IZ 618
+#define L2_IZ 477
 #endif
 #ifndef L2_IZ_PUAN
-#define L2_IZ_PUAN 498
+#define L2_IZ_PUAN 709
 #endif
 #ifndef L2_IZ_DER
-#define L2_IZ_DER 404
+#define L2_IZ_DER 542
 #endif
 #ifndef L2_COCUK
-#define L2_COCUK 831
+#define L2_COCUK 953
 #endif
 #ifndef L2_SAH
-#define L2_SAH 962
+#define L2_SAH 848
 #endif
 #ifndef L2_KATIL
-#define L2_KATIL 862
+#define L2_KATIL 1004
 #endif
 #ifndef L2_ALMA
-#define L2_ALMA 644
+#define L2_ALMA 899
 #endif
 #ifndef L2_DUZ
 #define L2_DUZ 19
 #endif
 #ifndef L2_DERIN
-#define L2_DERIN 44
+#define L2_DERIN 38
 #endif
 #ifndef L2_SIG
-#define L2_SIG 5
+#define L2_SIG 8
 #endif
 #ifndef B2_FUT_D
 #define B2_FUT_D 9
 #endif
 #ifndef B2_FUT
-#define B2_FUT 91
+#define B2_FUT 52
 #endif
 #ifndef B2_FUT_M
-#define B2_FUT_M 105
+#define B2_FUT_M 85
 #endif
 #ifndef B2_FUT_G
-#define B2_FUT_G 198   // geçmişin 1/B2_FUT_G'si cp
+#define B2_FUT_G 142   // geçmişin 1/B2_FUT_G'si cp
 #endif
 #ifndef B2_GEC_D
 #define B2_GEC_D 4
 #endif
 #ifndef B2_GEC
-#define B2_GEC 3606
+#define B2_GEC 2655
 #endif
 #ifndef B2_SEE_Q
 #define B2_SEE_Q 28
 #endif
 #ifndef B2_SEE_C
-#define B2_SEE_C 85
+#define B2_SEE_C 80
 #endif
 #ifndef B2_AFUT
-#define B2_AFUT 172
+#define B2_AFUT 174
 #endif
 #ifndef B2_AFUT_M
-#define B2_AFUT_M 155
+#define B2_AFUT_M 182
 #endif
 #ifndef K2_RAZ
-#define K2_RAZ 265
+#define K2_RAZ 253
 #endif
 #ifndef K2_RAZ_M
-#define K2_RAZ_M 227
+#define K2_RAZ_M 219
 #endif
 #ifndef K2_RFP_D
 #define K2_RFP_D 9
 #endif
 #ifndef K2_RFP
-#define K2_RFP 82
+#define K2_RFP 74
 #endif
 #ifndef K2_RFP_IYI
 #define K2_RFP_IYI 15
 #endif
 #ifndef K2_NMP
-#define K2_NMP 87
+#define K2_NMP 103
 #endif
 #ifndef K2_NMP_M
 #define K2_NMP_M 16
@@ -616,10 +617,10 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define K2_NMP_BOL 4
 #endif
 #ifndef PC_PAY
-#define PC_PAY 161
+#define PC_PAY 172
 #endif
 #ifndef PC_IYI
-#define PC_IYI 59
+#define PC_IYI 64
 #endif
 #ifndef PC_D
 #define PC_D 5
@@ -628,13 +629,13 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define GB_R 3
 #endif
 #ifndef GB_PAY
-#define GB_PAY 170
+#define GB_PAY 171
 #endif
 #ifndef G2_BONUS
-#define G2_BONUS 18
+#define G2_BONUS 22
 #endif
 #ifndef G2_BONUS_MAX
-#define G2_BONUS_MAX 212
+#define G2_BONUS_MAX 152
 #endif
 #ifndef G2_ONCEKI
 #define G2_ONCEKI 10
@@ -2949,7 +2950,11 @@ static double perft_rec(Pos *p, int d) {
 }
 API double cv_perft(int d) { return perft_rec(&root_pos, d); }
 // NNUE: ağ baytları cv_net_buf() adresine yazılır, cv_net_load(uzunluk) çağrılır; 0 = HCE'ye dön
+#if NNUE_ACT == 2
+static uint8_t net_buf[128 + 2 * (NNUE_IN * NNUE_H + NNUE_H) + KT_BYTES + NN_THR_BYTES]; // çok katmanlı ağ: katmanlar ayrı bir bölüm
+#else
 static uint8_t net_buf[2 * (NNUE_IN * NNUE_H + NNUE_H + NNUE_OUT * 2 * NNUE_H) + 4 * NNUE_OUT + 128 + NN_THR_BYTES];
+#endif
 API uint8_t *cv_net_buf(void) { return net_buf; }
 // Ağı verilen bellekten yükler (tehdit ağırlıkları yerinde kullanılır: bellek program boyunca durmalı)
 static int net_load_from(const uint8_t *buf, int len) {

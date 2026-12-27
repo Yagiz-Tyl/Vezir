@@ -248,8 +248,12 @@ test('tm2 süre planı: açılışta az, oyun ilerledikçe çok; artışsızda t
     const q = timePlanTm2(rem, inc, ply, 150);
     assert.ok(q.soft >= 10 && q.soft <= q.hard, JSON.stringify(q));
     assert.ok(q.hard <= Math.max(10, (rem - 150) * 0.4) + 1, `sert sınır kalanın %40'ını aşmaz ${JSON.stringify(q)}`);
-    assert.ok(q.hard <= q.soft * 3 + 3);
+    if (inc <= 0) assert.ok(q.hard <= q.soft * 3 + 3, `artışsızda sert sınır yumuşağın en çok 3 katı ${JSON.stringify(q)}`);
+    else assert.ok(q.hard <= q.soft * 6 + 6 && q.hard <= Math.max(q.soft * 3 + 3, (rem - 150) * 0.25 + 1), JSON.stringify(q));
   }
+  assert.deepEqual(timePlanTm2(180_000, 2_000, 40, 150), { soft: 7424, hard: 44544 }, 'uci.c time_plan_new ile aynı');
+  const uci = [[120_000, 1_000, 2, 2169, 13017], [120_000, 1_000, 60, 5478, 29962], [60_000, 0, 10, 1219, 3657], [60_000, 0, 120, 989, 2967], [3_000, 0, 150, 41, 125], [5_000, 1_000, 80, 890, 1940], [900, 1_000, 90, 300, 300]];
+  for (const [rem, inc, ply, soft, hard] of uci) assert.deepEqual(timePlanTm2(rem, inc, ply, 150), { soft, hard }, `${rem}+${inc} ${ply}. yarım hamle`);
   assert.equal(ponderHitExtra(1000, 5000, 'tm2'), 30);
   assert.equal(ponderHitExtra(1000, 300, 'tm2'), 700);
 });

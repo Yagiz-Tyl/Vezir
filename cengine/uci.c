@@ -179,8 +179,8 @@ static double think_time(double remaining, double inc, int ply, int movestogo) {
 #endif
 /**
  * TM2 süre planı (bottaki timePlan "tm2" ile aynı): yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i,
- * 20.'de ~%3,7, 40.'ta ~%5), arama bunu iterasyon sonunda 0,4–2,5 kat ölçekler (search.h TM2). Artışsız oyunda ufuk
- * 30 + hamle/2 hamle. Sert sınır yumuşağın en çok 3 katı ve kalan sürenin en çok %40'ı.
+ * 20.'de ~%3,7, 40.'ta ~%5), arama bunu iterasyon sonunda 0,4–4 kat ölçekler (search.h TM2, SURE_SERT). Artışsız oyunda ufuk
+ * 30 + hamle/2 hamle, sert sınır yumuşağın 3 katı; artışlı oyunda SURE_SERT. Hepsinde en çok kalan sürenin %40'ı.
  */
 static void time_plan_new(double remaining, double inc, int ply, int movestogo, double *soft, double *hard) {
   double avail = remaining - opt_overhead; if (avail < 1) avail = 1;
