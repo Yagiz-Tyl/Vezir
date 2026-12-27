@@ -41,3 +41,5 @@ Her değişiklik eski sürüme karşı yüzlerce, gerekirse binlerce oyun oynat�
 **Tüm hakları saklıdır.** Kod okunabilsin diye yayınlandı; açık kaynak değildir. Yazılı izin olmadan kopyalanamaz, değiştirilemez, dağıtılamaz ve kullanılamaz: [LICENSE](LICENSE).
 
 **Veri atfı.** `cengine/nets/` içindeki ağ (ve önceki sürümlerde adında `leela` ya da `bt4` geçen ağlar) Leela Chess Zero projesinin eğitim verisinden üretildi: Stockfish ile yeniden puanlanmış [test80-2024](https://huggingface.co/datasets/linrock/test80-2024) ve BT4 ağıyla yeniden puanlanmış bölümü [test80-bt4-relabel](https://huggingface.co/datasets/xushawn/test80-bt4-relabel). Veri [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ve [DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/) ile yayımlanmıştır; yukarıdaki lisans bu veriyi kapsamaz.
+
+İletişim: yagizztuylu@gmail.com

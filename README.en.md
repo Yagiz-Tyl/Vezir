@@ -41,3 +41,5 @@ Every change is measured by playing hundreds, if needed thousands, of games agai
 **All rights reserved.** The code is published so it can be read; it is not open source. It may not be copied, modified, distributed or used without written permission: [LICENSE](LICENSE).
 
 **Data attribution.** The network in `cengine/nets/` (and earlier networks with `leela` or `bt4` in their names) was produced from Leela Chess Zero training data: [test80-2024](https://huggingface.co/datasets/linrock/test80-2024), rescored with Stockfish, and the part of it relabeled with the BT4 network, [test80-bt4-relabel](https://huggingface.co/datasets/xushawn/test80-bt4-relabel). The data is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and [DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/); the license above does not cover it.
+
+Contact: yagizztuylu@gmail.com
