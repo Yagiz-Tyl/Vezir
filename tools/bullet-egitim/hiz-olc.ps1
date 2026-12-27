@@ -13,6 +13,7 @@ param(
   [int]$Parti = 400,           # superbatch basina 16384'luk yigin; her ayar 3 superbatch, ilki sayilmaz
   [int]$Dakika = 15,           # bu sure dolunca yeni ayara baslanmaz
   [string]$Yalniz = "",        # yalniz adi bu duzenli ifadeye uyan ayarlar
+  [switch]$K25r,               # k25r tarifiyle olc: Ranger, piyon cifti / vezir kovasi / seyreltme kapali
   [switch]$Zorla
 )
 $ErrorActionPreference = 'Stop'
@@ -46,6 +47,7 @@ if (-not $Ag) { $agR50 = $false }
 $temel = [ordered]@{ H = '1024'; HT = '512'; WDL = '0'; LR = '0.0004'; EVAL_SCALE = '400'; IS = '6'; ESLEME = '6'; PP = '1'; VK = '1'
   BASLA = $Ag; IYILESTIRICI = 'adamw'; SEYREK = $(if ($Mimari -eq 'k') { '0.005' } else { '0' }); SEYRELT = '0.7'; SEYRELT_ESIK = '1000'; KAYITSIZ = '1'
   R50 = $(if ($agR50) { '1' } else { '' }) }   # agdaki ozellik egitimde de acik olmali
+if ($K25r) { $temel.LR = '0.001'; $temel.IYILESTIRICI = 'ranger'; $temel.PP = ''; $temel.VK = ''; $temel.SEYRELT = ''; $temel.SEYRELT_ESIK = '' }
 # Bu script'in degistirdigi ya da egiticiyi etkileyen her degisken; sonunda eski haline doner
 $degiskenler = @($temel.Keys) + 'PARTI', 'YIGIN', 'SIRALA', 'KARMA_MB', 'CPU_OLC', 'BULLET_CUDA_GRAPH', 'KOVALAR', 'OLCEK', 'KAYIT', 'DEVAM', 'DENE', 'DENE_KAYIT', 'LR_DUZEN', 'ISINMA', 'SABIT', 'DENGE', 'SONUM'
 $eskiOrtam = @{}
