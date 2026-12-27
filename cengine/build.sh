@@ -4,6 +4,7 @@
 set -e
 NETARG=${1:+$(realpath "$1")}
 cd "$(dirname "$0")"
+mkdir -p dist
 # Gizli katman boyu ağ dosyasının başlığından okunur ("CVN1"/"CVN2", ardından int32 H); 256 dışındaysa motor ona göre derlenir
 if [ -n "$NETARG" ]; then
   H=$(od -An -tu4 -j4 -N4 "$NETARG" | tr -d ' ')

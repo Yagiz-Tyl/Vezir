@@ -1,4 +1,4 @@
-// Texel gradyan ayarıyla bulunan kare-başına PST düzeltmeleri (tools/psttune.ts üretir).
+// Texel gradyan ayarıyla bulunan kare-başına PST düzeltmeleri.
 // Dizin: [taş türü 1..6][kendi açısından yatay*8 + dosya]. Boş dizi = düzeltme yok.
 export const PST_ADJ_MG_DATA: number[][] = [
   [],

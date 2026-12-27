@@ -185,7 +185,7 @@ export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_
  * her iterasyon sonunda kararlılığa göre 0,4–4 kat ölçekler. Artışlı oyunda zor hamleye daha çok süre (SURE_SERT, 27 Ara 2026
  * SPRT 8+0,08 +7,3 ± 5,6): yumuşak pay %10 kısılır, sert sınır yumuşağın 6 katına kadar çıkar ama 3 katı aşan bölüm kalan
  * sürenin %25'ini geçmez. Artışsız oyunda ufuk 30 + hamle/2, sert sınır yumuşağın 3 katı. Hepsinde en çok kalanın %40'ı. Gerekçe: güçlü rakiplere karşı 40. hamlede saatimizin %20'si
- * kalıyordu (onlarınki %50–70) ve yenilgiler 46. hamleden sonra az saatte geldi (notlar/kayip-rakip-dersleri-2026-12-19.md).
+ * kalıyordu (onlarınki %50–70) ve yenilgiler 46. hamleden sonra az saatte geldi.
  */
 export function timePlanTm2(remainingMs: number, incMs: number, ply: number, overheadMs = 300): { soft: number; hard: number } {
   const avail = Math.max(1, remainingMs - overheadMs);
@@ -1316,7 +1316,7 @@ async function login(): Promise<string> {
       }).toString();
       console.log('\nLichess onay sayfası açılıyor. Açılmazsa bu adresi tarayıcına yapıştır:');
       console.log('GIRIS_URL ' + url + '\n');
-      console.log('Sayfada bot hesabınla (ör. CLAUDE_BOT-1) giriş yapıp "Yetkilendir / Authorize" düğmesine bas.');
+      console.log('Sayfada bot hesabınla (ör. VezirBOT) giriş yapıp "Yetkilendir / Authorize" düğmesine bas.');
       if (!process.env.CV_BOT_NO_OPEN) {
         const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
         try { spawn(opener, [url], { stdio: 'ignore', detached: true }).unref(); } catch { /* elle açılır */ }
