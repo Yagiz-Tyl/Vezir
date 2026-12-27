@@ -182,8 +182,9 @@ export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_
 /**
  * "tm2" (aday, BOT_TM=tm2; motor -DTM2=1 ile derlenmiş olmalı): cengine/uci.c time_plan_new (TM2) ile aynı formül.
  * Yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i, 20.'de ~%3,7, 40.'ta ~%5) + artışın %75'i; motor bunu
- * her iterasyon sonunda kararlılığa göre 0,4–2,5 kat ölçekler. Artışsız oyunda ufuk 30 + hamle/2; sert sınır yumuşağın
- * en çok 3 katı ve kalan sürenin en çok %40'ı. Gerekçe: güçlü rakiplere karşı 40. hamlede saatimizin %20'si
+ * her iterasyon sonunda kararlılığa göre 0,4–4 kat ölçekler. Artışlı oyunda zor hamleye daha çok süre (SURE_SERT, 27 Ara 2026
+ * SPRT 8+0,08 +7,3 ± 5,6): yumuşak pay %10 kısılır, sert sınır yumuşağın 6 katına kadar çıkar ama 3 katı aşan bölüm kalan
+ * sürenin %25'ini geçmez. Artışsız oyunda ufuk 30 + hamle/2, sert sınır yumuşağın 3 katı. Hepsinde en çok kalanın %40'ı. Gerekçe: güçlü rakiplere karşı 40. hamlede saatimizin %20'si
  * kalıyordu (onlarınki %50–70) ve yenilgiler 46. hamleden sonra az saatte geldi (notlar/kayip-rakip-dersleri-2026-12-19.md).
  */
 export function timePlanTm2(remainingMs: number, incMs: number, ply: number, overheadMs = 300): { soft: number; hard: number } {
@@ -191,7 +192,8 @@ export function timePlanTm2(remainingMs: number, incMs: number, ply: number, ove
   const fm = Math.floor(ply / 2) + 1;
   let soft = (0.0594 - 0.0492 * Math.exp(-0.0386 * fm)) * avail + 0.75 * incMs;
   if (incMs <= 0) soft = Math.min(soft, avail / (30 + fm / 2));
-  let hard = Math.min(avail * 0.4, soft * 3);
+  else soft *= 0.9;
+  let hard = Math.min(avail * 0.4, incMs <= 0 ? soft * 3 : Math.max(soft * 3, Math.min(soft * 6, avail * 0.25)));
   soft = Math.max(10, Math.min(soft, avail * 0.4));
   hard = Math.max(soft, hard);
   return { soft: Math.floor(soft), hard: Math.floor(hard) };

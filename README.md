@@ -39,6 +39,7 @@ Vezir, C ile sıfırdan yazılmış, NNUE ağıyla değerlendirme yapan bir satr
 | İş parçacıkları arasında ortak düzeltme tabloları | önceki sürüme karşı, SPRT, 2136 oyun, 4 iş parçacığı, 4+0,04 | **+10,9 ± 7,4** |
 | Çok katmanlı ağ (1024 → 16 → 32 → 1) | tek katmanlı ağa karşı, SPRT, 618 oyun, 8+0,08 | **+37,3 ± 14,9** |
 | Otomatik ayarın ikinci turu (68 arama sayısı) ve daha hızlı ağ hesabı birlikte | önceki sürüme karşı, SPRT, 2250 oyun, 8+0,08 | **+11,0 ± 7,3** |
+| Zor hamlede daha uzun düşünme (süre planı) | önceki sürüme karşı, SPRT, 3740 oyun, 8+0,08 | **+7,3 ± 5,6** |
 
 Denenip ölçümde tutmayan fikirler de not edilir (geçmiş budaması, aynalı ağ ve diğerleri); ayrıntı `notlar/` klasöründe.
 

@@ -106,11 +106,11 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef THREATHIST
 #define THREATHIST 1
 #endif
-// SURE_SERT (aday, kapalı): süre çarpanının tavanı 2,5 yerine SERT_UST/100; sert sınır uci.c'de yumuşağın 3 yerine en çok
+// SURE_SERT (SPRT KABUL +7,3 ± 5,6, 3740 oyun, 8+0,08, 27 Ara 2026): süre çarpanının tavanı 2,5 yerine SERT_UST/100; sert sınır uci.c'de yumuşağın 3 yerine en çok
 //   SERT_KAT/10 katı olur ama 3 katı aşan bölüm kalan saatin %SERT_SAAT'ini geçemez (artışsız oyunda sert sınır eskisi gibi).
 //   Yumuşak pay SERT_PAY/100 ile çarpılır: zor hamleye giden süre kolay hamlelerden alınır, toplam harcama aynı kalır.
 #ifndef SURE_SERT
-#define SURE_SERT 0
+#define SURE_SERT 1
 #endif
 #ifndef SERT_UST
 #define SERT_UST 400

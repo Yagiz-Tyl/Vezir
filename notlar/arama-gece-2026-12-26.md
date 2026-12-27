@@ -56,5 +56,6 @@ Dalın varsayılan düğümü main'den farklı: `uci-dene.sh` bugünkü ağla 41
 
 ## Windows sonucu ve main (27 Ara)
 - `arama-26` (68 sayı + hız, k25r ağıyla, y-1'e karşı): **+11,0 ± 7,3 KABUL**, 2250 oyun, süre kaybı ve çökme yok. Sayılar `search.h`'de varsayılan, varsayılan ağ `cv-nnue-1024ktk-bt4`. `uci-dene.sh`: 416.951 (paketteki z-0 ile aynı).
-- `cekirdek-26` 1600 oyunda +3,3 ± 8,6 iken iki süre kaybı var (2 ve 14 ms aşım), ikisi de z-1'de. Geçerse nedenine bakılmadan varsayılan yapılmasın: SURE_OY'da ana iş parçacığı kendi süresi dolunca durmaz, oylar yetmezse sert sınıra kadar arar; işlemci dolu iken bu, kısa sürede saat payını yer.
+- `cekirdek-26` (4 iş parçacığı, 4+0,04): karar yok, +4,9 ± 7,0 (2400 oyun, 592G 558M 1250B, LLR 0,94). İki süre kaybı (2 ve 14 ms aşım), ikisi de z-1'de. Kapalı kaldı. Yeniden denenirse önce SURE_OY'a bak: ana iş parçacığı kendi süresi dolunca durmaz, oylar yetmezse sert sınıra kadar arar; işlemci doluyken bu, kısa sürede saat payını yer (neden kanıtlanmadı).
+- `sure-26` (SURE_SERT): **+7,3 ± 5,6 KABUL** (3740 oyun, 937G 858M 1945B, LLR 2,97), süre kaybı yok. Motorda varsayılan, botun `timePlanTm2`'si `uci.c` ile aynı sayıları verir (testte denetlenir). Yalnız artışlı oyunda ölçüldü; artışsız oyunda sert sınır eskisi gibi yumuşağın 3 katı, ama arama artık 2,5 yerine o sınıra kadar gidebilir.
 - WASM: `net_buf` çok katmanlı ağdan ~130 KB küçüktü, `loadNet` sessizce false dönüyordu. Düzeldi; üç konumda derinlik 1–12 düğümleri yerel derlemeyle aynı.
