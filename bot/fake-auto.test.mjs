@@ -17,12 +17,15 @@ const srv = http.createServer((req, res) => {
     if (u.pathname === '/api/stream/event') { ev = res; res.writeHead(200); return; }
     if (u.pathname === '/api/bot/online') {
       res.writeHead(200);
+      // Yakın botlar 100'den sonra gelir: bot listenin yalnız başına bakarsa hiç davet gönderemez
+      const kalabalik = Array.from({ length: 120 }, (_, i) => ({ id: `uzak${i}`, username: `Uzak${i}`, perfs: { blitz: { rating: 2600 } } }));
       for (const b of [
+        ...kalabalik,
         { id: 'vezirbot', username: 'VezirBOT', perfs: { blitz: { rating: 1600 } } },
         { id: 'uzakbot', username: 'UzakBot', perfs: { blitz: { rating: 2600 } } },
         { id: 'yakinbot', username: 'YakinBot', perfs: { blitz: { rating: 1650 } } },
         { id: 'yakinbot2', username: 'YakinBot2', perfs: { blitz: { rating: 1540 } } },
-      ]) res.write(JSON.stringify(b) + '\n');
+      ].slice(0, Number(u.searchParams.get('nb') ?? 1e9))) res.write(JSON.stringify(b) + '\n');
       return res.end();
     }
     const m = u.pathname.match(/^\/api\/challenge\/([\w-]+)$/);

@@ -1209,6 +1209,8 @@ function recordInvite(now: number): void {
 
 let autoBusy = false;
 let onlineCache: { at: number; bots: { id: string; username: string; rating: number }[] } | null = null;
+// Liste puana göre sıralı değil: ilk 100 botta 2860 ± 350 aralığında 11 bot varken ilk 500'de ~130 vardı (27 Ara).
+const ONLINE_NB = Number(process.env.BOT_ONLINE_NB ?? 500);
 const ONLINE_CACHE_MS = Number(process.env.BOT_ONLINE_CACHE_MS ?? 10 * 60_000);
 
 async function autoTick(): Promise<void> {
@@ -1244,7 +1246,7 @@ async function autoTickInner(): Promise<void> {
   if (!onlineCache || now - onlineCache.at > ONLINE_CACHE_MS) {
     const bots: { id: string; username: string; rating: number }[] = [];
     try {
-      await stream('/api/bot/online?nb=100', (u) => {
+      await stream(`/api/bot/online?nb=${ONLINE_NB}`, (u) => {
         const r = u.perfs?.blitz?.rating;
         if (typeof r === 'number' && u.id !== botId) bots.push({ id: u.id, username: u.username ?? u.id, rating: r });
       }, { essential: false });
