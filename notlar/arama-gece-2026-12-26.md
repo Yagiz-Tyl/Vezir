@@ -53,3 +53,8 @@ Yeni arama + eski ağ (t1024-bt4), tek iş parçacığı, 8+0,08, dengesiz açı
 ## Düğüm sayısı (main'e alırken)
 
 Dalın varsayılan düğümü main'den farklı: `uci-dene.sh` bugünkü ağla 411.705 (main 410.489), k25r ile 326.760 (main 337.280). Neden: 059726e'de bazı ağırlıkların 1/64 ve 1/1024 paylarına çevrilirken yuvarlanması; güç etkisi beklenmiyor. Dal main'e alınınca beklenen sayı yenisidir. arama-26 paketi sabit sayı kullanmaz: `y-1` ile `h`'yi birbiriyle karşılaştırır, `h` yuvarlamadan önceki 9216070'ten derlenir.
+
+## Windows sonucu ve main (27 Ara)
+- `arama-26` (68 sayı + hız, k25r ağıyla, y-1'e karşı): **+11,0 ± 7,3 KABUL**, 2250 oyun, süre kaybı ve çökme yok. Sayılar `search.h`'de varsayılan, varsayılan ağ `cv-nnue-1024ktk-bt4`. `uci-dene.sh`: 416.951 (paketteki z-0 ile aynı).
+- `cekirdek-26` 1600 oyunda +3,3 ± 8,6 iken iki süre kaybı var (2 ve 14 ms aşım), ikisi de z-1'de. Geçerse nedenine bakılmadan varsayılan yapılmasın: SURE_OY'da ana iş parçacığı kendi süresi dolunca durmaz, oylar yetmezse sert sınıra kadar arar; işlemci dolu iken bu, kısa sürede saat payını yer.
+- WASM: `net_buf` çok katmanlı ağdan ~130 KB küçüktü, `loadNet` sessizce false dönüyordu. Düzeldi; üç konumda derinlik 1–12 düğümleri yerel derlemeyle aynı.

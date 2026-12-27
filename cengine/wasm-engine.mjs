@@ -78,7 +78,7 @@ export class Engine {
     this.ex = this.inst.exports;
     if (compiled.smp) this.ex.cv_thread_tls(0);
     this.ex.cv_init();
-    if (compiled.net) this.loadNet(compiled.net);
+    if (compiled.net && !this.loadNet(compiled.net)) throw new Error('NNUE ağı yüklenemedi: ağ ile derleme uyuşmuyor');
   }
   mem() { return new Uint8Array((this.memory ?? this.ex.memory).buffer); }
   /**
