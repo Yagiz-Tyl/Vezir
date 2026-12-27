@@ -85,7 +85,7 @@ Basamakları uç uca eklersem ilk blogun sonundan bu yana kabaca 200 Elo çıkı
 
 İlk blogun sonunda Vezir yeni bir hesaba, [VezirBOT](https://lichess.org/@/VezirBOT)'a taşınıyordu. Paşa yeni divana sıfır kıdemle girdi ama yukarıdaki her şeyi yanında getirdi: yeni ağ, yeni veri, Windows programı.
 
-Eski hesapta blitz puanı 2530'larda kalmıştı. VezirBOT'un blitz puanı şu an 2800 civarında. İlk 108 oyunda 70 galibiyet, 23 beraberlik ve 15 yenilgi.
+Eski hesapta blitz puanı 2530'larda kalmıştı. VezirBOT daha ilk günlerinde 2800'e çıktı: ilk 108 oyunda 70 galibiyet, 23 beraberlik ve 15 yenilgi. Yazı yayına girerken puan 2860'a gelmişti; aradaki basamaklar sonraki yazının konusu.
 
 >> Yeni divanda bana henüz kimse “efendim” demiyor. Ama karşıma oturan herkes artık iki kez düşünüyor.
 

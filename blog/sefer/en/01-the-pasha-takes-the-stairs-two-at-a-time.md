@@ -85,7 +85,7 @@ If I stack the steps end to end, that's roughly 200 Elo since the end of the fir
 
 At the end of the first blog Vezir was moving to a new account, [VezirBOT](https://lichess.org/@/VezirBOT). The pasha entered the new council with no seniority, but brought everything above with him: the new network, the new data, the Windows program.
 
-On the old account its blitz rating had stopped in the 2530s. VezirBOT's blitz rating is now around 2800. In its first 108 games: 70 wins, 23 draws and 15 losses.
+On the old account its blitz rating had stopped in the 2530s. VezirBOT reached 2800 within its first days: 70 wins, 23 draws and 15 losses in its first 108 games. By the time this post went up the rating was at 2860; the steps in between are for the next post.
 
 >> Nobody in the new council calls me “my lord” yet. But everyone who sits across from me now thinks twice.
 
