@@ -1,6 +1,6 @@
 // Kayıp oyun analizi: botun kaybettiği (ve istenirse berabere kaldığı) Lichess oyunlarını kendi motorumuzla
 // inceler, oyunu kaybettiren hamleleri bulur ve evreye/saate göre özetler.
-//   node kayip-analiz.mjs bot-oyunlar.pgn [--bot CLAUDE_BOT-1] [--dugum 300000] [--beraberlik] [--is 4]
+//   node kayip-analiz.mjs bot-oyunlar.pgn [--bot VezirBOT,CLAUDE_BOT-1] [--dugum 300000] [--beraberlik] [--is 4]
 // Çıktı: ekrana özet + kayip-analiz.md (her oyunun kritik hatası, daha iyi hamle ve Lichess bağlantısı).
 import { writeFileSync, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -37,7 +37,9 @@ if (!isMainThread) {
   const args = process.argv.slice(2);
   const opt = (k: string, d: string) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
   const file = args.find((a) => !a.startsWith('--') && !/^\d+$/.test(a)) ?? 'bot-oyunlar.pgn';
-  const BOT = opt('--bot', 'CLAUDE_BOT-1');
+  // Botun Lichess adları (virgülle): yeni hesap VezirBOT, eski hesap CLAUDE_BOT-1
+  const BOTS = new Set(opt('--bot', 'VezirBOT,CLAUDE_BOT-1').split(',').map((s) => s.trim()).filter(Boolean));
+  const isBot = (name: string) => BOTS.has(name);
   const NODES = Number(opt('--dugum', '300000'));
   const WITH_DRAWS = args.includes('--beraberlik');
   const THREADS = Math.max(1, Number(opt('--is', String(Math.max(1, os.cpus().length - 1)))));
@@ -60,8 +62,8 @@ if (!isMainThread) {
     if (!sans.length) continue;
     games.push({ id: tag('GameId'), white: tag('White'), black: tag('Black'), result: tag('Result'), opening: tag('Opening'), tc: tag('TimeControl'), sans, clocks, fen: tag('FEN') || START_FEN });
   }
-  const isLoss = (g: Game) => (g.white === BOT && g.result === '0-1') || (g.black === BOT && g.result === '1-0');
-  const isDraw = (g: Game) => (g.white === BOT || g.black === BOT) && g.result === '1/2-1/2';
+  const isLoss = (g: Game) => (isBot(g.white) && g.result === '0-1') || (isBot(g.black) && g.result === '1-0');
+  const isDraw = (g: Game) => (isBot(g.white) || isBot(g.black)) && g.result === '1/2-1/2';
   const pick = games.filter((g) => isLoss(g) || (WITH_DRAWS && isDraw(g)));
   console.log(`${games.length} oyun okundu; incelenecek: ${pick.length} (${pick.filter(isLoss).length} kayıp${WITH_DRAWS ? `, ${pick.filter(isDraw).length} beraberlik` : ''}); düğüm/konum ${NODES}, ${THREADS} iş parçacığı`);
 
@@ -102,7 +104,7 @@ if (!isMainThread) {
   type Crit = { g: Game; ply: number; moveNo: string; played: string; better: string; before: number; after: number; drop: number; phase: string; clock: number | null; url: string };
   const crits: Crit[] = [];
   pick.forEach((g, gi) => {
-    const me = g.white === BOT ? 0 : 1;
+    const me = isBot(g.white) ? 0 : 1;
     const ev = evals[gi];
     let worst: Crit | null = null;
     const p = Position.fromFen(g.fen);
@@ -129,7 +131,7 @@ if (!isMainThread) {
   const slide = new Map<string, number>();
   let at12 = 0, n12 = 0;
   pick.forEach((g, gi) => {
-    const me = g.white === BOT ? 0 : 1;
+    const me = isBot(g.white) ? 0 : 1;
     const ours = (ply: number) => { const e = evals[gi][ply]; if (!e) return 0; const cp = clamp(e.cp); return (ply % 2 === 0) === (me === 0) ? cp : -cp; };
     if (evals[gi].length > 24) { at12 += ours(24); n12++; }
     let first = -1;
@@ -145,7 +147,7 @@ if (!isMainThread) {
   for (const c of crits) byPhase.set(c.phase, (byPhase.get(c.phase) ?? 0) + 1);
   const lowClock = crits.filter((c) => c.clock != null && c.clock < 30).length;
   const byOpp = new Map<string, number>();
-  for (const c of crits) { const o = c.g.white === BOT ? c.g.black : c.g.white; byOpp.set(o, (byOpp.get(o) ?? 0) + 1); }
+  for (const c of crits) { const o = isBot(c.g.white) ? c.g.black : c.g.white; byOpp.set(o, (byOpp.get(o) ?? 0) + 1); }
   const noCrit = pick.length - crits.length;
   const fmt = (x: number) => (Math.abs(x) >= 1400 ? (x > 0 ? 'kazanıyor' : 'kaybediyor') : `${x > 0 ? '+' : ''}${(x / 100).toFixed(2)}`);
 
@@ -160,7 +162,7 @@ if (!isMainThread) {
   lines.push(`- Rakipler: ${[...byOpp].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`, '');
   lines.push('| Oyun | Rakip | Açılış | Hamle | Oynanan | Daha iyi | Önce → sonra | Evre | Saat |', '|---|---|---|---|---|---|---|---|---|');
   for (const c of crits.sort((a, b) => b.drop - a.drop)) {
-    const o = c.g.white === BOT ? c.g.black : c.g.white;
+    const o = isBot(c.g.white) ? c.g.black : c.g.white;
     lines.push(`| [${c.g.id}](${c.url}) | ${o} | ${c.g.opening.split(':')[0]} | ${c.moveNo} | ${c.played} | ${c.better} | ${fmt(c.before)} → ${fmt(c.after)} | ${c.phase} | ${c.clock ?? '?'} sn |`);
   }
   const out = lines.join('\n') + '\n';

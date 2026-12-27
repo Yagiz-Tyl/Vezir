@@ -66,7 +66,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef TMNODES
 #define TMNODES 0
 #endif
-// 19 Ara adayları (kaybettiğimiz botlardan; notlar/kayip-rakip-dersleri-2026-12-19.md). Hepsi varsayılan KAPALI.
+// 19 Ara adayları (kaybettiğimiz botlardan). Hepsi varsayılan KAPALI.
 // REP3: oyun geçmişindeki (kökten önceki ya da kökteki) konum ancak ÜÇÜNCÜ kez gelirse beraberlik; arama içindeki
 //   tekrar hemen. Eskisi: tek tekrar = beraberlik → iki tarafın taş gezdirdiği konumlarda sahte 0 (A1wUM2G5, Bsn0X0rZ, XTwoGAfh).
 #ifndef REP3
@@ -146,7 +146,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef RFP_DEPTH
 #define RFP_DEPTH 6
 #endif
-// 14 Ara adayları. NMP_BIG SPRT KABUL (+7,6 ± 5,7, 15 Ara) → varsayılan AÇIK; RFP_WIDE karar yok, CHK_EXT_D=6 RED → kapalı. Kaynak: notlar/guclu-motorlar-karsilastirma-2026-12-14.md
+// 14 Ara adayları. NMP_BIG SPRT KABUL (+7,6 ± 5,7, 15 Ara) → varsayılan AÇIK; RFP_WIDE karar yok, CHK_EXT_D=6 RED → kapalı.
 // RFP_WIDE: ters futility derinlik <= RFP_WIDE_D, pay RFP_WIDE_M·(derinlik − iyileşme), dönüş (eval + beta) / 2
 #ifndef RFP_WIDE
 #define RFP_WIDE 0
@@ -169,7 +169,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #define LMR_HIST_DIV 4698
 #endif
 
-// 24 Ara paketi (notlar/gece-plani-2026-12-24.md). KOK dışındakiler birlikte SPRT KABUL (+122,3 ± 18,7, 414 oyun, 8+0,08) ve
+// 24 Ara paketi. KOK dışındakiler birlikte SPRT KABUL (+122,3 ± 18,7, 414 oyun, 8+0,08) ve
 //   varsayılan AÇIK; tek tek ölçülmediler. KOK onun üstüne KABUL (+29,7 ± 13,0, 692 oyun, 8+0,08). Hepsi 0 iken arama önceki sürümle düğüm düğüm aynıdır.
 // TT_KORU: alfayı geçemeyen düğümde "en iyi" hamle gürültüdür; tabloya yazılmaz, aynı konumun eski hamlesi korunur.
 //   Tablo hamlesi yoksa derinlik kısaltması (IIR) yalnız kesme beklenen ya da PV düğümünde yapılır.
@@ -238,7 +238,7 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef QS2
 #define QS2 1
 #endif
-// 25 Ara (notlar/3000-plani-2026-12-25.md): SIRA2, ALMA2, LMR3, KUCUK3, SPSA sayıları ve CORR_ORTAK + NMPTEK SPRT ile geçti, AÇIK. TTGEC, TEKRAR, OLCEK, CORR2, QSTEH kapalı.
+// 25 Ara: SIRA2, ALMA2, LMR3, KUCUK3, SPSA sayıları ve CORR_ORTAK + NMPTEK SPRT ile geçti, AÇIK. TTGEC, TEKRAR, OLCEK, CORR2, QSTEH kapalı.
 // SIRA2: sessiz hamle sırası: öldürücü/karşı hamle sabit önceliği yerine geçmiş toplamına ek puan; ucuz taşın vurduğu taşı
 //   kurtarma, vurulan kareye gitmeme, şah çeken ve taş tehdit eden güvenli kare, şah önü piyonunu oynatmama
 #ifndef SIRA2

@@ -59,7 +59,7 @@ const dbg = (...a) => process.env.DBG && console.error('[dbg]', ...a);
 // Senaryo 1: BOT hesabı, jeton yok → tarayıcı onayı → jeton dosyaya → olay akışına bağlanır
 {
   if (existsSync(TOKEN_FILE)) rmSync(TOKEN_FILE);
-  const { srv, seen } = fakeServer({ id: 'claude_bot-1', username: 'CLAUDE_BOT-1', title: 'BOT' });
+  const { srv, seen } = fakeServer({ id: 'vezirbot', username: 'VezirBOT', title: 'BOT' });
   await new Promise((r) => srv.listen(0, r));
   const { bot, out } = await runBot(srv.address().port);
   let url = null;
@@ -77,7 +77,7 @@ const dbg = (...a) => process.env.DBG && console.error('[dbg]', ...a);
 }
 // Senaryo 2: BOT olmayan hesap, kimse "EVET" yazmadı → yükseltme YAPILMAZ
 {
-  const { srv, seen } = fakeServer({ id: 'claude_bot-1', username: 'CLAUDE_BOT-1' });
+  const { srv, seen } = fakeServer({ id: 'vezirbot', username: 'VezirBOT' });
   await new Promise((r) => srv.listen(0, r));
   const { bot, out } = await runBot(srv.address().port); // jeton artık dosyada
   const code = await new Promise((r) => bot.on('exit', r));

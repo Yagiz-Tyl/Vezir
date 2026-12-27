@@ -1,7 +1,7 @@
-// NNUE eğitim verisi üretici (gece boyunca masaüstünde çalışır). Claude'a bağlanmaz, ağ kullanmaz.
+// NNUE eğitim verisi üretici (gece boyunca masaüstünde çalışır). Ağ kullanmaz.
 //   node veri-uret.mjs                 → mantıksal çekirdek − 4 iş parçacığı, Ctrl+C / pencere kapatınca durur
 //   node veri-uret.mjs --is 4 --bitis 08:30 --dugum 5000
-// Çıktı: veri/veri-<tarih>-<n>.bin (32 baytlık kayıtlar; cengine/datagen.h). Dosyalar eğitim için Claude'a verilir.
+// Çıktı: veri/veri-<tarih>-<n>.bin (32 baytlık kayıtlar; cengine/datagen.h). Dosyalar NNUE eğitiminde (cengine/train.c) kullanılır.
 import { appendFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

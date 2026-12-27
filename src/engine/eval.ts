@@ -5,7 +5,7 @@ import type { Position } from '../chess/position.ts';
 import { kpkWins } from './kpk.ts';
 import { PST_ADJ_EG_DATA, PST_ADJ_MG_DATA } from './pstTuned.ts';
 
-// Ayarlanabilir parametreler (Texel ayarıyla bulunur; varsayılanlar `tools/texel.ts` çıktısıdır).
+// Ayarlanabilir parametreler (varsayılanlar Texel ayarıyla bulundu).
 export const PARAMS: Record<string, number> = {
   mat_N_mg: 349, mat_B_mg: 365, mat_R_mg: 471, mat_Q_mg: 1127, mat_P_eg: 100, mat_N_eg: 311,
   mat_B_eg: 357, mat_R_eg: 536, mat_Q_eg: 984, pst_P_mg: 40, pst_P_eg: 40, pst_N_mg: 70,

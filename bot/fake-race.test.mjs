@@ -14,7 +14,7 @@ const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   let body = ''; req.on('data', (d) => (body += d));
   req.on('end', () => {
-    if (u.pathname === '/api/account') return res.end(JSON.stringify({ id: 'claude_bot-1', username: 'CLAUDE_BOT-1', title: 'BOT', perfs: { blitz: { rating: 1600 } } }));
+    if (u.pathname === '/api/account') return res.end(JSON.stringify({ id: 'vezirbot', username: 'VezirBOT', title: 'BOT', perfs: { blitz: { rating: 1600 } } }));
     if (u.pathname === '/api/stream/event') { ev = res; res.writeHead(200); return; }
     if (u.pathname === '/api/bot/online') {
       res.writeHead(200);

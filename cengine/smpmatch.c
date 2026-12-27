@@ -1,6 +1,6 @@
 // Lazy SMP ölçümü: aynı motorun N1 iş parçacıklı ve N2 iş parçacıklı sürümlerini sabit süreyle oynatır.
 //   gcc -O3 -march=native -DSMP=1 smpmatch.c -lpthread -lm -o smpmatch
-//   CV_NET=nets/cv-nnue-1.nnue ./smpmatch <çift sayısı> <ms> <n1> <n2> [tohum]
+//   CV_NET=nets/<ağ>.nnue ./smpmatch <çift sayısı> <ms> <n1> <n2> [tohum]
 // Aynı süreçte oynadıkları için her hamleden önce tablolar temizlenir (iki taraf için de eşit).
 #include <stdio.h>
 #include <stdlib.h>
