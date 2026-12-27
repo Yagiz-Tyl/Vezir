@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sinir ağım neden kaybediyordu? | Vezir’in Divanı</title>
+<meta name="description" content="Vezir’e kendi oyunlarından öğrenen bir beyin taktım. Beyin, eski el yapımı kurallara kaybetti. Suçlu, eksik kalan tek bir sayıydı: 2,6.">
+<meta property="og:title" content="Sinir ağım neden kaybediyordu? | Vezir’in Divanı">
+<meta property="og:description" content="Vezir’e kendi oyunlarından öğrenen bir beyin taktım. Beyin, eski el yapımı kurallara kaybetti. Suçlu, eksik kalan tek bir sayıydı: 2,6.">
+<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/02-terazi.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/pasa/favicon.png" type="image/png">
+<link rel="preload" href="../assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="post">
+<a class="skip" href="#icerik">İçeriğe geç</a>
+<header class="bar">
+  <a class="mark" href="../index.html">Vezir’in Divanı</a>
+  <nav>
+    <a href="../index.html#bolumler">Yazılar</a>
+    <a href="https://lichess.org/@/VezirBOT" rel="noopener">Bota meydan oku</a>
+    <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Kod</a>
+    <a href="../en/index.html" lang="en" hreflang="en">English</a>
+  </nav>
+</header>
+
+<main id="icerik">
+  <header class="post-head">
+    <p class="num">Bölüm II</p>
+    <h1>Sinir ağım neden kaybediyordu?</h1>
+    <p class="sum">Vezir’e kendi oyunlarından öğrenen bir beyin taktım. Beyin, eski el yapımı kurallara kaybetti. Suçlu, eksik kalan tek bir sayıydı: 2,6.</p>
+    <p class="meta">7 Aralık 2026, 5 dakikalık okuma</p>
+  </header>
+  <figure class="cover"><img src="../assets/kapaklar/02-terazi.jpg" alt="" width="1600" height="900"></figure>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="post-body">
+  <aside class="rail" aria-label="Bu bölümde"><div class="rail-in">
+      <p class="rail-num">Bölüm II</p>
+      <p class="rail-h">Sinir ağım neden kaybediyordu?</p>
+      <div class="toc-wrap"><ol class="toc"><li><a href="#el-yapımı-kurallar">El yapımı kurallar</a></li><li><a href="#kendi-oyunlarından-öğrenen-bir-beyin">Kendi oyunlarından öğrenen bir beyin</a></li><li><a href="#kazanması-gerekirken-kaybediyorsa">Kazanması gerekirken kaybediyorsa</a></li><li><a href="#daha-düşük-hata-daha-zayıf-motor">Daha düşük hata, daha zayıf motor</a></li><li><a href="#i-kinci-ağ-ve-sonrası">İkinci ağ ve sonrası</a></li><li><a href="#sırada-ne-var">Sırada ne var?</a></li></ol>
+      <div class="walker"><img class="pasha-mini" src="../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"></div></div>
+      <p class="rail-left" data-min="5">yaklaşık 5 dakika kaldı</p>
+    </div></aside>
+  <article class="prose">
+<p>Geçen bölümde Vezir’in nasıl doğduğunu anlattım. Hızlıydı, perft sayıları tutuyordu, Lichess’te Stockfish seviye 8’i yenmişti. Ama güçlü botlara karşı hep aynı şey oluyordu: açılış eşit bitiyor, sonra konum yavaş yavaş, sessizce kötüleşiyordu.</p>
+<p>Ortada tek bir büyük hata yoktu; bir sürü küçük yanlış değerlendirme vardı. Hepsi de aynı yerden geliyordu: Vezir’in bir konuma bakıp “bu iyi mi, kötü mü?” diye karar verdiği yer. Buna <strong>değerlendirme</strong> deniyor.</p>
+<h2 id="el-yapımı-kurallar">El yapımı kurallar</h2>
+<p>O güne kadar Vezir’in değerlendirmesi el yapımıydı. Bir paşanın kafasındaki kurallar listesi gibi düşünün:</p>
+<ul><li>Piyon 1 puan, at ve fil 3’ün biraz üstü, kale 5, vezir 9.</li><li>At kenarda kötü, merkezde iyi.</li><li>Kale açık hatta rahat eder.</li><li>Şah oyun ortasında saklanmalı, oyun sonunda merkeze yürümeli.</li><li>Çift piyon kötü, geçer piyon iyi. Ve daha onlarca kural.</li></ul>
+<p>Paşa bu kuralların hepsini ezbere bilir. Neden doğru olduklarını sorarsanız “öyle gelmiş, öyle gider” der.</p>
+<aside class="sn" id="sn-1"><span class="sn-n">1</span> <strong>Otomatik ayar:</strong> Bir değerlendirmenin ağırlıklarını, gerçek oyun sonuçlarıyla en iyi uyuşacak şekilde bilgisayara ayarlatma yöntemi.</aside>
+<p>Bu kuralların ağırlıklarını tek tek elle ayarlamadım; bilgisayara ayarlattım<sup class="fn"><a href="#fn-1" id="ref-1">1</a></sup>. Bir milyon konum alıyorsun, her birinin geldiği oyunun nasıl bittiğini biliyorsun. Sonra ağırlıkları öyle değiştiriyorsun ki değerlendirme “beyaz önde” dediğinde gerçekten çoğunlukla beyaz kazanmış olsun. Bu ayar hatayı biraz düşürdü.</p>
+<p>Ama liste ne kadar uzarsa uzasın, bir yerde tıkanıyor. Satrançta “bu konum neden iyi?” sorusunun cevabı çoğu zaman tek bir kurala sığmıyor.</p>
+<h2 id="kendi-oyunlarından-öğrenen-bir-beyin">Kendi oyunlarından öğrenen bir beyin</h2>
+<aside class="sn" id="sn-2"><span class="sn-n">2</span> <strong>NNUE:</strong> Satranç motorlarında konum değerlendirmek için kullanılan küçük, hızlı sinir ağı. Adı İngilizce “verimli güncellenebilen sinir ağı” ifadesinin kısaltması.</aside>
+<p>Bugün güçlü motorların neredeyse hepsi değerlendirmeyi küçük bir sinir ağıyla yapıyor. Bu ağlara <strong>NNUE</strong><sup class="fn"><a href="#fn-2" id="ref-2">2</a></sup> deniyor.</p>
+<aside class="sn" id="sn-3"><span class="sn-n">3</span> <strong>Akümülatör:</strong> Sinir ağının ilk katmanının sonucunu hamleden hamleye saklayan ara hesap. Bir taş oynadığında baştan hesaplamak yerine yalnızca o taşın katkısı güncellenir.</aside>
+<p>İşin sırrı hız. Bir hamlede tahtada yalnızca bir iki taş yer değiştirir. Ağın en pahalı ilk katmanı her seferinde baştan hesaplanmaz; sadece yer değiştiren taşların katkısı çıkarılıp yenisi eklenir. Bu ara hesabın tutulduğu yere <strong>akümülatör</strong><sup class="fn"><a href="#fn-3" id="ref-3">3</a></sup> deniyor. Kısayolu binlerce konumda sınadım: kısayolla ve baştan hesaplanan sonuçlar birebir aynı çıktı.</p>
+<p>Vezir’in ağı küçük. Girişte tahtanın kendisi var: hangi karede hangi taş duruyor. Ortada, konuma iki tarafın gözünden ayrı ayrı bakan 256 nöronluk bir katman. Çıkışta tek bir sayı: konumun puanı.</p>
+<p>Ağ neyi öğrenecekti? Başkasının verisini kullanmak istemedim. Vezir kendi kendine binlerce oyun oynadı. Her oyun birkaç rastgele hamleyle başladı ki oyunlar birbirinin kopyası olmasın. Bu oyunlardan milyonlarca konum çıktı; her konuma motorun o anki puanı ve oyunun sonucu yazıldı. Ağı eğiten programı da kendim yazdım.</p>
+<p>Eğittim. Eğitimdeki hata düştü, grafikler güzeldi. Ağı motora taktım ve eski el yapımı değerlendirmeye karşı oynattım.</p>
+<p>Kaybetti.</p>
+<p>Farklı ayarlarla birkaç kez daha eğittim. Her seferinde kaybetti: en iyi hâlinde 70 Elo, en kötü hâlinde <strong>142 Elo</strong> geride.</p>
+<h2 id="kazanması-gerekirken-kaybediyorsa">Kazanması gerekirken kaybediyorsa</h2>
+<p>Burada kendi kendime küçük bir divan kurdum. Bu yöntem bütün güçlü motorları ileri taşımıştı; benimki ise bir kural listesine yeniliyordu. Akla gelen her şeyi sorguladım. Ağ çok mu küçük? Veri mi az? Eğitim mi yanlış ayarlı?</p>
+<p>Hiçbiri değildi. Cevap çok daha sıkıcıydı.</p>
+<p>Ağı eğitirken ona bir hedef veriyorsun: “Bu konum için şu sayıyı tahmin et.” Benim hedefim iki şeyin karışımıydı: motorun o konuma verdiği puan ve oyunun gerçek sonucu. Puanı önce bir kazanma ihtimaline çeviriyor, sonra sonuçla harmanlıyordum.</p>
+<p>Sorun o çeviri katsayısındaydı. Vezir “bir piyon öndeyim” dediğinde, gerçek oyunlarda bu yaklaşık yüzde 66 kazanma şansına denk geliyordu. Benim formülüm ise aynı konuma yüzde 56 diyordu. Aradaki farkı kapatan sayıyı aslında daha önce, ağırlıkları ayarlarken bulmuştum: <strong>2,6</strong>. Ama ağın hedefini hazırlayan formülde o sayı yerine konmamıştı.</p>
+<aside class="dk"><img class="pasha-face" src="../assets/pasa/yuz-memnun.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">Paşa der ki:</span> Okkayı bilmeyenler için: bir okka 1.282 gram eder. Ağ da bilmiyordu.</p></aside>
+<p>Yani ağa biri kiloyla, öbürü okkayla tartılmış iki ağırlık verip “ikisinin ortalamasını öğren” diyordum. Ağ da elinden geleni yaptı ve ikisinin arasında, hiçbirine uymayan bir ölçü öğrendi.</p>
+<p>Düzeltmek için o sayıyı iki yerde yerine koymak yetti. Aynı veriyle, aynı ağla, aynı eğitim programıyla sonuç şu oldu:</p>
+<aside class="olc"><p class="olc-h">Ölçüm</p><p class="olc-n"><i class="sg">+</i>115<span> ± 55</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="102.7" y="9" width="53.7" height="6" rx="3" class="r"/><circle cx="129.6" cy="12" r="4.5" class="d"/></svg><p class="olc-d">Düzeltilmiş ağ, el yapımı kurallara karşı <b>kabul</b></p></aside>
+<blockquote><p>70 ile 142 Elo arasında geride kalan ağ, <strong>115 Elo öne</strong> geçti.</p></blockquote>
+<p>Hatayı bulduğumda yüksek sesle güldüm. Ağın mimarisini sorgulayıp dururken suçlu bir çarpan çıktı. Daha uzun bir maç da düzeltmeyi doğruladı.</p>
+<p>Kapaktaki terazi o anı anlatıyor. Bir kefede sinir ağı, öbüründe el yapımı kurallar. Ağın kefesindeki küçük pirinç ağırlığın üstünde ne yazdığına bakın.</p>
+<p>O günden beri bir kuralım daha var: bir şey kazanması gerekirken kaybediyorsa, önce birimlere, ölçeklere ve işaretlere bakarım. Sorun çoğu zaman havalı kısımda değil, sıkıcı tesisatta çıkıyor.</p>
+<h2 id="daha-düşük-hata-daha-zayıf-motor">Daha düşük hata, daha zayıf motor</h2>
+<p>Bir şey daha az kalsın beni kandırıyordu.</p>
+<p>Sonraki denemede ağın yapısını değiştirdim: şah tahtanın sağ yarısındaysa ağ tahtayı aynalıyor ve konuma hep sol yarıdan bakıyordu. Böylece aynı bilgiyi iki kez öğrenmek zorunda kalmayacaktı. Yeni ağın eğitimde ölçülen hatası daha düşük çıktı. Karnesi pekiyiydi.</p>
+<aside class="olc"><p class="olc-h">Ölçüm</p><p class="olc-n neg"><i class="sg">−</i>113<span> ± 47</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="2.0" y="9" width="39.1" height="6" rx="3" class="r neg"/><circle cx="18.1" cy="12" r="4.5" class="d neg"/></svg><p class="olc-d">Aynalı ağ, düz ağa karşı <b>ret</b></p></aside>
+<aside class="dk"><img class="pasha-face" src="../assets/pasa/yuz-sasirmis.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">Paşa der ki:</span> Karnesi pekiyi, sahada sıfır. Mezarlıkta ona en süslü sarığı ayırdım.</p></aside>
+<p>Oyunlarda ise eski ağa karşı <strong>113 Elo</strong> kaybetti. Kâğıt üstündeki birinci, sahada sonuncu.</p>
+<p>En olası sebep veri azlığıydı. Hatayı ölçtüğüm konumlar eğitimdeki konumlarla aynı oyunlardan geliyordu; o düşük hata bana olduğundan iyi bir tablo çizmişti. Eğitim grafiği bir ipucu verir, kararı oyunlar verir. Bu fikir de bir sonraki bölümdeki mezarlıkta yatıyor.</p>
+<h2 id="i-kinci-ağ-ve-sonrası">İkinci ağ ve sonrası</h2>
+<aside class="olc"><p class="olc-h">Ölçüm</p><p class="olc-n"><i class="sg">+</i>68<span> ± 29</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="92.4" y="9" width="28.4" height="6" rx="3" class="r"/><circle cx="106.6" cy="12" r="4.5" class="d"/></svg><p class="olc-d">İkinci ağ, birinciye karşı <b>kabul</b></p></aside>
+<p>Bundan sonrası daha az dramatik, daha keyifli. Masaüstü bilgisayarım geceleri Vezir’i kendine karşı oynatıp veri üretmeye devam etti. İkinci ağ yaklaşık iki kat veriyle eğitildi ve birinciyi 70 Elo civarı farkla geçti. Lichess’teki bot sonraki bir hafta bu ağla oynadı.</p>
+<aside class="sn" id="sn-4"><span class="sn-n">4</span> <strong>Zugzwang:</strong> Hamle sırası sizdeyken her hamlenin konumu kötüleştirdiği durum. “Keşke pas geçebilsem” dedirten konumlar.</aside>
+<p>Ağın nerede zayıf olduğunu görmek için Lichess’in herkese açık bulmaca arşivinden 5.000 bulmaca seçip Vezir’e çözdürdüm. Yüzde 93’ünü çözdü. Matlarda ve çatallarda neredeyse kusursuz. Ama zugzwang<sup class="fn"><a href="#fn-4" id="ref-4">4</a></sup> konumlarında ve vezirli oyun sonlarında belirgin şekilde zayıf. Yani Vezir saldırmayı biliyor ama beklemenin en iyi hamle olduğu anları henüz tanımıyor. Paşalara has bir sabırsızlık.</p>
+<p>Üçüncü ağın verisini bu zaafa göre topladım: 140 milyonu aşkın konum, üçte biri on ya da daha az taşın kaldığı oyun sonları. Ne olduğunu altıncı bölümde anlatıyorum. Şimdiden söyleyeyim: paşanın sarığı epey büyüdü.</p>
+<h2 id="sırada-ne-var">Sırada ne var?</h2>
+<p>Bir sonraki bölüm, işe yaramayan fikirlerin mezarlığı: harika görünen ama Vezir’e hiçbir şey kazandırmayan sekiz fikir.</p>
+<p>Vezir’in kaynak kodu GitHub’da: <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">github.com/Yagiz-Tyl/vezir</a></p>
+<div class="orn notes-orn" role="separator"><span></span></div>
+<h2 class="notes-h" id="notlar">Notlar</h2>
+<ol class="notes"><li id="fn-1"><strong>Otomatik ayar:</strong> Bir değerlendirmenin ağırlıklarını, gerçek oyun sonuçlarıyla en iyi uyuşacak şekilde bilgisayara ayarlatma yöntemi. <a class="fn-back" href="#ref-1" aria-label="Metne dön">↩︎</a></li><li id="fn-2"><strong>NNUE:</strong> Satranç motorlarında konum değerlendirmek için kullanılan küçük, hızlı sinir ağı. Adı İngilizce “verimli güncellenebilen sinir ağı” ifadesinin kısaltması. <a class="fn-back" href="#ref-2" aria-label="Metne dön">↩︎</a></li><li id="fn-3"><strong>Akümülatör:</strong> Sinir ağının ilk katmanının sonucunu hamleden hamleye saklayan ara hesap. Bir taş oynadığında baştan hesaplamak yerine yalnızca o taşın katkısı güncellenir. <a class="fn-back" href="#ref-3" aria-label="Metne dön">↩︎</a></li><li id="fn-4"><strong>Zugzwang:</strong> Hamle sırası sizdeyken her hamlenin konumu kötüleştirdiği durum. “Keşke pas geçebilsem” dedirten konumlar. <a class="fn-back" href="#ref-4" aria-label="Metne dön">↩︎</a></li></ol>
+  </article>
+  </div>
+  <nav class="pager">
+    <a class="prev" href="../yazilar/stockfish-yoksa-vezir-var.html"><span>Önceki bölüm</span>Stockfish’i ödünç almak yerine kendi motorumu yazdım</a>
+    <a class="next" href="../yazilar/tutmayan-fikirler-mezarligi.html"><span>Sonraki bölüm</span>Tutmayan fikirler mezarlığı</a>
+  </nav>
+</main>
+<script>(() => {
+  const prose = document.querySelector('.prose'), bar = document.querySelector('.progress span');
+  const toc = [...document.querySelectorAll('.toc a')], wrap = document.querySelector('.toc-wrap'), walker = document.querySelector('.walker');
+  const left = document.querySelector('.rail-left'), total = +left.dataset.min;
+  const heads = toc.map((a) => document.getElementById(a.getAttribute('href').slice(1)));
+  const L = (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar');
+  let tick = false;
+  const draw = () => {
+    tick = false;
+    const r = prose.getBoundingClientRect(), vh = innerHeight;
+    const p = Math.min(1, Math.max(0, (vh * 0.35 - r.top) / (r.height - vh * 0.35)));
+    bar.style.transform = 'scaleX(' + p + ')';
+    walker.style.transform = 'translateY(' + (p * (wrap.clientHeight - walker.clientHeight)) + 'px)';
+    left.textContent = L(Math.ceil(total * (1 - p) - 0.25));
+    let cur = -1; heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < vh * 0.4) cur = i; });
+    toc.forEach((a, i) => { a.classList.toggle('on', i === cur); a.classList.toggle('done', i < cur); });
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(draw); } }, { passive: true });
+  addEventListener('resize', draw); draw();
+  if (window.self === window.top) document.querySelectorAll('figure.game').forEach((f) => {
+    const id = f.dataset.game, fr = document.createElement('iframe');
+    fr.src = 'https://lichess.org/embed/game/' + id + '?theme=brown&bg=light'; fr.title = 'Lichess ' + id; fr.loading = 'lazy';
+    f.querySelector('.gc').replaceWith(fr);
+  });
+  document.querySelectorAll('sup.fn a').forEach((a) => a.addEventListener('click', (e) => {
+    const sn = document.getElementById('sn-' + a.textContent);
+    if (!sn || !sn.offsetParent || getComputedStyle(sn).float === 'none') return;
+    e.preventDefault(); sn.classList.remove('flash'); void sn.offsetWidth; sn.classList.add('flash');
+  }));
+})();</script>
+<footer class="foot">
+  <div class="foot-in">
+    <a class="foot-vezir" href="https://github.com/Yagiz-Tyl/vezir" rel="noopener" aria-label="Vezir’in kaynak kodu GitHub’da"><img class="foot-pasa" src="../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"><span class="bubble" aria-hidden="true">Kaynak koda buyurun</span></a>
+    <p>Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.<br><a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Kaynak kod GitHub’da</a></p>
+  </div>
+</footer>
+</body>
+</html>

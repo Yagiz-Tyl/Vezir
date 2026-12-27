@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot bir fare tıklamasıyla dondu | Vezir’in Divanı</title>
+<meta name="description" content="Vezir tek bir hata yapmadan süreden kaybetti; biri penceresine tıklamıştı. Bir de oyun sonu tablosunu dinlerken çıkan üç sorun.">
+<meta property="og:title" content="Bot bir fare tıklamasıyla dondu | Vezir’in Divanı">
+<meta property="og:description" content="Vezir tek bir hata yapmadan süreden kaybetti; biri penceresine tıklamıştı. Bir de oyun sonu tablosunu dinlerken çıkan üç sorun.">
+<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/04-dondu.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/pasa/favicon.png" type="image/png">
+<link rel="preload" href="../assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="post">
+<a class="skip" href="#icerik">İçeriğe geç</a>
+<header class="bar">
+  <a class="mark" href="../index.html">Vezir’in Divanı</a>
+  <nav>
+    <a href="../index.html#bolumler">Yazılar</a>
+    <a href="https://lichess.org/@/VezirBOT" rel="noopener">Bota meydan oku</a>
+    <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Kod</a>
+    <a href="../en/index.html" lang="en" hreflang="en">English</a>
+  </nav>
+</header>
+
+<main id="icerik">
+  <header class="post-head">
+    <p class="num">Bölüm IV</p>
+    <h1>Bot bir fare tıklamasıyla dondu</h1>
+    <p class="sum">Vezir tek bir hata yapmadan süreden kaybetti; biri penceresine tıklamıştı. Bir de oyun sonu tablosunu dinlerken çıkan üç sorun.</p>
+    <p class="meta">7 Aralık 2026, 6 dakikalık okuma</p>
+  </header>
+  <figure class="cover"><img src="../assets/kapaklar/04-dondu.jpg" alt="" width="1600" height="900"></figure>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="post-body">
+  <aside class="rail" aria-label="Bu bölümde"><div class="rail-in">
+      <p class="rail-num">Bölüm IV</p>
+      <p class="rail-h">Bot bir fare tıklamasıyla dondu</p>
+      <div class="toc-wrap"><ol class="toc"><li><a href="#hiç-hata-vermeden-donmak">Hiç hata vermeden donmak</a></li><li><a href="#silinen-iyi-oyundu">Silinen “iyi oyundu”</a></li><li><a href="#aynı-anda-iki-oyun">Aynı anda iki oyun</a></li><li><a href="#oyun-sonu-tablosuyla-üç-sorun">Oyun sonu tablosuyla üç sorun</a></li><li><a href="#küçük-bir-düzeltme-daha">Küçük bir düzeltme daha</a></li><li><a href="#bugüne-kadar">Bugüne kadar</a></li></ol>
+      <div class="walker"><img class="pasha-mini" src="../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"></div></div>
+      <p class="rail-left" data-min="6">yaklaşık 6 dakika kaldı</p>
+    </div></aside>
+  <article class="prose">
+<p>Bir satranç motoru yazmak bir şey, onu dünyaya salmak başka bir şey.</p>
+<p>Motorun işi basittir: ona bir konum verirsin, sana bir hamle verir. Onu Lichess’te bot olarak oynatmak ise bambaşka bir iş. Sunucuya bağlanacak, davetleri kabul ya da reddedecek, saati takip edecek, bağlantı koparsa geri dönecek, oyun bitince rakibe “iyi oyundu” diyecek. Hepsini de evde masanın altında duran bir Windows bilgisayarda, gece gündüz, ben uyurken yapacak.</p>
+<p>Bu bölüm, Vezir’i Lichess’te oynatan programın başından geçenleri anlatıyor.</p>
+<h2 id="hiç-hata-vermeden-donmak">Hiç hata vermeden donmak</h2>
+<p>Bir sabah botun kayıt dosyasına baktım. Oyun gayet normal görünüyordu. Hamle 31, hamle 32, her şey yolunda. Sonra kayıt <strong>kesiliyordu</strong>. Hata yok, uyarı yok. Yarım kalmış bir satır ve ardından hiçbir şey. Lichess’te de oyun bitmişti: Vezir <strong>süreden kaybetmişti</strong>.</p>
+<p>Program çökmemişti, pencere açıktı. Çalışıyordu da. Ama hiçbir şey yazmıyor, hiçbir hamle göndermiyordu. Sanki biri zamanı durdurmuştu.</p>
+<aside class="sn" id="sn-1"><span class="sn-n">1</span> <strong>Konsol:</strong> Programların yazı ile çalıştığı, simgesiz siyah pencere. Vezir’in botu bu pencerede çalışıyor ve yaptığı her şeyi buraya yazıyor.</aside>
+<p>Suçlu, hiç beklemediğim bir yerden çıktı. Windows’ta programların yazı yazdığı siyah <strong>konsol</strong><sup class="fn"><a href="#fn-1" id="ref-1">1</a></sup> penceresinin <strong>Hızlı Düzenleme</strong> diye bir özelliği var. Pencerenin içine fareyle tıkladığın anda pencere metin seçme moduna geçiyor ve başlığın başına sessizce “Seç” kelimesi ekleniyor. O andan itibaren programın ekrana yazmak istediği her satır bekletiliyor. Program bir satır yazmak istiyor, pencere “dur, kullanıcı bir şey seçiyor” diyor ve program orada donup kalıyor. Biri bir tuşa basana kadar.</p>
+<aside class="dk"><img class="pasha-face" src="../assets/pasa/yuz-sasirmis.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">Paşa der ki:</span> Hamlem hazırdı, söz sırası gelmedi. Kapaktaki buz o bekleyişten kalma.</p></aside>
+<p>Yani biri, büyük ihtimalle ben, bot penceresine bakarken bir yerine tıklamış, sonra başka işe dönmüştü. Vezir de hamlesi hazır, söylemesine izin verilmesini bekleye bekleye süreden kaybetmişti. Divanda söz istemiş, kimse söz vermemişti. Kapakta buz kesmiş paşayı görüyorsunuz.</p>
+<p>Botu başlatan dosyaya bu özelliği kapatan birkaç satır ekledim. O günden beri pencereye istediğim kadar tıklayabiliyorum.</p>
+<p>Motor ne kadar iyi olursa olsun, onu çalıştıran ortam da sistemin parçası. Kayıtlar yalnızca bir şey olduğunda değil, bir şey olmadığında da konuşur. Yarıda kesilen bir kayıt, bir hata mesajı kadar çok şey anlatır.</p>
+<h2 id="silinen-iyi-oyundu">Silinen “iyi oyundu”</h2>
+<p>Oyun bitince Vezir rakibine kısa bir mesaj yazıyordu: iyi oyundu, kodum burada, bir de link. Kibar bir paşa.</p>
+<p>Sonra mesajların hiç görünmediğini fark ettim. Bot gönderiyor, Lichess “tamam, aldım” diyor, ama sohbette hiçbir şey yok. Uzun bir aramadan sonra öğrendim: Lichess, botların gönderdiği, içinde link olan sohbet mesajlarını <strong>sessizce siliyor</strong>. Reklama karşı alınmış mantıklı bir önlem. Ama sessiz olunca insan önce kendi kodundan şüpheleniyor.</p>
+<p>Artık mesajda link yok, yalnızca projenin adı yazıyor. Merak eden bulur.</p>
+<h2 id="aynı-anda-iki-oyun">Aynı anda iki oyun</h2>
+<p>Botun ayarı netti: aynı anda tek oyun. Bir gün kayıtlarda iki oyunun aynı anda oynandığını gördüm. İkisi de aynı bilgisayarı paylaşıyor, yarım akılla düşünüyordu. Tek paşa, iki divan.</p>
+<p>Olan şuydu: Vezir boşta kalınca bir bota davet gönderiyor, 30 saniyede cevap gelmezse başkasını arıyordu. Ama ilk daveti <strong>geri çekmiyordu</strong>. Arada ikinci bot kabul ediyor, oyun başlıyor; sonra ilki uyanıp o eski davete “evet” diyordu.</p>
+<p>Çözüm basitti: cevapsız daveti gerçekten iptal etmek. En sinsi hatalar bazen yapmayı unuttuğun şeylerdir.</p>
+<h2 id="oyun-sonu-tablosuyla-üç-sorun">Oyun sonu tablosuyla üç sorun</h2>
+<aside class="sn" id="sn-2"><span class="sn-n">2</span> <strong>Oyun sonu tablosu:</strong> Az taşlı bütün konumların kesin sonucunu içeren dev veritabanı. Yedi taşlı tablonun tamamı yaklaşık 18 terabayt. Lichess bunu herkesin sorabileceği bir hizmet olarak açıyor.</aside>
+<p>Tahtada şahlar dâhil yedi ya da daha az taş kaldığında satranç “çözülmüş” bir oyundur. Bu konumların hepsi bilgisayarlarla tek tek hesaplanıp dev bir tabloya yazılmıştır<sup class="fn"><a href="#fn-2" id="ref-2">2</a></sup>. Lichess’in analiz tahtasında taş sayısı azalınca açılış sekmesinin yerini alan oyun sonu tablosunu görmüşsünüzdür; işte o. Ona bir konum sorarsın, kesin cevabı verir: kazanılır, berabere ya da kaybedilir. Vezir de oyun sonunda düşünmeyi bırakıp bu tabloya soruyor.</p>
+<p>Kusursuz bir bilgi kaynağını dinlerken bile işler ters gidebiliyor. Vezir bunun üç yolunu keşfetti.</p>
+<h3 id="birincisi-beraberliğe-razı-olmak">Birincisi: Beraberliğe razı olmak</h3>
+<p>Bir oyunda Vezir, kendi değerlendirmesine göre iki piyon önde olduğunu düşünerek oyun sonuna girdi. Taş sayısı tablonun bildiği sınıra inince tabloya sordu. Tablo “beraberlik” dedi.</p>
+<p>Tablo haklıydı: iki taraf da doğru oynarsa o konum berabere. Ama işin inceliği o “doğru oynarsa” kısmında. Tabloya göre beraberliği koruyan birçok hamle vardı. Vezir listedeki <strong>ilk</strong> hamleyi oynadı. Sonra yine ilkini. Rakibin önüne hiçbir sorun koymayan, kitaptan çıkmış gibi pasif hamleler. Oyun berabere bitti:</p>
+<figure class="game" data-game="id4TBrbY"><a class="gc" href="https://lichess.org/id4TBrbY" rel="noopener" target="_blank"><svg class="gc-board" viewBox="-6 -6 252 252" aria-hidden="true"><rect x="-6" y="-6" width="252" height="252" fill="#10224d"/><rect x="0" y="0" width="240" height="240" fill="#efe5cf"/><g fill="#d6c49c"><rect x="30" y="0" width="30" height="30"/><rect x="90" y="0" width="30" height="30"/><rect x="150" y="0" width="30" height="30"/><rect x="210" y="0" width="30" height="30"/><rect x="0" y="30" width="30" height="30"/><rect x="60" y="30" width="30" height="30"/><rect x="120" y="30" width="30" height="30"/><rect x="180" y="30" width="30" height="30"/><rect x="30" y="60" width="30" height="30"/><rect x="90" y="60" width="30" height="30"/><rect x="150" y="60" width="30" height="30"/><rect x="210" y="60" width="30" height="30"/><rect x="0" y="90" width="30" height="30"/><rect x="60" y="90" width="30" height="30"/><rect x="120" y="90" width="30" height="30"/><rect x="180" y="90" width="30" height="30"/><rect x="30" y="120" width="30" height="30"/><rect x="90" y="120" width="30" height="30"/><rect x="150" y="120" width="30" height="30"/><rect x="210" y="120" width="30" height="30"/><rect x="0" y="150" width="30" height="30"/><rect x="60" y="150" width="30" height="30"/><rect x="120" y="150" width="30" height="30"/><rect x="180" y="150" width="30" height="30"/><rect x="30" y="180" width="30" height="30"/><rect x="90" y="180" width="30" height="30"/><rect x="150" y="180" width="30" height="30"/><rect x="210" y="180" width="30" height="30"/><rect x="0" y="210" width="30" height="30"/><rect x="60" y="210" width="30" height="30"/><rect x="120" y="210" width="30" height="30"/><rect x="180" y="210" width="30" height="30"/></g>
+    <g transform="translate(105 0)"><rect width="30" height="240" fill="#dcb468" opacity=".28"/></g>
+    <image href="../assets/pasa/boy.webp" x="82.71929824561403" y="52" width="74.56140350877193" height="170"/></svg><span class="gc-t"><span class="gc-h">Bu oyun Lichess’te</span><span class="gc-p">Hamle hamle izlemek için tahtaya dokunun.</span><span class="gc-b">Oyunu Lichess’te aç</span></span></a><figcaption><a href="https://lichess.org/id4TBrbY" rel="noopener">Oyunu Lichess’te aç</a></figcaption></figure>
+<p>Bir konumun teoride berabere olması, rakibin onu berabere tutabileceği anlamına gelmez. Hele saati azalmış bir rakip için. Şimdi tablo “beraberlik” dediğinde son sözü motor söylüyor. Tablo yalnızca beraberliği bozup kaybettirecek hamleleri ayıklıyor; Vezir kalanlar arasından kendi aramasıyla en iyisini seçiyor ve rakibe hata yapma fırsatı bırakan hamleleri arıyor. Paşa artık beraberlikte de rakibini yoruyor.</p>
+<h3 id="i-kincisi-tek-hamlelik-matı-kaçırmak">İkincisi: Tek hamlelik matı kaçırmak</h3>
+<aside class="sn" id="sn-3"><span class="sn-n">3</span> <strong>Mata kalan mesafe:</strong> İki taraf da en iyi şekilde oynarsa matın kaç hamle sonra geleceği. Tablolarda kısaca DTM olarak geçer. Her konum için bilinmez; bilinmediğinde tablo yalnızca sıfırlamaya kalan mesafeyi verir.</aside>
+<p>Başka bir oyunda Vezir’in tek hamlede mat edebileceği bir konum vardı. Tablo her hamle için mata kaç hamle kaldığını da söyler<sup class="fn"><a href="#fn-3" id="ref-3">3</a></sup>. Ama mat eden hamlenin kendisi için bu sayıyı boş gönderiyordu; o hamlenin “mat” olduğunu ayrı bir işaretle bildiriyordu. Vezir’in kodu ise o işarete bakmıyordu. Sayısı boş olan hamle sıralamada en sona düştü ve Vezir her seferinde “iki hamlede mat” diyen başka bir hamleyi seçti.</p>
+<aside class="sn" id="sn-4"><span class="sn-n">4</span> <strong>Üçlü tekrar:</strong> Aynı konum, aynı taraf oynayacakken ve rok ile geçerken alma hakları da aynıyken üç kez tahtaya gelirse oyun berabere biter. Lichess bunu kendiliğinden uygular.</aside>
+<p>Taşını iki kare arasında gidip getirdi, gidip getirdi. Aynı konum üçüncü kez tahtaya gelince oyun berabere bitti<sup class="fn"><a href="#fn-4" id="ref-4">4</a></sup>.</p>
+<p>Paşa için ağır bir gündü: mat elinin altındayken divanda üç tur attı ve beraberliğe razı oldu. Artık mat eden bir hamle varsa, tablo ne derse desin, önce o oynanıyor. Tablo konumlarında aynı konuma geri dönen hamlelerden de kaçınılıyor.</p>
+<h3 id="üçüncüsü-tabloyu-dinlerken-kaçan-galibiyet">Üçüncüsü: Tabloyu dinlerken kaçan galibiyet</h3>
+<p>Bu üçüncüsü henüz bir oyunda başıma gelmedi; kodu incelerken fark ettim. Ama gelseydi Vezir, kazanılmış bir oyunu tabloyu harfiyen dinlediği için berabere bitirecekti. Bence bu bölümdeki en önemli düzeltme bu.</p>
+<aside class="sn" id="sn-5"><span class="sn-n">5</span> <strong>Sıfırlamaya kalan mesafe:</strong> En iyi oyunla, 50 hamle sayacını sıfırlayan bir taş alma ya da piyon hamlesinin kaç hamle sonra geleceği. Tablolarda DTZ olarak geçer.</aside>
+<p>Tablo bir konum için iki farklı mesafe söyleyebilir. Biri <strong>mata kalan mesafe</strong>: “Doğru oynarsan 30 hamlede mat edersin.” Öbürü <strong>sıfırlamaya kalan mesafe</strong><sup class="fn"><a href="#fn-5" id="ref-5">5</a></sup>: “Doğru oynarsan 6 hamle içinde ya bir taş alırsın ya da bir piyon sürersin.”</p>
+<p>Bu ikinci sayı kimin umurunda diye düşünebilirsiniz. Mat varken neden taş almaya bakalım?</p>
+<p>Çünkü satrançta bir <strong>50 hamle kuralı</strong> var: arka arkaya 50 hamle boyunca kimse taş almaz ve kimse piyon oynamazsa oyun berabere biter. Mata kalan mesafe ise bu kuralı bilmez. Tablo size “60 hamlede mat” diyebilir. O 60 hamlenin içinde hiç taş alınmıyor ve hiç piyon oynanmıyorsa, mat gelmeden oyun kendiliğinden berabere biter.</p>
+<p>Bunu yol tarifine benzetiyorum. Navigasyon size en kısa yolu gösterir ama deponuzdaki benzinin yetip yetmeyeceğini bilmez. 50 hamle kuralı benzin deposu; taş almak ya da piyon sürmek benzinliğe uğramak. Yol kısaysa doğrudan gidersiniz. Uzunsa önce benzin alırsınız.</p>
+<p>Vezir’e tam olarak bunu öğrettim: <strong>mat, 50 hamle sayacı dolmadan rahatça geliyorsa en kısa matı oyna. Gelmiyorsa önce sayacı sıfırlayan yolu seç:</strong> taşı al, piyonu sür, sayacı baştan başlat, sonra mata devam et. Son hamleye kalmasın diye biraz da pay bıraktım.</p>
+<p>Koda dökünce birkaç satırlık bir koşul. Ama Vezir artık kazanılmış bir oyun sonunu, ne kadar uzun sürerse sürsün, sonuna kadar götürebiliyor. Tablo “kazanıyorsun” dediğinde bu artık gerçekten “kazanacaksın” demek.</p>
+<h2 id="küçük-bir-düzeltme-daha">Küçük bir düzeltme daha</h2>
+<aside class="dk"><img class="pasha-face" src="../assets/pasa/yuz-dusunuyor.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">Paşa der ki:</span> Tek atla mat aramak, kılıçsız sefere çıkmaktır. Yine de at attır.</p></aside>
+<p>Bir de küçük ama sevimli bir düzeltme var. Tahtada yalnızca iki şah ve bir at kaldığında Vezir hâlâ “bir at öndeyim” diye seviniyordu. Tek atla mat edilemeyeceğini ona da birinin söylemesi gerekiyordu. Bu tür konumlar artık doğrudan beraberlik sayılıyor.</p>
+<h2 id="bugüne-kadar">Bugüne kadar</h2>
+<p>Vezir Lichess’te oynadığı oyunların yarıdan fazlasını kazandı. <a href="https://lichess.org/@/VezirBOT" rel="noopener">Ona meydan okuyabilirsiniz</a>. Oyun sırasında sohbete <code>!eval</code> yazarsanız konumu nasıl gördüğünü, <code>!engine</code> yazarsanız kim olduğunu anlatıyor.</p>
+<p>Son kayıplarına tek tek baktım ve bir şey dikkatimi çekti. Son beş kaybın her birinde kritik hata, Vezir’in saatinde <strong>iki dakika civarı</strong> süre varken yapılmıştı. Zaman sıkıntısı yoktu. Bol vakti varken hızlı ve yanlış oynamıştı.</p>
+<p>Paşa düşünmesi gereken anda düşünmüyordu. Bir sonraki bölüm tam olarak bunu anlatıyor: Vezir’e saatini kullanmayı öğretmek. Bu serideki en sevdiğim kazancı da o getirdi.</p>
+<p>Vezir’in kaynak kodu GitHub’da: <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">github.com/Yagiz-Tyl/vezir</a></p>
+<div class="orn notes-orn" role="separator"><span></span></div>
+<h2 class="notes-h" id="notlar">Notlar</h2>
+<ol class="notes"><li id="fn-1"><strong>Konsol:</strong> Programların yazı ile çalıştığı, simgesiz siyah pencere. Vezir’in botu bu pencerede çalışıyor ve yaptığı her şeyi buraya yazıyor. <a class="fn-back" href="#ref-1" aria-label="Metne dön">↩︎</a></li><li id="fn-2"><strong>Oyun sonu tablosu:</strong> Az taşlı bütün konumların kesin sonucunu içeren dev veritabanı. Yedi taşlı tablonun tamamı yaklaşık 18 terabayt. Lichess bunu herkesin sorabileceği bir hizmet olarak açıyor. <a class="fn-back" href="#ref-2" aria-label="Metne dön">↩︎</a></li><li id="fn-3"><strong>Mata kalan mesafe:</strong> İki taraf da en iyi şekilde oynarsa matın kaç hamle sonra geleceği. Tablolarda kısaca DTM olarak geçer. Her konum için bilinmez; bilinmediğinde tablo yalnızca sıfırlamaya kalan mesafeyi verir. <a class="fn-back" href="#ref-3" aria-label="Metne dön">↩︎</a></li><li id="fn-4"><strong>Üçlü tekrar:</strong> Aynı konum, aynı taraf oynayacakken ve rok ile geçerken alma hakları da aynıyken üç kez tahtaya gelirse oyun berabere biter. Lichess bunu kendiliğinden uygular. <a class="fn-back" href="#ref-4" aria-label="Metne dön">↩︎</a></li><li id="fn-5"><strong>Sıfırlamaya kalan mesafe:</strong> En iyi oyunla, 50 hamle sayacını sıfırlayan bir taş alma ya da piyon hamlesinin kaç hamle sonra geleceği. Tablolarda DTZ olarak geçer. <a class="fn-back" href="#ref-5" aria-label="Metne dön">↩︎</a></li></ol>
+  </article>
+  </div>
+  <nav class="pager">
+    <a class="prev" href="../yazilar/tutmayan-fikirler-mezarligi.html"><span>Önceki bölüm</span>Tutmayan fikirler mezarlığı</a>
+    <a class="next" href="../yazilar/hicbir-sey-ogretmeden-159-elo.html"><span>Sonraki bölüm</span>Satranç bilgisi eklemeden +159 Elo</a>
+  </nav>
+</main>
+<script>(() => {
+  const prose = document.querySelector('.prose'), bar = document.querySelector('.progress span');
+  const toc = [...document.querySelectorAll('.toc a')], wrap = document.querySelector('.toc-wrap'), walker = document.querySelector('.walker');
+  const left = document.querySelector('.rail-left'), total = +left.dataset.min;
+  const heads = toc.map((a) => document.getElementById(a.getAttribute('href').slice(1)));
+  const L = (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar');
+  let tick = false;
+  const draw = () => {
+    tick = false;
+    const r = prose.getBoundingClientRect(), vh = innerHeight;
+    const p = Math.min(1, Math.max(0, (vh * 0.35 - r.top) / (r.height - vh * 0.35)));
+    bar.style.transform = 'scaleX(' + p + ')';
+    walker.style.transform = 'translateY(' + (p * (wrap.clientHeight - walker.clientHeight)) + 'px)';
+    left.textContent = L(Math.ceil(total * (1 - p) - 0.25));
+    let cur = -1; heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < vh * 0.4) cur = i; });
+    toc.forEach((a, i) => { a.classList.toggle('on', i === cur); a.classList.toggle('done', i < cur); });
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(draw); } }, { passive: true });
+  addEventListener('resize', draw); draw();
+  if (window.self === window.top) document.querySelectorAll('figure.game').forEach((f) => {
+    const id = f.dataset.game, fr = document.createElement('iframe');
+    fr.src = 'https://lichess.org/embed/game/' + id + '?theme=brown&bg=light'; fr.title = 'Lichess ' + id; fr.loading = 'lazy';
+    f.querySelector('.gc').replaceWith(fr);
+  });
+  document.querySelectorAll('sup.fn a').forEach((a) => a.addEventListener('click', (e) => {
+    const sn = document.getElementById('sn-' + a.textContent);
+    if (!sn || !sn.offsetParent || getComputedStyle(sn).float === 'none') return;
+    e.preventDefault(); sn.classList.remove('flash'); void sn.offsetWidth; sn.classList.add('flash');
+  }));
+})();</script>
+<footer class="foot">
+  <div class="foot-in">
+    <a class="foot-vezir" href="https://github.com/Yagiz-Tyl/vezir" rel="noopener" aria-label="Vezir’in kaynak kodu GitHub’da"><img class="foot-pasa" src="../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"><span class="bubble" aria-hidden="true">Kaynak koda buyurun</span></a>
+    <p>Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.<br><a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Kaynak kod GitHub’da</a></p>
+  </div>
+</footer>
+</body>
+</html>

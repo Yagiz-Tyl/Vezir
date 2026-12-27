@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One mouse click, and my bot lost on time | The Vizier’s Divan</title>
+<meta name="description" content="Vezir lost a game without making a single mistake; someone had clicked on its window. Plus three mishaps with the endgame tablebase.">
+<meta property="og:title" content="One mouse click, and my bot lost on time | The Vizier’s Divan">
+<meta property="og:description" content="Vezir lost a game without making a single mistake; someone had clicked on its window. Plus three mishaps with the endgame tablebase.">
+<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/04-dondu-en.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/pasa/favicon.png" type="image/png">
+<link rel="preload" href="../../assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body class="post">
+<a class="skip" href="#icerik">Skip to content</a>
+<header class="bar">
+  <a class="mark" href="../../en/index.html">The Vizier’s Divan</a>
+  <nav>
+    <a href="../../en/index.html#bolumler">Posts</a>
+    <a href="https://lichess.org/@/VezirBOT" rel="noopener">Challenge the bot</a>
+    <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Code</a>
+    <a href="../../index.html" lang="tr" hreflang="tr">Türkçe</a>
+  </nav>
+</header>
+
+<main id="icerik">
+  <header class="post-head">
+    <p class="num">Part IV</p>
+    <h1>One mouse click, and my bot lost on time</h1>
+    <p class="sum">Vezir lost a game without making a single mistake; someone had clicked on its window. Plus three mishaps with the endgame tablebase.</p>
+    <p class="meta">December 7, 2026, 8 min read</p>
+  </header>
+  <figure class="cover"><img src="../../assets/kapaklar/04-dondu-en.jpg" alt="" width="1600" height="900"></figure>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="post-body">
+  <aside class="rail" aria-label="In this part"><div class="rail-in">
+      <p class="rail-num">Part IV</p>
+      <p class="rail-h">One mouse click, and my bot lost on time</p>
+      <div class="toc-wrap"><ol class="toc"><li><a href="#freezing-without-a-single-error">Freezing without a single error</a></li><li><a href="#the-vanishing-good-game">The vanishing “good game”</a></li><li><a href="#two-games-at-once">Two games at once</a></li><li><a href="#three-tablebase-mishaps">Three tablebase mishaps</a></li><li><a href="#one-more-small-fix">One more small fix</a></li><li><a href="#so-far">So far</a></li></ol>
+      <div class="walker"><img class="pasha-mini" src="../../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"></div></div>
+      <p class="rail-left" data-min="8">about 8 min left</p>
+    </div></aside>
+  <article class="prose">
+<p>Writing a chess engine is one thing. Letting it loose in the world is another.</p>
+<p>An engine has a simple job: give it a position, it gives you a move. Running it as a bot on Lichess is a different job altogether. It has to connect to the server, accept or decline challenges, keep track of the clock, reconnect if the connection drops, and say “good game” when it’s over. And it has to do all of that on a Windows PC under my desk at home, day and night, while I’m asleep.</p>
+<p>This part is about the program that runs Vezir on Lichess.</p>
+<h2 id="freezing-without-a-single-error">Freezing without a single error</h2>
+<p>One morning I opened the bot’s log file. The game looked perfectly normal. Move 31, move 32, all fine. Then the log just <strong>stopped</strong>. No error, no warning. A half-written line, and then nothing. On Lichess the game was over: Vezir had <strong>lost on time</strong>.</p>
+<p>The program hadn’t crashed; the window was still open. It was even running. But it wasn’t writing anything and it wasn’t sending any moves. As if someone had stopped time.</p>
+<aside class="sn" id="sn-1"><span class="sn-n">1</span> <strong>Console:</strong> The plain black window where programs run and print text. Vezir’s bot runs in one and writes everything it does there.</aside>
+<p>The culprit turned up where I least expected it. The Windows <strong>console</strong><sup class="fn"><a href="#fn-1" id="ref-1">1</a></sup>, the black text window programs print into, has a feature called <strong>QuickEdit</strong>. The moment you click inside the window, it switches to text selection mode and quietly adds the word “Select” to the start of its title. From then on, every line the program tries to write is held back. The program wants to write a line, the window says “wait, the user is selecting something”, and the program freezes right there. Until somebody presses a key.</p>
+<aside class="dk"><img class="pasha-face" src="../../assets/pasa/yuz-sasirmis.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">The pasha says:</span> My move was ready; my turn to speak never came. The ice on the cover is from that wait.</p></aside>
+<p>So someone (I have a suspect) had clicked somewhere in the bot’s window while looking at it, then gone off to do something else. And Vezir sat there, move ready, waiting for permission to play it, until its flag fell. It had asked the council for the floor, and nobody gave it. That’s the frozen pasha on the cover.</p>
+<p>I added a few lines to the bot’s startup script to switch the feature off. Since then I can click on that window as much as I like.</p>
+<p>However good the engine is, the environment it runs in is part of the system. Logs speak not only when something happens but also when nothing does. A log that stops mid-line tells you as much as an error message.</p>
+<h2 id="the-vanishing-good-game">The vanishing “good game”</h2>
+<p>At the end of each game, Vezir would write its opponent a short message: good game, plus a link to its code. A courteous pasha.</p>
+<p>Then I noticed the messages never appeared. The bot sent them, Lichess said “OK, got it”, but nothing showed up in the chat. After a long search I learned that Lichess <strong>silently deletes</strong> chat messages from bots that contain links. A sensible measure against spam. But because it’s silent, you start by suspecting your own code.</p>
+<p>The message no longer has a link, just the project’s name. Anyone curious will find it.</p>
+<h2 id="two-games-at-once">Two games at once</h2>
+<p>The bot’s setting was clear: one game at a time. One day I saw in the logs that two games had been played simultaneously, both sharing the same computer, each with half a brain. One pasha, two councils.</p>
+<p>Here’s what happened: when Vezir was idle, it sent a challenge to another bot, and if no answer came within 30 seconds, it looked for someone else. But it <strong>didn’t withdraw</strong> the first challenge. Meanwhile the second bot accepted and a game started; then the first one woke up and said “yes” to the old challenge.</p>
+<p>The fix was simple: actually cancel the unanswered challenge. Sometimes the sneakiest bugs are the things you forgot to do.</p>
+<h2 id="three-tablebase-mishaps">Three tablebase mishaps</h2>
+<aside class="sn" id="sn-2"><span class="sn-n">2</span> <strong>Endgame tablebase:</strong> A huge database with the exact result of every position with few pieces. The full seven-piece table is about 18 terabytes. Lichess offers it as a service anyone can query.</aside>
+<p>With seven pieces or fewer on the board, kings included, chess is a “solved” game. Every one of those positions has been worked out by computers and written into a huge table, the endgame tablebase<sup class="fn"><a href="#fn-2" id="ref-2">2</a></sup>. You’ve probably seen it on Lichess’s analysis board, where the endgame table replaces the opening explorer once only a few pieces are left. Ask the table about a position and it gives you the exact answer: win, draw or loss. In the endgame, Vezir stops thinking and asks this table.</p>
+<p>Even when you listen to a flawless source of truth, things can go wrong. Vezir discovered three ways.</p>
+<h3 id="one-settling-for-a-draw">One: settling for a draw</h3>
+<p>In one game, Vezir went into the endgame about two pawns up by its own evaluation. Once the piece count dropped to what the table knows, it asked. The table said “draw”.</p>
+<p>The table was right: if both sides play correctly, that position is a draw. But read the small print: <em>if both sides play correctly</em>. According to the table, many moves kept the draw. Vezir played the <strong>first</strong> one on the list. Then the first one again. Passive, textbook moves that never set the opponent a single problem. The game ended in a draw:</p>
+<figure class="game" data-game="id4TBrbY"><a class="gc" href="https://lichess.org/id4TBrbY" rel="noopener" target="_blank"><svg class="gc-board" viewBox="-6 -6 252 252" aria-hidden="true"><rect x="-6" y="-6" width="252" height="252" fill="#10224d"/><rect x="0" y="0" width="240" height="240" fill="#efe5cf"/><g fill="#d6c49c"><rect x="30" y="0" width="30" height="30"/><rect x="90" y="0" width="30" height="30"/><rect x="150" y="0" width="30" height="30"/><rect x="210" y="0" width="30" height="30"/><rect x="0" y="30" width="30" height="30"/><rect x="60" y="30" width="30" height="30"/><rect x="120" y="30" width="30" height="30"/><rect x="180" y="30" width="30" height="30"/><rect x="30" y="60" width="30" height="30"/><rect x="90" y="60" width="30" height="30"/><rect x="150" y="60" width="30" height="30"/><rect x="210" y="60" width="30" height="30"/><rect x="0" y="90" width="30" height="30"/><rect x="60" y="90" width="30" height="30"/><rect x="120" y="90" width="30" height="30"/><rect x="180" y="90" width="30" height="30"/><rect x="30" y="120" width="30" height="30"/><rect x="90" y="120" width="30" height="30"/><rect x="150" y="120" width="30" height="30"/><rect x="210" y="120" width="30" height="30"/><rect x="0" y="150" width="30" height="30"/><rect x="60" y="150" width="30" height="30"/><rect x="120" y="150" width="30" height="30"/><rect x="180" y="150" width="30" height="30"/><rect x="30" y="180" width="30" height="30"/><rect x="90" y="180" width="30" height="30"/><rect x="150" y="180" width="30" height="30"/><rect x="210" y="180" width="30" height="30"/><rect x="0" y="210" width="30" height="30"/><rect x="60" y="210" width="30" height="30"/><rect x="120" y="210" width="30" height="30"/><rect x="180" y="210" width="30" height="30"/></g>
+    <g transform="translate(105 0)"><rect width="30" height="240" fill="#dcb468" opacity=".28"/></g>
+    <image href="../../assets/pasa/boy.webp" x="82.71929824561403" y="52" width="74.56140350877193" height="170"/></svg><span class="gc-t"><span class="gc-h">This game is on Lichess</span><span class="gc-p">Tap the board to replay it move by move.</span><span class="gc-b">Open the game on Lichess</span></span></a><figcaption><a href="https://lichess.org/id4TBrbY" rel="noopener">Open the game on Lichess</a></figcaption></figure>
+<p>A position being drawn in theory doesn’t mean the opponent can actually hold it, especially a bot in time trouble. Now, when the table says “draw”, the engine has the last word. The table only vetoes moves that would lose the draw; among the rest, Vezir picks the best by its own search, looking for moves that leave the opponent room to go wrong. The pasha now makes his opponents work for a draw.</p>
+<h3 id="two-missing-mate-in-one">Two: missing mate in one</h3>
+<aside class="sn" id="sn-3"><span class="sn-n">3</span> <strong>Distance to mate:</strong> How many moves until mate, if both sides play perfectly. Called DTM in tablebases. It isn’t known for every position; when it isn’t, the table only gives the distance to zeroing.</aside>
+<p>Another time, Vezir had a mate in one. The table also tells you, for each move, how many moves are left until mate<sup class="fn"><a href="#fn-3" id="ref-3">3</a></sup>. But for the mating move itself it left that number blank, and flagged the move as “mate” separately. Vezir’s code didn’t look at that flag. The move with the blank number dropped to the bottom of the ranking, so Vezir kept choosing a different move that said “mate in two”.</p>
+<aside class="sn" id="sn-4"><span class="sn-n">4</span> <strong>Threefold repetition:</strong> If the same position, with the same side to move and the same castling and en passant rights, appears three times, the game is a draw. Lichess applies this automatically.</aside>
+<p>It shuffled its piece between two squares, back and forth, back and forth. When the same position appeared for the third time, the game was drawn<sup class="fn"><a href="#fn-4" id="ref-4">4</a></sup>.</p>
+<p>A hard day for the pasha: mate was within arm’s reach, and instead he paced the council chamber three times and settled for a draw. Now, if a mating move exists, it’s played first, whatever the table says. And in tablebase positions, moves that return to an earlier position are avoided.</p>
+<h3 id="three-the-win-that-slips-away">Three: the win that slips away</h3>
+<p>This third one hasn’t happened in a game yet; I spotted it while reading the code. But if it had, Vezir would have drawn a won game while following the table to the letter. To me, this is the most important fix in this part.</p>
+<aside class="sn" id="sn-5"><span class="sn-n">5</span> <strong>Distance to zeroing:</strong> With perfect play, how many moves until a capture or pawn move resets the fifty-move counter. Called DTZ in tablebases.</aside>
+<p>The table can tell you two different distances. One is the <strong>distance to mate</strong>: “Play correctly and you mate in 30 moves.” The other is the <strong>distance to zeroing</strong><sup class="fn"><a href="#fn-5" id="ref-5">5</a></sup>: “Play correctly and within 6 moves you’ll capture something or push a pawn.”</p>
+<p>Who cares about the second one, you might ask. Why worry about captures when there’s a mate?</p>
+<p>Because chess has a <strong>fifty-move rule</strong>: if 50 moves go by in a row without a capture or a pawn move, the game is drawn. And the distance to mate knows nothing about that rule. The table can tell you “mate in 60”; if those 60 moves contain no capture and no pawn move, the game is drawn before the mate arrives.</p>
+<p>I think of it like a satnav. It shows you the shortest route, but it doesn’t know whether you have enough fuel. The fifty-move rule is the fuel tank; a capture or a pawn move is a stop at a petrol station. If the trip is short, you drive straight there. If it’s long, you fill up first.</p>
+<p>That’s exactly what I taught Vezir: <strong>if mate comes comfortably before the fifty-move counter runs out, play the shortest mate. If not, first take the path that resets the counter:</strong> capture the piece, push the pawn, start the counter again, then carry on to mate. With a little margin, so it never comes down to the last move.</p>
+<p>It’s a small condition in the code. But Vezir can now convert a won endgame all the way, however long it takes. When the table says “you’re winning”, that now really means “you will win”.</p>
+<h2 id="one-more-small-fix">One more small fix</h2>
+<aside class="dk"><img class="pasha-face" src="../../assets/pasa/yuz-dusunuyor.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">The pasha says:</span> A knight is still a knight. I maintain it was a moral advantage.</p></aside>
+<p>This one is rather sweet. With just two kings and a knight left, Vezir used to cheer “I’m a knight up!” Somebody had to break it to the pasha that you can’t mate with a lone knight. Such positions now count as draws straight away.</p>
+<h2 id="so-far">So far</h2>
+<p>Vezir has won more than half of its games on Lichess. <a href="https://lichess.org/@/VezirBOT" rel="noopener">You can challenge it</a>. Type <code>!eval</code> in the chat during a game and it’ll tell you how it sees the position; <code>!engine</code> and it’ll tell you who it is.</p>
+<p>I went through its recent losses one by one and noticed something. In each of its last five losses, the critical mistake was made with <strong>about two minutes</strong> left on Vezir’s clock. No time trouble. Plenty of time, and it played fast and wrong.</p>
+<p>The pasha wasn’t thinking when he needed to. The next part is exactly about that: teaching Vezir to use its clock. My favourite gain in this series involved no chess at all: just an hourglass.</p>
+<p>Vezir’s source code is on GitHub: <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">github.com/Yagiz-Tyl/vezir</a></p>
+<div class="orn notes-orn" role="separator"><span></span></div>
+<h2 class="notes-h" id="notlar">Notes</h2>
+<ol class="notes"><li id="fn-1"><strong>Console:</strong> The plain black window where programs run and print text. Vezir’s bot runs in one and writes everything it does there. <a class="fn-back" href="#ref-1" aria-label="Back to the text">↩︎</a></li><li id="fn-2"><strong>Endgame tablebase:</strong> A huge database with the exact result of every position with few pieces. The full seven-piece table is about 18 terabytes. Lichess offers it as a service anyone can query. <a class="fn-back" href="#ref-2" aria-label="Back to the text">↩︎</a></li><li id="fn-3"><strong>Distance to mate:</strong> How many moves until mate, if both sides play perfectly. Called DTM in tablebases. It isn’t known for every position; when it isn’t, the table only gives the distance to zeroing. <a class="fn-back" href="#ref-3" aria-label="Back to the text">↩︎</a></li><li id="fn-4"><strong>Threefold repetition:</strong> If the same position, with the same side to move and the same castling and en passant rights, appears three times, the game is a draw. Lichess applies this automatically. <a class="fn-back" href="#ref-4" aria-label="Back to the text">↩︎</a></li><li id="fn-5"><strong>Distance to zeroing:</strong> With perfect play, how many moves until a capture or pawn move resets the fifty-move counter. Called DTZ in tablebases. <a class="fn-back" href="#ref-5" aria-label="Back to the text">↩︎</a></li></ol>
+  </article>
+  </div>
+  <nav class="pager">
+    <a class="prev" href="../../en/posts/graveyard-of-ideas.html"><span>Previous part</span>Here lie good ideas: a graveyard of engine features that didn’t work</a>
+    <a class="next" href="../../en/posts/plus-159-elo-without-teaching.html"><span>Next part</span>+159 Elo without teaching it any chess</a>
+  </nav>
+</main>
+<script>(() => {
+  const prose = document.querySelector('.prose'), bar = document.querySelector('.progress span');
+  const toc = [...document.querySelectorAll('.toc a')], wrap = document.querySelector('.toc-wrap'), walker = document.querySelector('.walker');
+  const left = document.querySelector('.rail-left'), total = +left.dataset.min;
+  const heads = toc.map((a) => document.getElementById(a.getAttribute('href').slice(1)));
+  const L = (n) => (n > 0 ? `about ${n} min left` : 'the last lines');
+  let tick = false;
+  const draw = () => {
+    tick = false;
+    const r = prose.getBoundingClientRect(), vh = innerHeight;
+    const p = Math.min(1, Math.max(0, (vh * 0.35 - r.top) / (r.height - vh * 0.35)));
+    bar.style.transform = 'scaleX(' + p + ')';
+    walker.style.transform = 'translateY(' + (p * (wrap.clientHeight - walker.clientHeight)) + 'px)';
+    left.textContent = L(Math.ceil(total * (1 - p) - 0.25));
+    let cur = -1; heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < vh * 0.4) cur = i; });
+    toc.forEach((a, i) => { a.classList.toggle('on', i === cur); a.classList.toggle('done', i < cur); });
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(draw); } }, { passive: true });
+  addEventListener('resize', draw); draw();
+  if (window.self === window.top) document.querySelectorAll('figure.game').forEach((f) => {
+    const id = f.dataset.game, fr = document.createElement('iframe');
+    fr.src = 'https://lichess.org/embed/game/' + id + '?theme=brown&bg=light'; fr.title = 'Lichess ' + id; fr.loading = 'lazy';
+    f.querySelector('.gc').replaceWith(fr);
+  });
+  document.querySelectorAll('sup.fn a').forEach((a) => a.addEventListener('click', (e) => {
+    const sn = document.getElementById('sn-' + a.textContent);
+    if (!sn || !sn.offsetParent || getComputedStyle(sn).float === 'none') return;
+    e.preventDefault(); sn.classList.remove('flash'); void sn.offsetWidth; sn.classList.add('flash');
+  }));
+})();</script>
+<footer class="foot">
+  <div class="foot-in">
+    <a class="foot-vezir" href="https://github.com/Yagiz-Tyl/vezir" rel="noopener" aria-label="Vezir’s source code on GitHub"><img class="foot-pasa" src="../../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"><span class="bubble" aria-hidden="true">This way to the code</span></a>
+    <p>Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.<br><a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Source code on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

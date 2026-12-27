@@ -35,6 +35,7 @@ Every change is measured by playing hundreds, if needed thousands, of games agai
 | [`tools/`](tools) | Engine matches, network training and analysis tools |
 | [`tests/`](tests) | Automated tests |
 | [`notlar/`](notlar) | Measurement results |
+| [`blog/`](blog), [`docs/`](docs) | The development blog: sources and the generated site |
 
 ## License
 

@@ -35,6 +35,7 @@ Her değişiklik eski sürüme karşı yüzlerce, gerekirse binlerce oyun oynat�
 | [`tools/`](tools) | Motor maçları, ağ eğitimi ve analiz araçları |
 | [`tests/`](tests) | Otomatik testler |
 | [`notlar/`](notlar) | Ölçüm sonuçları |
+| [`blog/`](blog), [`docs/`](docs) | Geliştirme blogu: yazıların kaynağı ve üretilen site |
 
 ## Lisans
 

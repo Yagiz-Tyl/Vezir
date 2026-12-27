@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kilograms in one pan, pounds in the other: why my neural network kept losing | The Vizier’s Divan</title>
+<meta name="description" content="I gave Vezir an evaluation that learns from its own games. It lost to the old handcrafted rules. The culprit was a single missing number: 2.6.">
+<meta property="og:title" content="Kilograms in one pan, pounds in the other: why my neural network kept losing | The Vizier’s Divan">
+<meta property="og:description" content="I gave Vezir an evaluation that learns from its own games. It lost to the old handcrafted rules. The culprit was a single missing number: 2.6.">
+<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/02-terazi-en.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/pasa/favicon.png" type="image/png">
+<link rel="preload" href="../../assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body class="post">
+<a class="skip" href="#icerik">Skip to content</a>
+<header class="bar">
+  <a class="mark" href="../../en/index.html">The Vizier’s Divan</a>
+  <nav>
+    <a href="../../en/index.html#bolumler">Posts</a>
+    <a href="https://lichess.org/@/VezirBOT" rel="noopener">Challenge the bot</a>
+    <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Code</a>
+    <a href="../../index.html" lang="tr" hreflang="tr">Türkçe</a>
+  </nav>
+</header>
+
+<main id="icerik">
+  <header class="post-head">
+    <p class="num">Part II</p>
+    <h1>Kilograms in one pan, pounds in the other: why my neural network kept losing</h1>
+    <p class="sum">I gave Vezir an evaluation that learns from its own games. It lost to the old handcrafted rules. The culprit was a single missing number: 2.6.</p>
+    <p class="meta">December 7, 2026, 7 min read</p>
+  </header>
+  <figure class="cover"><img src="../../assets/kapaklar/02-terazi-en.jpg" alt="" width="1600" height="900"></figure>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="post-body">
+  <aside class="rail" aria-label="In this part"><div class="rail-in">
+      <p class="rail-num">Part II</p>
+      <p class="rail-h">Kilograms in one pan, pounds in the other: why my neural network kept losing</p>
+      <div class="toc-wrap"><ol class="toc"><li><a href="#handcrafted-rules">Handcrafted rules</a></li><li><a href="#a-brain-that-learns-from-its-own-games">A brain that learns from its own games</a></li><li><a href="#when-it-should-win-and-doesn-t">When it should win and doesn’t</a></li><li><a href="#lower-error-weaker-engine">Lower error, weaker engine</a></li><li><a href="#the-second-network-and-beyond">The second network and beyond</a></li><li><a href="#what-s-next">What’s next?</a></li></ol>
+      <div class="walker"><img class="pasha-mini" src="../../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"></div></div>
+      <p class="rail-left" data-min="7">about 7 min left</p>
+    </div></aside>
+  <article class="prose">
+<p>In the last part, I described how Vezir was born. It was fast, its perft numbers matched, and it had beaten Stockfish level 8 on Lichess. But against strong bots the same thing kept happening: the opening ended level, then the position slowly and quietly got worse.</p>
+<p>There was no single big mistake, just a lot of small misjudgements. They all came from the same place: the part of Vezir that looks at a position and decides “is this good or bad?” That part is called the <strong>evaluation</strong>.</p>
+<h2 id="handcrafted-rules">Handcrafted rules</h2>
+<p>Until then, Vezir’s evaluation was handcrafted. Think of it as a list of rules in a pasha’s head:</p>
+<ul><li>A pawn is worth 1, a knight or bishop a bit over 3, a rook 5, a queen 9.</li><li>A knight on the rim is dim.</li><li>A rook is happy on an open file.</li><li>The king should hide in the middlegame and march to the centre in the endgame.</li><li>Doubled pawns are bad, passed pawns are good. And dozens more.</li></ul>
+<p>The pasha knows every one of these rules by heart. Ask him why they’re true and he’ll tell you that’s how it has always been done.</p>
+<aside class="sn" id="sn-1"><span class="sn-n">1</span> <strong>Automatic tuning:</strong> Letting the computer adjust an evaluation’s weights so they agree as well as possible with real game results.</aside>
+<p>I didn’t tune the weights of these rules by hand; I let the computer do it<sup class="fn"><a href="#fn-1" id="ref-1">1</a></sup>. You take a million positions from games whose results you know. Then you adjust the weights so that when the evaluation says “White is better”, White did in fact mostly win. The tuning lowered the error a little.</p>
+<p>But however long the list gets, it hits a ceiling. In chess the answer to “why is this position good?” rarely fits into a single rule.</p>
+<h2 id="a-brain-that-learns-from-its-own-games">A brain that learns from its own games</h2>
+<aside class="sn" id="sn-2"><span class="sn-n">2</span> <strong>NNUE:</strong> The small, fast neural network chess engines use to evaluate positions. The name stands for “efficiently updatable neural network”.</aside>
+<p>Today almost every strong engine evaluates positions with a small neural network. These networks are called <strong>NNUE</strong><sup class="fn"><a href="#fn-2" id="ref-2">2</a></sup>.</p>
+<aside class="sn" id="sn-3"><span class="sn-n">3</span> <strong>Accumulator:</strong> The intermediate result of the network’s first layer, carried from move to move. When a piece moves, only that piece’s contribution is updated instead of recomputing everything.</aside>
+<p>The trick is speed. A move changes only one or two pieces on the board. The network’s expensive first layer isn’t recomputed from scratch each time; only the contribution of the pieces that moved is subtracted and the new one added. The running sum where this is kept is called the <strong>accumulator</strong><sup class="fn"><a href="#fn-3" id="ref-3">3</a></sup>. I checked it on thousands of positions: the shortcut and a full recomputation agreed to the last digit.</p>
+<p>Vezir’s network is small. The input is the board itself: which piece stands on which square. In the middle there’s a 256-neuron layer that looks at the position from each side’s point of view separately. At the output, a single number: the score of the position.</p>
+<p>What would it learn from? I didn’t want to use anyone else’s data. Vezir played thousands of games against itself. Each game began with a few random moves so the games wouldn’t be copies of each other. Those games produced millions of positions, each labelled with the engine’s score at the time and the final result of the game. I wrote the training program myself as well.</p>
+<p>I trained it. The training error went down, the charts looked lovely. I plugged the network into the engine and played it against the old handcrafted evaluation.</p>
+<p>It lost.</p>
+<p>I trained it again several times with different settings. It lost every time: at best 70 Elo behind, at worst <strong>142 Elo</strong> behind.</p>
+<h2 id="when-it-should-win-and-doesn-t">When it should win and doesn’t</h2>
+<p>This is where I held a small council with myself. This method had carried every strong engine forward, and mine was losing to a list of rules. I questioned everything I could think of. Is the network too small? Too little data? Is the training set up wrong?</p>
+<p>None of the above. The answer was far more boring.</p>
+<p>When you train a network, you give it a target: “for this position, predict this number.” My target was a mix of two things: the score the engine gave the position, and the actual result of the game. I first turned the score into a winning chance, then blended it with the result.</p>
+<p>The problem was in that conversion. When Vezir said “I’m a pawn up”, in real games that meant about a 66% chance of winning. My formula said 56% for the same position. I had actually found the number that closes that gap earlier, while tuning the weights: <strong>2.6</strong>. It just never made it into the recipe for the network’s target.</p>
+<aside class="dk"><img class="pasha-face" src="../../assets/pasa/yuz-memnun.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">The pasha says:</span> In my day we weighed things in <em>okka</em>, 1,282 grams apiece. Kilograms and pounds came later, to confuse networks.</p></aside>
+<p>So I was handing the network two numbers, one weighed in kilograms and the other in pounds, and asking it to learn the average. The network did its best and learned something in between that matched neither.</p>
+<p>The fix was that one number, in two places. Same data, same network, same training program, and the result:</p>
+<aside class="olc"><p class="olc-h">Measured</p><p class="olc-n"><i class="sg">+</i>115<span> ± 55</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="102.7" y="9" width="53.7" height="6" rx="3" class="r"/><circle cx="129.6" cy="12" r="4.5" class="d"/></svg><p class="olc-d">The fixed network against the handcrafted rules <b>accepted</b></p></aside>
+<blockquote><p>From 70–142 Elo behind to <strong>115 Elo ahead</strong>.</p></blockquote>
+<p>When I found the bug, I laughed out loud. I’d spent days questioning the network’s architecture; the culprit was a multiplier. A longer match confirmed the fix.</p>
+<p>The scale on the cover shows that moment: the neural network in one pan, the handcrafted rules in the other. Look at what’s stamped on the little brass weight in the network’s pan.</p>
+<p>Since then I’ve had one more rule: when something should clearly win but loses, I check the units, the scales and the signs first. The problem usually isn’t in the exciting part. It’s in the plumbing.</p>
+<h2 id="lower-error-weaker-engine">Lower error, weaker engine</h2>
+<p>One more thing nearly fooled me.</p>
+<p>Next I changed the network’s structure: when the king was on the right half of the board, the network mirrored the board and always looked at it from the left half. That way it wouldn’t have to learn the same thing twice. The new network’s measured error came out lower. Its report card was spotless.</p>
+<aside class="olc"><p class="olc-h">Measured</p><p class="olc-n neg"><i class="sg">−</i>113<span> ± 47</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="2.0" y="9" width="39.1" height="6" rx="3" class="r neg"/><circle cx="18.1" cy="12" r="4.5" class="d neg"/></svg><p class="olc-d">The mirrored network against the plain one <b>rejected</b></p></aside>
+<aside class="dk"><img class="pasha-face" src="../../assets/pasa/yuz-sasirmis.webp" width="132" height="132" alt="" loading="lazy" decoding="async"><p><span class="dk-h">The pasha says:</span> Straight A’s, zero on the board. In the graveyard I saved it the finest turban.</p></aside>
+<p>In games it lost by <strong>113 Elo</strong> to the old network. Top of the class on paper, bottom of the table on the board.</p>
+<p>The likely cause was too little data. The positions I measured the error on came from the same games as the training positions, so that lower error painted a rosier picture than reality. A training chart gives you a hint; games give you the verdict. That idea now lies in the next part’s graveyard.</p>
+<h2 id="the-second-network-and-beyond">The second network and beyond</h2>
+<aside class="olc"><p class="olc-h">Measured</p><p class="olc-n"><i class="sg">+</i>68<span> ± 29</span> <small>Elo</small></p><svg class="olc-bar" viewBox="0 0 220 24" aria-hidden="true"><line x1="0" y1="12" x2="220" y2="12" class="ax"/><line x1="24.4" y1="9" x2="24.4" y2="15" class="tk"/><line x1="73.3" y1="4" x2="73.3" y2="20" class="zero"/><line x1="122.2" y1="9" x2="122.2" y2="15" class="tk"/><line x1="171.1" y1="9" x2="171.1" y2="15" class="tk"/><line x1="218.0" y1="9" x2="218.0" y2="15" class="tk"/><rect x="92.4" y="9" width="28.4" height="6" rx="3" class="r"/><circle cx="106.6" cy="12" r="4.5" class="d"/></svg><p class="olc-d">The second network against the first <b>accepted</b></p></aside>
+<p>What came next was less dramatic and more fun. My desktop PC kept playing Vezir against itself at night to generate data. The second network was trained on about twice as much data and beat the first by around 70 Elo. The bot on Lichess played with this network for the following week.</p>
+<aside class="sn" id="sn-4"><span class="sn-n">4</span> <strong>Zugzwang:</strong> A position where it’s your turn and every move makes things worse. The kind of position that makes you wish you could pass.</aside>
+<p>To see where the network was weak, I picked 5,000 puzzles from Lichess’s public puzzle database and had Vezir solve them. It solved 93% of them. Nearly flawless on mates and forks. But noticeably weaker in zugzwang<sup class="fn"><a href="#fn-4" id="ref-4">4</a></sup> positions and queen endgames. Vezir knows how to attack; it doesn’t yet know how to wait, or when doing nothing is the best move. A very pasha-like impatience.</p>
+<p>I collected the third network’s data with that weakness in mind: more than 140 million positions, a third of them endgames with ten pieces or fewer. Part VI tells what happened. A small spoiler: the pasha’s turban grew quite a bit.</p>
+<h2 id="what-s-next">What’s next?</h2>
+<p>The next part is the graveyard of ideas that didn’t work: eight ideas that look wonderful in theory and, once put to the test, gained Vezir nothing.</p>
+<p>Vezir’s source code is on GitHub: <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">github.com/Yagiz-Tyl/vezir</a></p>
+<div class="orn notes-orn" role="separator"><span></span></div>
+<h2 class="notes-h" id="notlar">Notes</h2>
+<ol class="notes"><li id="fn-1"><strong>Automatic tuning:</strong> Letting the computer adjust an evaluation’s weights so they agree as well as possible with real game results. <a class="fn-back" href="#ref-1" aria-label="Back to the text">↩︎</a></li><li id="fn-2"><strong>NNUE:</strong> The small, fast neural network chess engines use to evaluate positions. The name stands for “efficiently updatable neural network”. <a class="fn-back" href="#ref-2" aria-label="Back to the text">↩︎</a></li><li id="fn-3"><strong>Accumulator:</strong> The intermediate result of the network’s first layer, carried from move to move. When a piece moves, only that piece’s contribution is updated instead of recomputing everything. <a class="fn-back" href="#ref-3" aria-label="Back to the text">↩︎</a></li><li id="fn-4"><strong>Zugzwang:</strong> A position where it’s your turn and every move makes things worse. The kind of position that makes you wish you could pass. <a class="fn-back" href="#ref-4" aria-label="Back to the text">↩︎</a></li></ol>
+  </article>
+  </div>
+  <nav class="pager">
+    <a class="prev" href="../../en/posts/instead-of-borrowing-stockfish.html"><span>Previous part</span>Instead of borrowing Stockfish, I wrote my own engine</a>
+    <a class="next" href="../../en/posts/graveyard-of-ideas.html"><span>Next part</span>Here lie good ideas: a graveyard of engine features that didn’t work</a>
+  </nav>
+</main>
+<script>(() => {
+  const prose = document.querySelector('.prose'), bar = document.querySelector('.progress span');
+  const toc = [...document.querySelectorAll('.toc a')], wrap = document.querySelector('.toc-wrap'), walker = document.querySelector('.walker');
+  const left = document.querySelector('.rail-left'), total = +left.dataset.min;
+  const heads = toc.map((a) => document.getElementById(a.getAttribute('href').slice(1)));
+  const L = (n) => (n > 0 ? `about ${n} min left` : 'the last lines');
+  let tick = false;
+  const draw = () => {
+    tick = false;
+    const r = prose.getBoundingClientRect(), vh = innerHeight;
+    const p = Math.min(1, Math.max(0, (vh * 0.35 - r.top) / (r.height - vh * 0.35)));
+    bar.style.transform = 'scaleX(' + p + ')';
+    walker.style.transform = 'translateY(' + (p * (wrap.clientHeight - walker.clientHeight)) + 'px)';
+    left.textContent = L(Math.ceil(total * (1 - p) - 0.25));
+    let cur = -1; heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < vh * 0.4) cur = i; });
+    toc.forEach((a, i) => { a.classList.toggle('on', i === cur); a.classList.toggle('done', i < cur); });
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(draw); } }, { passive: true });
+  addEventListener('resize', draw); draw();
+  if (window.self === window.top) document.querySelectorAll('figure.game').forEach((f) => {
+    const id = f.dataset.game, fr = document.createElement('iframe');
+    fr.src = 'https://lichess.org/embed/game/' + id + '?theme=brown&bg=light'; fr.title = 'Lichess ' + id; fr.loading = 'lazy';
+    f.querySelector('.gc').replaceWith(fr);
+  });
+  document.querySelectorAll('sup.fn a').forEach((a) => a.addEventListener('click', (e) => {
+    const sn = document.getElementById('sn-' + a.textContent);
+    if (!sn || !sn.offsetParent || getComputedStyle(sn).float === 'none') return;
+    e.preventDefault(); sn.classList.remove('flash'); void sn.offsetWidth; sn.classList.add('flash');
+  }));
+})();</script>
+<footer class="foot">
+  <div class="foot-in">
+    <a class="foot-vezir" href="https://github.com/Yagiz-Tyl/vezir" rel="noopener" aria-label="Vezir’s source code on GitHub"><img class="foot-pasa" src="../../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"><span class="bubble" aria-hidden="true">This way to the code</span></a>
+    <p>Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.<br><a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Source code on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

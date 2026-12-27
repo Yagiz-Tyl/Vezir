@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Vizier’s Divan</title>
+<meta name="description" content="The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.">
+<meta property="og:title" content="The Vizier’s Divan">
+<meta property="og:description" content="The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.">
+<meta property="og:image" content="https://yagiz-tyl.github.io/vezir/assets/kapaklar/01-dogus-en.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/pasa/favicon.png" type="image/png">
+<link rel="preload" href="../assets/fonts/Gloock-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/CrimsonPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="home">
+<a class="skip" href="#icerik">Skip to content</a>
+<header class="bar">
+  <a class="mark" href="../en/index.html">The Vizier’s Divan</a>
+  <nav>
+    <a href="../en/index.html#bolumler">Posts</a>
+    <a href="https://lichess.org/@/VezirBOT" rel="noopener">Challenge the bot</a>
+    <a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Code</a>
+    <a href="../index.html" lang="tr" hreflang="tr">Türkçe</a>
+  </nav>
+</header>
+
+<main id="icerik">
+  <section class="hero">
+    <div class="hero-text">
+      <h1><span>The Vizier’s</span> <span>Divan</span></h1>
+      <p>The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.</p>
+      <a class="cta" href="../en/posts/instead-of-borrowing-stockfish.html">Start with the first post</a>
+    </div>
+    <img class="hero-art" src="../assets/pasa/kemer.webp" width="1000" height="1319" alt="Vezir Pasha standing under a starry arch, a decree in his hands" fetchpriority="high">
+  </section>
+  <section class="plates" id="bolumler">
+    <div class="plates-head"><h2>The parts</h2><p>The posts are a series, written to be read in order. This blog is complete in six parts; the story continues in the new blog, <a href="../sefer/en/index.html">The Vizier’s Campaign</a>.</p></div>
+    
+    <article class="plate ">
+      <a class="plate-img" href="../en/posts/instead-of-borrowing-stockfish.html" tabindex="-1" aria-hidden="true"><img src="../assets/kapaklar/01-dogus-en.jpg" alt="" width="1600" height="900" loading="eager"></a>
+      <div class="plate-text">
+        <p class="num">Part I</p>
+        <h3><a href="../en/posts/instead-of-borrowing-stockfish.html">Instead of borrowing Stockfish, I wrote my own engine</a></h3>
+        <p class="sum">I was planning a chess coach app powered by Stockfish. Then a dangerous question crossed my mind: how hard could it be to write the engine myself? Before long, Vezir was beating bots on Lichess.</p>
+        <p class="meta">December 7, 2026, 7 min read</p>
+      </div>
+    </article>
+    <article class="plate flip">
+      <a class="plate-img" href="../en/posts/why-was-my-network-losing.html" tabindex="-1" aria-hidden="true"><img src="../assets/kapaklar/02-terazi-en.jpg" alt="" width="1600" height="900" loading="lazy"></a>
+      <div class="plate-text">
+        <p class="num">Part II</p>
+        <h3><a href="../en/posts/why-was-my-network-losing.html">Kilograms in one pan, pounds in the other: why my neural network kept losing</a></h3>
+        <p class="sum">I gave Vezir an evaluation that learns from its own games. It lost to the old handcrafted rules. The culprit was a single missing number: 2.6.</p>
+        <p class="meta">December 7, 2026, 7 min read</p>
+      </div>
+    </article>
+    <article class="plate ">
+      <a class="plate-img" href="../en/posts/graveyard-of-ideas.html" tabindex="-1" aria-hidden="true"><img src="../assets/kapaklar/03-mezarlik-en.jpg" alt="" width="1600" height="900" loading="lazy"></a>
+      <div class="plate-text">
+        <p class="num">Part III</p>
+        <h3><a href="../en/posts/graveyard-of-ideas.html">Here lie good ideas: a graveyard of engine features that didn’t work</a></h3>
+        <p class="sum">Eight ideas that have worked in strong engines for years and gained Vezir nothing. A tombstone for each.</p>
+        <p class="meta">December 7, 2026, 8 min read</p>
+      </div>
+    </article>
+    <article class="plate flip">
+      <a class="plate-img" href="../en/posts/bot-froze-on-a-mouse-click.html" tabindex="-1" aria-hidden="true"><img src="../assets/kapaklar/04-dondu-en.jpg" alt="" width="1600" height="900" loading="lazy"></a>
+      <div class="plate-text">
+        <p class="num">Part IV</p>
+        <h3><a href="../en/posts/bot-froze-on-a-mouse-click.html">One mouse click, and my bot lost on time</a></h3>
+        <p class="sum">Vezir lost a game without making a single mistake; someone had clicked on its window. Plus three mishaps with the endgame tablebase.</p>
+        <p class="meta">December 7, 2026, 8 min read</p>
+      </div>
+    </article>
+    <article class="plate ">
+      <a class="plate-img" href="../en/posts/plus-159-elo-without-teaching.html" tabindex="-1" aria-hidden="true"><img src="../assets/kapaklar/05-kum-saati-en.jpg" alt="" width="1600" height="900" loading="lazy"></a>
+      <div class="plate-text">
+        <p class="num">Part V</p>
+        <h3><a href="../en/posts/plus-159-elo-without-teaching.html">+159 Elo without teaching it any chess</a></h3>
+        <p class="sum">I didn’t add a single piece of chess knowledge to Vezir. I just taught it to use its clock. The gain was many times what I’d hoped for.</p>
+        <p class="meta">December 7, 2026, 5 min read</p>
+      </div>
+    </article>
+    <article class="plate flip">
+      <a class="plate-img" href="../en/posts/the-pashas-turban-grows.html" tabindex="-1" aria-hidden="true"><img src="../assets/kapaklar/06-kavukluk-en.jpg" alt="" width="1600" height="900" loading="lazy"></a>
+      <div class="plate-text">
+        <p class="num">Part VI</p>
+        <h3><a href="../en/posts/the-pashas-turban-grows.html">The pasha’s turban grows</a></h3>
+        <p class="sum">The third network brought +178 Elo, the fourth brought nothing, and the fifth needed a bigger head. Meanwhile the bot spent 14 hours waiting for a move that was never coming.</p>
+        <p class="meta">December 14, 2026, 6 min read</p>
+      </div>
+    </article>
+  </section>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <a class="foot-vezir" href="https://github.com/Yagiz-Tyl/vezir" rel="noopener" aria-label="Vezir’s source code on GitHub"><img class="foot-pasa" src="../assets/pasa/boy.webp" width="200" height="456" alt="" loading="lazy" decoding="async"><span class="bubble" aria-hidden="true">This way to the code</span></a>
+    <p>Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.<br><a href="https://github.com/Yagiz-Tyl/vezir" rel="noopener">Source code on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>
