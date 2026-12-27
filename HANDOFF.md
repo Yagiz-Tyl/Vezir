@@ -1,5 +1,7 @@
 # Devir notu (6 Aralık 2026)
 
+> **27 Ara 2026: ağ paketi 26 RED (−21,8 ± 12,4, 908 oyun), botta k25r.** Kayıp ağın kendisinde (sabit düğümde −16,2 ± 11,8), hızda değil. Neden ve sonraki eğitim önerisi (sıfırdan, k25r tarifi + iki yeni ay BT4 verisi): `notlar/ag-26-sonuc-2026-12-27.md`.
+>
 > **26 Ara 2026: arama tarafı gece çalışması, paket HAZIR, onay bekliyor.** `tools/uci-kuyruk/arama-26`: SPSA 2. tur sayıları (k25r ağıyla bulutta +11,0 ± 6,7, 4328 oyun, sabit düğüm), hız işi, çok çekirdek paketi ve süre planı; ag-26 bittikten sonra çalışır, Windows'ta denenmedi. Çok katmanlı ağ k25r Windows'ta **+37,3 ± 14,9 KABUL** (618 oyun; ağ henüz main'de değil, ag-26 sonucuyla birlikte alınacak). 15 arama fikri belirgin kazandırmadı. Stockfish 18 ve Reckless'e fark ~160 Elo (8+0,08, tek çekirdek). Ayrıntı: `notlar/arama-gece-2026-12-26.md`.
 >
 > **26 Ara 2026: ağ tarafı gece çalışması.** Motor aynı hamlelerle bulutta yaklaşık %8–13 hızlı, bulutta 2+0,02 maçta +31 ± 15 Elo (1000 oyun; Windows'ta denenmedi). Eğiticide yeni, varsayılan kapalı seçenekler: `R50`, `DENGE`, `SONUM`, `SIRALA`; eğitim hızı denemesi `tools/bullet-egitim/hiz-olc.ps1`. k25r ve ag-26 sonucuna göre sıradaki eğitim: `notlar/ag-gece-2026-12-26.md`.
