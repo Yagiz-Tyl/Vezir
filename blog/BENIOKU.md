@@ -36,7 +36,7 @@ node blog/site.js                                               # docs/ + liches
 
 Playwright (Chromium) ve ImageMagick (`convert`) gerekir. Yazı tipleri OFL lisanslı, `kapak-kaynak/fonts/` ve `docs/assets/fonts/` içinde.
 
-GitHub Pages: Settings → Pages → Branch `main`, klasör `/docs` → https://yagiz-tyl.github.io/vezir/
+GitHub Pages: Settings → Pages → Branch `main`, klasör `/docs` → https://yagiz-tyl.github.io/Vezir/
 
 ## Kurallar
 

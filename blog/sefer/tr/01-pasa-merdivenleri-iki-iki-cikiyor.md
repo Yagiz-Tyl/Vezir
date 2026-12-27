@@ -9,7 +9,7 @@ seri: 1
 
 # Paşa merdivenleri ikişer ikişer çıkıyor
 
-Yeni bir blog, yeni bir sefer. Vezir, sıfırdan yazdığım satranç motoru. İlk altı bölümünü [Vezir'in Divanı](https://yagiz-tyl.github.io/vezir/)'nda anlattım; bu blog, yeni Lichess hesabıyla başlayan hikâye.
+Yeni bir blog, yeni bir sefer. Vezir, sıfırdan yazdığım satranç motoru. İlk altı bölümünü [Vezir'in Divanı](https://yagiz-tyl.github.io/Vezir/)'nda anlattım; bu blog, yeni Lichess hesabıyla başlayan hikâye.
 
 Divan'ı kapatırken bir söz vermiştim: paşanın kafası büyüdü, şimdi sıra gözünde. Güçlü motorlar aynı sürede Vezir'den çok daha derine iniyordu; ben de Vezir'e daha uzağı göstermeye hazırlanıyordum.
 
@@ -75,7 +75,7 @@ Tek satır satranç bilgisi eklemeden 35 Elo. Aynı paşa, daha hızlı bir at.
 
 Aramada da üç küçük ayar maçtan geçti. Biri “pas geçme”⁴ hilesini biraz daha cesur kullanmak, biri boşa giden hesapları atlayarak hızlanmak, biri de açıkça önde olduğu dallarda daha erken vazgeçmek. Her biri 8 ile 12 Elo arası getirdi. Küçük ama birikiyor; kapakta “ayarlar” basamağı bu üçünün toplamı.
 
-Bir dördüncü fikir, şah çeken hamlelerde aramayı daha az uzatmak, mezarlığa gitti. [Divan'ın üçüncü bölümünü](https://yagiz-tyl.github.io/vezir/yazilar/tutmayan-fikirler-mezarligi.html) okuyanlar bilir: orası kalabalık ama huzurlu bir yer.
+Bir dördüncü fikir, şah çeken hamlelerde aramayı daha az uzatmak, mezarlığa gitti. [Divan'ın üçüncü bölümünü](https://yagiz-tyl.github.io/Vezir/yazilar/tutmayan-fikirler-mezarligi.html) okuyanlar bilir: orası kalabalık ama huzurlu bir yer.
 
 Basamakları uç uca eklersem ilk blogun sonundan bu yana kabaca 200 Elo çıkıyor. Kabaca, çünkü her maç biraz farklı koşullarda oynandı. Ama yönü tartışmasız.
 
@@ -93,7 +93,7 @@ Eski hesapta blitz puanı 2530'larda kalmıştı. VezirBOT daha ilk günlerinde 
 
 Botun geçmiş maçlarını kontrol ederken bir şeye rastladım: süre yüzünden kaybedilmiş bir maç, hem de önde olduğumuz hâlde. Yüzlerce maç arasında bir maçı süreden kaybetmiş, ne olmuş ki diyebilirsiniz. Ama bu kritik bir hataydı. Çünkü botu tasarlarken kalan süreye göre hamle yapmak üzerine tasarlamıştım: ne kadar süresi varsa, kalan tahmini oyunu değerlendirip süresini ona göre harcıyordu. Teknik olarak süreden kaybetmesi imkânsızdı. Ya da ben öyle sanıyordum.
 
-Bunun olması için tek bir hipotezim vardı, ama öyle olduğunu da düşünmüyordum: 1024'lük ağa geçiş. Testlerden gördüğüm üzere bu ağ bana ciddi bir Elo kazandırmış, fakat Vezir'i yüzde 22'ye varan oranda yavaşlatmıştı. Yine de bot, [Divan'ın dördüncü bölümündeki](https://yagiz-tyl.github.io/vezir/yazilar/bot-bir-fare-tiklamasiyla-dondu.html) tıklama hatası dışında hiç süreden kaybetmemişti.
+Bunun olması için tek bir hipotezim vardı, ama öyle olduğunu da düşünmüyordum: 1024'lük ağa geçiş. Testlerden gördüğüm üzere bu ağ bana ciddi bir Elo kazandırmış, fakat Vezir'i yüzde 22'ye varan oranda yavaşlatmıştı. Yine de bot, [Divan'ın dördüncü bölümündeki](https://yagiz-tyl.github.io/Vezir/yazilar/bot-bir-fare-tiklamasiyla-dondu.html) tıklama hatası dışında hiç süreden kaybetmemişti.
 
 Oyunu hamle hamle açınca suçlunun ağ olmadığı ortaya çıktı.
 
@@ -109,7 +109,7 @@ Artık Vezir iki şeyi biliyor. Tablo beraberlik diyorsa ya da süre azken kazan
 
 ## Harcamayı değil, biriktirmeyi öğrenmek
 
-Hatırlıyorsanız, Divan'ın beşinci bölümünde ([“Satranç bilgisi eklemeden +159 Elo”](https://yagiz-tyl.github.io/vezir/yazilar/hicbir-sey-ogretmeden-159-elo.html)) motorumuza süresini verimli kullanmayı öğretip ciddi bir Elo kazanmıştık. Ama şimdi de süreden tasarruf etmeyi öğretmem gerekiyordu. Çünkü rakiplerimize kıyasla Vezir erken oyunda süresini çok daha fazla harcıyor, ileri oyunda az süresi kaldığı için derinlik kaybediyordu. Yenilgilerimizin çoğu da bu geç oyundaki derinlik kayıplarından geliyordu.
+Hatırlıyorsanız, Divan'ın beşinci bölümünde ([“Satranç bilgisi eklemeden +159 Elo”](https://yagiz-tyl.github.io/Vezir/yazilar/hicbir-sey-ogretmeden-159-elo.html)) motorumuza süresini verimli kullanmayı öğretip ciddi bir Elo kazanmıştık. Ama şimdi de süreden tasarruf etmeyi öğretmem gerekiyordu. Çünkü rakiplerimize kıyasla Vezir erken oyunda süresini çok daha fazla harcıyor, ileri oyunda az süresi kaldığı için derinlik kaybediyordu. Yenilgilerimizin çoğu da bu geç oyundaki derinlik kayıplarından geliyordu.
 
 Kayıtlar bunu açıkça gösteriyordu. Güçlü bir rakiple oynarken kırkıncı hamle civarında rakibin saatinin yarısı ya da daha fazlası dururken Vezir'inkinin beşte biri kalıyordu. Yenilgilerin çoğu da kırk altıncı hamleden sonra, saatte on saniye civarı kala geliyordu. O noktada Vezir aceleyle düşünmek zorunda kalıyor ve bakabildiği derinlik neredeyse yarıya iniyordu.
 

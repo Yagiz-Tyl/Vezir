@@ -16,7 +16,7 @@ const T = {
     heroTitle: ['Vezir’in', 'Divanı'],
     heroText: 'Kendi yazdığım satranç motoru Vezir’in defteri. Neyi denedim, ne tuttu, ne mezarlığa gitti: hepsi maçla ölçülmüş hâliyle burada.',
     heroCta: 'İlk yazıdan başla', heroAlt: 'Vezir Paşa, yıldızlı bir kemerin altında elinde fermanıyla duruyor',
-    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. Bu blog altı bölümde tamamlandı; hikâye yeni blogda, <a href="sefer/index.html">Vezir’in Seferi</a>’nde sürüyor.', ogBase: 'https://yagiz-tyl.github.io/vezir/',
+    listTitle: 'Bölümler', listNote: 'Yazılar bir seri, baştan sona okunmak için yazıldı. Bu blog altı bölümde tamamlandı; hikâye yeni blogda, <a href="sefer/index.html">Vezir’in Seferi</a>’nde sürüyor.', ogBase: 'https://yagiz-tyl.github.io/Vezir/',
     read: (n) => `${n} dakikalık okuma`, inThis: 'Bu bölümde', left: (n) => (n > 0 ? `yaklaşık ${n} dakika kaldı` : 'son satırlar'), pasha: 'Paşa der ki', measured: 'Ölçüm', footHi: 'Kaynak koda buyurun', footAria: 'Vezir’in kaynak kodu GitHub’da', back: 'Bütün bölümler', next: 'Sonraki bölüm', prev: 'Önceki bölüm', notes: 'Notlar', noteBack: 'Metne dön',
     openGame: 'Oyunu Lichess’te aç', gameH: 'Bu oyun Lichess’te', gameP: 'Hamle hamle izlemek için tahtaya dokunun.', footer: 'Vezir, sıfırdan yazılmış bir satranç motoru. Tarayıcıda WebAssembly, bilgisayarda C olarak çalışır.',
     footerCode: 'Kaynak kod GitHub’da', months: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
@@ -27,7 +27,7 @@ const T = {
     heroTitle: ['The Vizier’s', 'Divan'],
     heroText: 'The notebook of Vezir, the chess engine I am writing from scratch. What I tried, what worked, what went to the graveyard: all of it measured in games.',
     heroCta: 'Start with the first post', heroAlt: 'Vezir Pasha standing under a starry arch, a decree in his hands',
-    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. This blog is complete in six parts; the story continues in the new blog, <a href="../sefer/en/index.html">The Vizier’s Campaign</a>.', ogBase: 'https://yagiz-tyl.github.io/vezir/',
+    listTitle: 'The parts', listNote: 'The posts are a series, written to be read in order. This blog is complete in six parts; the story continues in the new blog, <a href="../sefer/en/index.html">The Vizier’s Campaign</a>.', ogBase: 'https://yagiz-tyl.github.io/Vezir/',
     read: (n) => `${n} min read`, inThis: 'In this part', left: (n) => (n > 0 ? `about ${n} min left` : 'the last lines'), pasha: 'The pasha says', measured: 'Measured', footHi: 'This way to the code', footAria: 'Vezir’s source code on GitHub', back: 'All parts', next: 'Next part', prev: 'Previous part', notes: 'Notes', noteBack: 'Back to the text',
     openGame: 'Open the game on Lichess', gameH: 'This game is on Lichess', gameP: 'Tap the board to replay it move by move.', footer: 'Vezir is a chess engine written from scratch. It runs as WebAssembly in the browser and as C on the desktop.',
     footerCode: 'Source code on GitHub', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -35,10 +35,10 @@ const T = {
 };
 // İkinci blog: Vezir'in Seferi (VezirBOT hesabıyla başlayan yeni hikâye). Kaynak blog/sefer/<dil>/, çıktı docs/sefer/.
 const T_SEFER = {
-  tr: { ...T.tr, site: 'Vezir’in Seferi', heroTitle: ['Vezir’in', 'Seferi'], ogBase: 'https://yagiz-tyl.github.io/vezir/sefer/',
+  tr: { ...T.tr, site: 'Vezir’in Seferi', heroTitle: ['Vezir’in', 'Seferi'], ogBase: 'https://yagiz-tyl.github.io/Vezir/sefer/',
     heroText: 'Vezir’in yeni hesabı VezirBOT ile başlayan hikâye: sıfırdan 2800’e ve ötesine. Her adım yine maçla ölçülmüş hâliyle burada.',
     listNote: 'Yazılar bir seri, sırayla okunmak için yazıldı. Vezir’in ilk altı bölümü <a href="../index.html">Vezir’in Divanı</a>’nda.' },
-  en: { ...T.en, site: 'The Vizier’s Campaign', heroTitle: ['The Vizier’s', 'Campaign'], ogBase: 'https://yagiz-tyl.github.io/vezir/sefer/',
+  en: { ...T.en, site: 'The Vizier’s Campaign', heroTitle: ['The Vizier’s', 'Campaign'], ogBase: 'https://yagiz-tyl.github.io/Vezir/sefer/',
     heroText: 'The story that begins with Vezir’s new account, VezirBOT: from zero to 2800 and beyond. Every step measured in games, as before.',
     listNote: 'The posts are a series, written to be read in order. Vezir’s first six parts are in <a href="../../en/index.html">The Vizier’s Divan</a>.' },
 };

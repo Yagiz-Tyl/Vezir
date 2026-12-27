@@ -72,7 +72,7 @@ Bu serideki her şey Vezir'in ilk bot hesabında yaşandı. O hesapta blitz puan
 
 Sırada ne var? Kendinden güçlü motorlarla yaptığım uzun maçlarda bir şey çok net göründü: aynı sürede onlar 27 ile 30 yarım hamle derine iniyor, Vezir 22'de kalıyor. Paşanın kafası büyüdü. Şimdi sıra gözünde: daha uzağı görmesi lazım.
 
-Bu blog burada tamamlanıyor. Altı bölümde Vezir, kendinden çok emin bir rastgele hamle makinesinden 2500'lük bir bota dönüştü. Yeni hesapla birlikte yeni bir blog başlıyor: [Vezir'in Seferi](https://yagiz-tyl.github.io/vezir/sefer/). Yeni hesapta sıfırdan tırmanışı ve 2800 hedefini orada anlatacağım. Divan burada kapanıyor; paşa sefere çıkıyor.
+Bu blog burada tamamlanıyor. Altı bölümde Vezir, kendinden çok emin bir rastgele hamle makinesinden 2500'lük bir bota dönüştü. Yeni hesapla birlikte yeni bir blog başlıyor: [Vezir'in Seferi](https://yagiz-tyl.github.io/Vezir/sefer/). Yeni hesapta sıfırdan tırmanışı ve 2800 hedefini orada anlatacağım. Divan burada kapanıyor; paşa sefere çıkıyor.
 
 > *Paşa der ki:* Yeni defterin ilk sayfası boş. Mürekkebi hazırladım bile.
 

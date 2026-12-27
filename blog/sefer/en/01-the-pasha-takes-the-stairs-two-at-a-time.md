@@ -9,7 +9,7 @@ seri: 1
 
 # The pasha takes the stairs two at a time
 
-A new blog, a new campaign. Vezir is the chess engine I'm writing from scratch. Its first six parts are in [The Vizier's Divan](https://yagiz-tyl.github.io/vezir/en/index.html); this blog is the story that starts with its new Lichess account.
+A new blog, a new campaign. Vezir is the chess engine I'm writing from scratch. Its first six parts are in [The Vizier's Divan](https://yagiz-tyl.github.io/Vezir/en/index.html); this blog is the story that starts with its new Lichess account.
 
 When I closed the Divan I made a promise: the pasha's head has grown, now it's his eyes' turn. Stronger engines were searching much deeper than Vezir in the same time, and I was getting ready to teach Vezir to see further.
 
@@ -75,7 +75,7 @@ I turned Vezir into a program that runs directly on Windows. I also wired the ne
 
 Three small search tweaks also passed their matches. One uses the “pass”⁴ trick a little more boldly, one gets faster by skipping wasted work, and one gives up earlier on lines where it's clearly ahead. Each brought between 8 and 12 Elo. Small, but it adds up; the “tuning” step on the cover is the three of them together.
 
-A fourth idea, extending the search less after checking moves, went to the graveyard. Readers of [the Divan's Part III](https://yagiz-tyl.github.io/vezir/en/posts/graveyard-of-ideas.html) know the place: crowded, but peaceful.
+A fourth idea, extending the search less after checking moves, went to the graveyard. Readers of [the Divan's Part III](https://yagiz-tyl.github.io/Vezir/en/posts/graveyard-of-ideas.html) know the place: crowded, but peaceful.
 
 If I stack the steps end to end, that's roughly 200 Elo since the end of the first blog. Roughly, because each match was played under slightly different conditions. But the direction is beyond doubt.
 
@@ -93,7 +93,7 @@ On the old account its blitz rating had stopped in the 2530s. VezirBOT reached 2
 
 While going through the bot's past games I came across something: a game lost on time, and while we were ahead. Out of hundreds of games, one lost on time, so what, you might say. But this was a critical mistake. When I designed the bot, I built it to move according to its remaining time: however much time it had, it estimated how much of the game was left and spent its time accordingly. Technically it was impossible for it to lose on time. Or so I thought.
 
-I had only one hypothesis for how this could happen, and I didn't really believe it: the switch to the 1024 network. As the tests showed, that network had won me a serious amount of Elo, but it had also made Vezir up to 22 percent slower. Still, apart from the click mistake in [the Divan's Part IV](https://yagiz-tyl.github.io/vezir/en/posts/bot-froze-on-a-mouse-click.html), the bot had never lost on time.
+I had only one hypothesis for how this could happen, and I didn't really believe it: the switch to the 1024 network. As the tests showed, that network had won me a serious amount of Elo, but it had also made Vezir up to 22 percent slower. Still, apart from the click mistake in [the Divan's Part IV](https://yagiz-tyl.github.io/Vezir/en/posts/bot-froze-on-a-mouse-click.html), the bot had never lost on time.
 
 When I opened the game move by move, it turned out the network wasn't to blame.
 
@@ -109,7 +109,7 @@ Now Vezir knows two things. If the tablebase says draw, or if it's short of time
 
 ## Learning to save, not just to spend
 
-If you remember, in the Divan's Part V ([“+159 Elo without teaching it any chess”](https://yagiz-tyl.github.io/vezir/en/posts/plus-159-elo-without-teaching.html)) we taught our engine to use its time efficiently and gained a serious amount of Elo. But now I had to teach it to save time. Compared with our opponents, Vezir spent far more of its time early in the game, and because it had little time left later on, it lost depth. Most of our losses came from that loss of depth late in the game.
+If you remember, in the Divan's Part V ([“+159 Elo without teaching it any chess”](https://yagiz-tyl.github.io/Vezir/en/posts/plus-159-elo-without-teaching.html)) we taught our engine to use its time efficiently and gained a serious amount of Elo. But now I had to teach it to save time. Compared with our opponents, Vezir spent far more of its time early in the game, and because it had little time left later on, it lost depth. Most of our losses came from that loss of depth late in the game.
 
 The logs showed it clearly. Against a strong opponent, around move forty the opponent still had half of its clock or more, while Vezir had a fifth of its own. Most of the losses came after move forty-six, with around ten seconds left. At that point Vezir has to think in a hurry, and the depth it can reach nearly halves.
 
