@@ -91,7 +91,7 @@ if ($ayar -ne 'DURDU') {
 $yeniExe = ''
 if ($corr) {
   $macAg = if ($yeniAg) { $yeniAg } else { $tabanAg }
-  if ((Test-Oyna 'corr3-27' 'k-corr3.exe' 'k-taban.exe' '4+0.04' -5 0 3000 4 3 $macAg $macAg) -eq 'KABUL') { $yeniExe = "$G\bot\k-corr3.exe" }
+  if ((Test-Oyna 'corr3-27' 'k-corr3.exe' 'k-taban.exe' '4+0.04' -10 0 3000 4 3 $macAg $macAg) -eq 'KABUL') { $yeniExe = "$G\bot\k-corr3.exe" }
 }
 IsleriDurdur
 Remove-Item "$G\BOTU-AC.txt" -ErrorAction SilentlyContinue
