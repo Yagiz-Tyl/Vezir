@@ -1,7 +1,7 @@
-# Ag paketi 27: sifirdan yeni ag (k25r tarifi), dort aylik veriyle; botun o anki agina karsi mac, sonra bot gecenle acilir. Motor degismez.
-# Sira: eksik iki ay iner (bot acikken) -> bot kapanir -> egitim hizi denemesi -> egitim -> mac -> bot acilir.
+# Ag paketi 27: sifirdan yeni ag (k25r tarifi), dort aylik veriyle; botun o anki agina karsi mac; ardindan duzeltme tablosu maci (corr3-27, motor). Bot gecenlerle acilir.
+# Sira: eksik iki ay iner (bot acikken) -> bot kapanir -> egitim hizi denemesi -> egitim -> ag maci -> motor maci -> bot acilir.
 # Baslatma: Testleri-Baslat.bat (ya da Baslat.ps1). Yeniden baslatilabilir: indirme, egitim ve mac kaldigi yerden surer.
-# Yarida kesip botu acmak icin: ag-27\BOTU-AC.txt olustur. Her seyi durdurmak icin: DUR.txt.
+# Yarida kesip botu acmak icin: ag-27\BOTU-AC.txt olustur. Yalniz ag macini gecmek icin: AG-GEC.txt. Her seyi durdurmak icin: DUR.txt.
 param([switch]$Kuru, [switch]$YalnizVeri, [int]$Son = 240, [string]$Lr = '0.001', [string]$Hiz = '15M')   # -Kuru: yalniz denetler; -YalnizVeri: yalniz indirir, bota dokunmaz; -Hiz: indirme hiz siniri
 . "$PSScriptRoot\ortak.ps1"
 $enAzBos = 8   # GB: egitim kayitlari icin indirmeden sonra kalmasi gereken bos yer
@@ -16,6 +16,16 @@ function MacMotoru {
     if ((Get-FileHash $d.FullName -Algorithm SHA256).Hash -eq $h -and (Test-Path "$ESKI\motorlar\$($d.Name)")) { return $d.Name }
   }
   return ''
+}
+# Duzeltme tablosu maci: iki exe yan yana derlendi, taban botun k-z-0s'i ile ayni aramayi yapar; bot baska motordaysa ya da exe'ler bozuksa mac atlanir
+$corrOzet = @{ 'motorlar\k-corr3.exe' = 'b9c19710913c7d0c34a0ae3b908650e2dc82be268aac61a30c3236699b7c0c21'; 'motorlar\k-taban.exe' = 'cfb7eae8a01b84117d5c7331970c67e7b251870cd1801187074293ad5407eebe'; 'bot\k-corr3.exe' = '2063999f28815bff1d9b0a0a3abb210f8b929a1fdff72a0c000cbf407f9073f3' }
+function CorrHazir {
+  if ($script:motor -ne 'k-z-0s.exe') { Durum "corr3-27 atlanacak: botun motoru k-z-0s degil"; return $false }
+  foreach ($d in $corrOzet.Keys) {
+    if (-not (Test-Path "$G\$d") -or (Get-FileHash "$G\$d" -Algorithm SHA256).Hash -ne $corrOzet[$d]) { Durum "corr3-27 atlanacak: $d eksik ya da farkli"; return $false }
+    if (-not (MotorDene "$G\$d" $G $script:tabanAg)) { Durum 'corr3-27 atlanacak'; return $false }
+  }
+  Durum 'corr3-27 hazir'; return $true
 }
 function Denetle {
   $ok = $true
@@ -37,6 +47,7 @@ function Denetle {
   }
   Durum "taban: botun agi, motor $($script:motor)"
   if (-not (MotorDene "$G\motorlar\$($script:motor)" $G $script:tabanAg)) { $ok = $false }
+  $script:corr = CorrHazir   # eksikse yalniz bu mac atlanir, egitim surer
   # Yer: inecek dosyalar + egitim payi. Yetmiyorsa hic baslanmaz
   $gerek = $enAzBos
   foreach ($a in $aylar) {
@@ -76,7 +87,13 @@ if ($ayar -ne 'DURDU') {
     }
   }
 }
+# 4) Motor maci: o an gecerli agla, iki tarafta ayni ag. BOTU-AC.txt varsa atlanir. Hata duzeltmesi: gerilemiyorsa alinir
+$yeniExe = ''
+if ($corr) {
+  $macAg = if ($yeniAg) { $yeniAg } else { $tabanAg }
+  if ((Test-Oyna 'corr3-27' 'k-corr3.exe' 'k-taban.exe' '4+0.04' -5 0 3000 4 3 $macAg $macAg) -eq 'KABUL') { $yeniExe = "$G\bot\k-corr3.exe" }
+}
 IsleriDurdur
 Remove-Item "$G\BOTU-AC.txt" -ErrorAction SilentlyContinue
-BotuAc $yeniAg
+BotuAc $yeniAg $yeniExe
 Durum 'USTA BITTI'

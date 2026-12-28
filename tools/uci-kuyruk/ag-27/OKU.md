@@ -1,4 +1,4 @@
-# Ağ paketi 27 (sıfırdan yeni ağ, dört aylık veri)
+# Ağ paketi 27 (sıfırdan yeni ağ, dört aylık veri) + düzeltme tablosu maçı
 
 Klasör Windows'ta: `vezir-windows\ag-27` (zip `vezir-windows` içine açılır; ad değişmesin). `arama-26` klasörü silinmesin: motor, fastchess ve açılışlar oradan alınır. Bu paket bitene kadar `VezirBOT` içindeki motor ve ağ elle değiştirilmesin.
 
@@ -13,12 +13,13 @@ Sırası:
 4. Eğitim hızı denemesi (~8 dakika). Yığın sıralama en az %3 hızlıysa açılır. Yeni bullet sürümü yalnız bilgi için ölçülür.
 5. Eğitim: k25r'nin tarifi (mimari k, Ranger, 0,001 kosinüs, WDL 0), 240 adım, ~10,5 saat. 10. ve 40. adımda uyum ve sağlık denetimi.
 6. Maç: aynı motor, yeni ağ ile botun ağı (8+0,08, SPRT [0, 5], en çok 5000 oyun).
-7. Geçerse bot yeni ağla, geçmezse eskisiyle açılır.
+7. Motor maçı `corr3-27`: `k-corr3.exe` ile `k-taban.exe`, o an geçerli ağ iki tarafta aynı (4+0,04, 4 iş parçacığı, 3 eşzamanlı, SPRT [-5, 0], en çok 3000 oyun). Botun motoru k-z-0s değilse ya da exe'ler bozuksa yalnız bu maç atlanır.
+8. Bot geçen ağ ve geçen motorla açılır; geçmeyen parça eskisi kalır. Yeni parça denemeyi geçemezse geri alınır.
 
-Bot kapalı kalma: genelde 11,5–14 saat, en kötü ~15 (k25r'nin hızından hesap).
+Bot kapalı kalma: genelde 14–17,5 saat, en kötü ~19 (hesap: eğitim ~10,5, ağ maçı 1–3,5, motor maçı en çok ~3,5 saat).
 
-- Eğitim bitince `durum.txt`'ye `AG HAZIR` yazılır. O an `egitim-gpu\r27.nnue` buluta (`/mnt/project-files/ag-27/`) kopyalanırsa orada yarım saatlik ön eleme yapılır; belirgin kötüyse maç `BOTU-AC.txt` ile erken bitirilir.
+- Eğitim bitince `durum.txt`'ye `AG HAZIR` yazılır. O an `egitim-gpu\r27.nnue` buluta (`/mnt/project-files/ag-27/`) kopyalanırsa orada yarım saatlik ön eleme yapılır; belirgin kötüyse boş `AG-GEC.txt` yalnız ağ maçını bitirir, motor maçı yine oynanır.
 - Botu hemen istersen: klasöre boş `BOTU-AC.txt`. Aynı başlatma komutu kaldığı yerden sürdürür. Her şeyi durdurmak: boş `DUR.txt`, bot kapalı kalır.
 - Bilgisayar yeniden açılırsa kendiliğinden sürmez, aynı komut sürdürür (en çok 10 adım, ~25 dakika kaybolur).
-- Günlük `durum.txt`, sonuç `sonuclar\ozet.txt`. Yedek ağ: `VezirBOT\vezir-ag-yedek-ag27.nnue`.
+- Günlük `durum.txt`, sonuç `sonuclar\ozet.txt`. Yedekler: `VezirBOT\vezir-ag-yedek-ag27.nnue`, `VezirBOT\vezir-uci-yedek-ag27.exe`.
 - Veri: xushawn/test80-bt4-relabel (ODbL).

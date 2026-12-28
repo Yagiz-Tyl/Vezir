@@ -66,6 +66,11 @@ function Karar($ad) {
   if ($s -match ': KABUL') { return 'KABUL' } elseif ($s -match ': RED') { return 'RED' } elseif ($s -match ': karar yok') { return 'KARARSIZ' }
   return ''
 }
+# AG-GEC.txt: yalniz ag macini bitirir (bulut on elemesi agi kotu bulursa); sonraki mac yine oynanir
+function AgGec($ad) {
+  if ($ad -ne 'ag-27' -or -not (Test-Path "$G\AG-GEC.txt")) { return $false }
+  Durum 'AG-GEC.txt: ag maci birakildi, yeni ag alinmayacak'; return $true
+}
 # Bir testi (yoksa/yarimsa) oynatir; sonuc KABUL / RED / KARARSIZ / HATA / DURDU
 function Test-Oyna($ad, $yeni, $eski, $tc, $elo0, $elo1, $enCok, $is, $es, $yeniAgi, $eskiAgi) {
   $k = Karar $ad
@@ -74,10 +79,11 @@ function Test-Oyna($ad, $yeni, $eski, $tc, $elo0, $elo1, $enCok, $is, $es, $yeni
     yeniSecenek = @{ EvalFile = $yeniAgi }; eskiSecenek = @{ EvalFile = $eskiAgi } }
   for ($deneme = 1; $deneme -le 3; $deneme++) {
     if (-not (Devam)) { return 'DURDU' }
+    if (AgGec $ad) { return 'GECILDI' }
     [IO.File]::WriteAllText("$G\kuyruk.json", '[' + ($t | ConvertTo-Json -Depth 5) + ']')
     Durum "test $ad ($yeni / $eski, $tc, is $is) deneme $deneme"
     $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $G\kuyruk.ps1" -WorkingDirectory $G -WindowStyle Hidden -PassThru
-    while (-not $p.HasExited) { Start-Sleep 15; if (-not (Devam)) { IsleriDurdur; return 'DURDU' } }
+    while (-not $p.HasExited) { Start-Sleep 15; if (-not (Devam)) { IsleriDurdur; return 'DURDU' }; if (AgGec $ad) { IsleriDurdur; return 'GECILDI' } }
     $k = Karar $ad
     if ($k -and (Test-Path "$G\sonuclar\$ad.bitti")) { $satir = Get-Content $ozet -Encoding UTF8 | ? { $_ -like "* $ad (*" } | Select-Object -Last 1; Durum "test $ad sonuc: $k | $satir"; return $k }
     Durum "test $ad beklenmedik bitti"; IsleriDurdur
@@ -95,8 +101,8 @@ function MotorDene($exe, $kls, $agDosya) {
   if (-not $tamam) { Durum "motor denemesi KALDI $(Split-Path $exe -Leaf): $(($o | Select-Object -Last 4) -join ' | ')" }
   return $tamam
 }
-# Botu acar; $yeniAg doluysa once agini degistirir (motor ayni kalir). Yeni ag denemeyi gecemezse eski ag geri konur.
-function BotuAc($yeniAg) {
+# Botu acar; once gecen agi, sonra gecen motoru koyar. Denemeyi gecemeyen parca geri alinir.
+function BotuAc($yeniAg, $yeniExe) {
   if (BotAcik) { Durum 'bot zaten acik'; return }
   $yedek = "$B\vezir-ag-yedek-ag27.nnue"
   if ($yeniAg) {
@@ -104,6 +110,14 @@ function BotuAc($yeniAg) {
     Copy-Item $yeniAg $ag -Force; Durum "bot agi: $(Split-Path $yeniAg -Leaf)"
     if (-not (MotorDene "$B\vezir-uci.exe" $B '')) { Durum 'bot yeni agla denemeyi gecemedi, eski ag geri kondu'; Copy-Item $yedek $ag -Force }
   } else { Durum 'yeni ag yok, bot bugunku agiyla acilacak' }
+  if ($yeniExe) {
+    $yedekExe = "$B\vezir-uci-yedek-ag27.exe"
+    if (-not (Test-Path $yedekExe)) { Copy-Item "$B\vezir-uci.exe" $yedekExe }
+    Copy-Item $yeniExe "$B\vezir-uci.exe" -Force
+    $kondu = (Get-FileHash $yeniExe).Hash -eq (Get-FileHash "$B\vezir-uci.exe").Hash
+    if ($kondu -and (MotorDene "$B\vezir-uci.exe" $B '')) { Durum "bot motoru: $(Split-Path $yeniExe -Leaf)" }
+    else { Durum 'yeni motor konamadi ya da denemeyi gecemedi, eski motor geri kondu'; Copy-Item $yedekExe "$B\vezir-uci.exe" -Force }
+  } else { Durum 'motor degismedi' }
   $gun = "$B\bot-gunluk.txt"; $once = if (Test-Path $gun) { (Get-Item $gun).Length } else { 0 }
   for ($i = 1; $i -le 3; $i++) {
     if (BotAcik) { break }
