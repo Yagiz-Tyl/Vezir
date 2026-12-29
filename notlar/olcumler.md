@@ -40,8 +40,9 @@ Tabloda aksi yazmıyorsa rakip, Vezir'in bir önceki sürümüdür. Süre `8+0,0
 | Çok katmanlı ağ | **+37,3 ± 14,9** | 618 oyun, 8+0,08 |
 | İkinci otomatik ayar ve hızlı ağ hesabı | **+11,0 ± 7,3** | 2250 oyun, 8+0,08; 68 sayı |
 | Zor hamlede daha uzun düşünme | **+7,3 ± 5,6** | 3740 oyun, 8+0,08 |
+| Dört aylık BT4 verisiyle sıfırdan eğitim | **+26,6 ± 12,4** | 904 oyun, 8+0,08 |
 
-Oyundaki tekrarların doğru sayılması bir hata düzeltmesidir: +1,0 ± 6,9 (3000 oyun), yani güce belirgin etkisi yok.
+Oyundaki tekrarların doğru sayılması bir hata düzeltmesidir: +1,0 ± 6,9 (3000 oyun), yani güce belirgin etkisi yok. Düzeltme tablolarının ölü beraberlikleri yarım piyon üstün göstermesi de böyle giderildi: +12,8 ± 14,8 (516 oyun, 4 iş parçacığı, 4+0,04).
 
 ## Tutmayan fikirler
 

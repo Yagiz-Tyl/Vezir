@@ -260,6 +260,13 @@ static const int SEE_VAL[7] = {0, 100, 320, 330, 500, 900, 20000};
 #ifndef OLCEK
 #define OLCEK 0
 #endif
+// CORR3: tabloların hedefi arama puanı − ham ağ değeri; arama puanı düzeltmeyi zaten içerir. Okurken dört tablo toplam
+// (C4_PIYON + 2 C4_TAS + C4_CONT) / 1024 = 1,9 ağırlıkla toplandığı için eski düzeltme her turda büyüyüp tavana dayanıyordu
+// (27 Ara: ölü beraberlikte sabit ±47). 1: eski düzeltme bu toplama bölünür (kazanç 1). 2: ayrıca %80'i tutulur, sönümlenir
+// (29 Ara KABUL: gerilemiyor, +12,8 ± 14,8).
+#ifndef CORR3
+#define CORR3 2
+#endif
 // CORR2: düzeltme tablolarına 4 yarım hamle önceki hamleyle eşleşme eklenir; piyon düzeltmesi vezirli/vezirsiz ayrılır
 #ifndef CORR2
 #define CORR2 0
@@ -1338,6 +1345,14 @@ static inline void corr_step(i16 *c, int hedef, int w) {
   int u = (*c * (256 - w) + hedef * w) / 256, enCok = 32 * 256;
   *c = (i16)(u > enCok ? enCok : u < -enCok ? -enCok : u);
 }
+/** Hedefe katılacak eski düzeltme (cp): duzeltme = düzeltilmiş − ham ağ değeri. */
+static inline int corr_eski(int duzeltme) {
+#if CORR3
+  return duzeltme * (CORR3 == 2 ? 819 : 1024) / (C4_PIYON + 2 * C4_TAS + C4_CONT);
+#else
+  return duzeltme;
+#endif
+}
 /** fark: arama puanı − ham ağ değeri (cp); derin arama tabloları daha hızlı değiştirir. */
 static void corr_update(const Pos *p, i16 *cont, int fark, int depth) {
   CorrTab *c = CORR_T;
@@ -2090,7 +2105,7 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       if (sv < sBeta) { }
       else if (sv >= beta && iabs(sv) < MATE - MAX_PLY && !inCheck && sv > staticEval) {
         int f = sv - staticEval; if (f > 128) f = 128;
-        corr_update(pos, corr_cont(ply), f + staticEval - olcEval, depth / 2);
+        corr_update(pos, corr_cont(ply), f + corr_eski(staticEval - olcEval), depth / 2);
         return YUMUSAK ? (3 * sv + 2 * beta) / 5 : sv;
       }
 #elif SE2
@@ -2475,9 +2490,9 @@ static int negamax(int depth, int alpha, int beta, int ply, int allowNull, int k
       iabs(bestScore) < MATE - MAX_PLY) {
     int fark = bestScore - staticEval;
     fark = fark > 128 ? 128 : fark < -128 ? -128 : fark;
-    corr_update(pos, corr_cont(ply), fark + staticEval - olcEval, depth);
+    corr_update(pos, corr_cont(ply), fark + corr_eski(staticEval - olcEval), depth);
 #if CORR2
-    { i16 *c4 = corr_cont4(ply); if (c4) corr_step(c4, (fark + staticEval - olcEval) * 256, depth + 1 < 16 ? depth + 1 : 16); }
+    { i16 *c4 = corr_cont4(ply); if (c4) corr_step(c4, (fark + corr_eski(staticEval - olcEval)) * 256, depth + 1 < 16 ? depth + 1 : 16); }
 #endif
   }
 #endif
