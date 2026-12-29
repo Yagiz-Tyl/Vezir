@@ -72,6 +72,33 @@ test('oyun sonu tablosu: mat 50 hamle sayacı dolmadan gelmiyorsa sayacı sıfı
   assert.equal(pickTbMove([{ uci: 'x', category: 'loss', dtz: -9, dtm: null }, { uci: 'y', category: 'loss', dtz: -3, dtm: null }])?.uci, 'y', 'dtm yoksa dtz');
 });
 
+test('oyun sonu tablosu: kazançta hamleyi motor seçer; ilerleme durunca piyon sürüşü ertelenmez', async () => {
+  const { konumTekrarlandi, pickTbMove } = await import('../bot/online-data.ts');
+  // 2026-12-29 4l9npg1w, Lichess tablosunun gerçek cevapları. Sıfırlayan hamlenin (zeroing) dtz'si yeni evrenindir.
+  const L = (uci: string, dtz: number, dtm: number | null, zeroing = false) => ({ uci, category: 'loss', dtz, dtm, zeroing });
+  // 74. hamle: a2 kazancı bozmuyor ama piyonu bedava veriyor. Tablo yalnız kazancı bozan Ad2/Ad4'ü eler, gerisi motorun
+  const h74 = [L('a3a2', -2, null, true), L('f3e5', -2, null), L('b6c5', -4, null), { uci: 'f3d2', category: 'draw', dtz: 0, dtm: null }, { uci: 'f3d4', category: 'draw', dtz: 0, dtm: null }];
+  const p74 = pickTbMove(h74, null, [], 1)!;
+  assert.equal(p74.zorla, false);
+  assert.deepEqual(p74.losing, ['f3d2', 'f3d4']);
+  assert.deepEqual(pickTbMove(h74, null, ['b6c5'], 1)!.losing, ['b6c5', 'f3d2', 'f3d4'], 'tekrara giden de elenir');
+  // 119. hamle: konum tekrarlandıysa ya da sayaç 40'a geldiyse b4 oynanır, "birazdan sürerim" diyen Fc2 değil
+  const h119 = [L('e4c2', -2, -80), L('b5b4', -10, -80, true)];
+  assert.equal(pickTbMove(h119, null, [], 33)?.zorla, false);
+  for (const [sayac, tikandi] of [[33, true], [40, false]] as const) {
+    const p = pickTbMove(h119, null, [], sayac, tikandi)!;
+    assert.deepEqual([p.uci, p.zorla], ['b5b4', true]);
+  }
+  // Mat sayaç dolmadan geliyorsa eskisi gibi en kısa mat
+  assert.deepEqual([pickTbMove(h119, null, [], 0)?.uci, pickTbMove(h119, null, [], 0)?.zorla], ['e4c2', true]);
+  // 75. hamle: eşitlikte vezire terfi
+  assert.equal(pickTbMove([L('a2a1b', -2, null, true), L('a2a1q', -2, null, true)], null, [], 1, true)?.uci, 'a2a1q');
+  const bas = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', tur = ['e1d1', 'e8d8', 'd1e1', 'd8e8'];
+  assert.equal(konumTekrarlandi(bas, tur.slice(0, 3)), false);
+  assert.equal(konumTekrarlandi(bas, tur), true);
+  assert.equal(konumTekrarlandi(bas, [...tur, 'e2e4']), false, 'piyon sürülünce baştan sayılır');
+});
+
 test('bot sohbeti: Lichess botların link içeren mesajlarını attığı için hiçbir mesajda link yok', async () => {
   const { GOODBYE, chatReply, hasLichessLink } = await import('../bot/lichess-bot.ts');
   // lila RawHtml.urlPattern davranışı

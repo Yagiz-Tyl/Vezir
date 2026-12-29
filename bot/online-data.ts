@@ -39,23 +39,26 @@ export function tbEligible(fen: string): boolean {
 // Hamlenin sonucu RAKİP açısından verilir: rakip için "loss" = bizim için kazanç.
 const PREF = ['loss', 'maybe-loss', 'blessed-loss', 'draw', 'cursed-win', 'maybe-win', 'win', 'unknown'];
 
-export interface TbMove { uci: string; category: string; dtz: number | null; dtm: number | null; checkmate?: boolean }
+export interface TbMove { uci: string; category: string; dtz: number | null; dtm: number | null; checkmate?: boolean; zeroing?: boolean }
 export interface TbPick {
   uci: string; outcome: 'kazanç' | 'beraberlik' | 'kayıp' | 'belirsiz'; detail: string;
-  /** Beraberliği bozup kaybettiren hamleler (beraberlikte motor bunları dışlayarak arar). */
+  /** Hamleyi motor seçerken dışlanacaklar: beraberlikte kaybettirenler; kazançta kazancı bozanlar ve tekrara gidenler. */
   losing?: string[];
+  /** Kazançta hamle motora bırakılmaz, tablonunki oynanır: mat sayaç dolmadan geliyor ya da ilerleme durdu. */
+  zorla?: boolean;
 }
 
 /**
  * Tablo cevabından en iyi hamle: kazançta en hızlı ilerleyen, kayıpta en uzun direnen, beraberlikte motorun tercihi.
  * `avoid`: tekrara yol açan hamleler; aynı sonuçta başka seçenek varsa bunlar elenir.
+ * `tikandi`: son piyon sürüşü / taş almadan beri bir konum tekrarlandı (bkz. konumTekrarlandi).
  * Not: Lichess mat eden hamlenin dtm'sini boş (null) döndürebiliyor; bu yüzden önce `checkmate` bayrağına bakılır.
  * (2026-12-05 simpleEval maçı: mat 1 hamledeyken bot hep "mat 2" hamlesini seçip üçlü tekrarla berabere kaldı.)
  */
-export function pickTbMove(moves: TbMove[], engineChoice?: string | null, avoid: string[] = [], halfmove = 0): TbPick | null {
+export function pickTbMove(moves: TbMove[], engineChoice?: string | null, avoid: string[] = [], halfmove = 0, tikandi = false): TbPick | null {
   if (!moves?.length) return null;
   const mate = moves.find((m) => m.checkmate);
-  if (mate) return { uci: mate.uci, outcome: 'kazanç', detail: 'mat' };
+  if (mate) return { uci: mate.uci, outcome: 'kazanç', detail: 'mat', zorla: true };
   const losing = moves.filter((m) => m.category === 'win' || m.category === 'maybe-win').map((m) => m.uci);
   const rank = (m: TbMove) => { const i = PREF.indexOf(m.category); return i < 0 ? PREF.length : i; };
   const bestRank = Math.min(...moves.map(rank));
@@ -65,14 +68,22 @@ export function pickTbMove(moves: TbMove[], engineChoice?: string | null, avoid:
   const cat = PREF[bestRank] ?? 'unknown';
   const abs = (x: number | null) => (x == null ? 1e9 : Math.abs(x));
   let pick: TbMove;
+  let zorla = false;
   if (cat === 'loss' || cat === 'maybe-loss') {
-    // Kazanç: mat mesafesi (dtm) 50 hamle kuralını bilmez. Mat sayaç dolmadan kesin geliyorsa en kısa mat;
-    // değilse (ya da dtm yoksa) sayacı sıfırlayan en kısa yol (dtz), yoksa kazanç 50 hamleden berabere biter.
+    // Kazanç: mat mesafesi (dtm) 50 hamle kuralını bilmez. Mat sayaç dolmadan kesin geliyorsa en kısa mat oynanır.
+    // Değilse (ya da dtm yoksa) hamleyi motor seçer, tablo yalnız kazancı bozanları eler: sayacı en çabuk sıfırlayan yol (dtz)
+    // piyonu bedava verip kolay kazancı zora çevirebiliyor (2026-12-29 4l9npg1w: 74...a2 75...a1=V+, −7,4 → −2,0, sonra
+    // üçlü tekrar). dtz yolu yalnız ilerleme durunca zorlanır: konum tekrarlandıysa ya da 20 hamledir sayaç sıfırlanmadıysa.
     const byDtm = (a: TbMove, b: TbMove) => abs(a.dtm) - abs(b.dtm) || abs(a.dtz) - abs(b.dtz);
-    const byDtz = (a: TbMove, b: TbMove) => abs(a.dtz) - abs(b.dtz) || abs(a.dtm) - abs(b.dtm);
+    // Hamlenin dtz'si hamleden SONRAKİ konumundur: piyon sürüşü / taş alma (zeroing) sayacı şimdi sıfırlar, dtz'si ise yeni
+    // evrenindir. Bu yüzden onun uzaklığı 0 sayılır; yoksa "birazdan sürerim" diyen hamle (dtz 2) hep sürüşün önüne geçer.
+    const uzaklik = (m: TbMove) => (m.zeroing ? 0 : abs(m.dtz));
+    const altTerfi = (m: TbMove) => Number(m.uci.length === 5 && !m.uci.endsWith('q')); // eşitlikte vezire terfi
+    const byDtz = (a: TbMove, b: TbMove) => uzaklik(a) - uzaklik(b) || abs(a.dtm) - abs(b.dtm) || altTerfi(a) - altTerfi(b) || abs(a.dtz) - abs(b.dtz);
     const fastest = [...group].sort(byDtm)[0];
     const mateInTime = fastest.dtm != null && halfmove + Math.abs(fastest.dtm) < 96;
     pick = mateInTime ? fastest : [...group].sort(byDtz)[0];
+    zorla = mateInTime || tikandi || halfmove >= 40;
   } else if (cat === 'draw' || cat === 'blessed-loss' || cat === 'cursed-win') {
     pick = group.find((m) => m.uci === engineChoice) ?? group[0];
   } else {
@@ -81,17 +92,35 @@ export function pickTbMove(moves: TbMove[], engineChoice?: string | null, avoid:
   }
   const outcome = cat === 'loss' || cat === 'maybe-loss' ? 'kazanç' : cat === 'win' || cat === 'maybe-win' ? 'kayıp' : cat === 'unknown' ? 'belirsiz' : 'beraberlik';
   const detail = pick.dtm != null ? `mat ${Math.abs(pick.dtm)} yarım hamlede` : pick.dtz != null ? `dtz ${Math.abs(pick.dtz)}` : '';
+  if (outcome === 'kazanç') return { uci: pick.uci, outcome, detail, zorla, losing: moves.filter((m) => !group.includes(m)).map((m) => m.uci) };
   return { uci: pick.uci, outcome, detail, ...(outcome === 'beraberlik' ? { losing } : {}) };
 }
 
+/** Son piyon sürüşü / taş almadan beri oyunda bir konum en az iki kez oluştu mu? */
+export function konumTekrarlandi(startFen: string, moves: string[]): boolean {
+  const pos = Position.fromFen(startFen);
+  let gorulen = new Set([kitapAnahtari(pos.toFen())]);
+  let tekrar = false;
+  for (const u of moves) {
+    const m = parseUciMove(pos, u);
+    if (m === null) return false;
+    pos.makeMove(m);
+    if (pos.halfmove === 0) { gorulen = new Set(); tekrar = false; }
+    const k = kitapAnahtari(pos.toFen());
+    if (gorulen.has(k)) tekrar = true;
+    gorulen.add(k);
+  }
+  return tekrar;
+}
+
 /** Oyun sonu tablosundan hamle (≤7 taş). Erişilemezse null. */
-export async function tablebaseMove(fen: string, timeoutMs = 1500, engineChoice?: string | null, avoid: string[] = []): Promise<TbPick | null> {
+export async function tablebaseMove(fen: string, timeoutMs = 1500, engineChoice?: string | null, avoid: string[] = [], tikandi = false): Promise<TbPick | null> {
   if (!TB_ON || paused('tb') || !tbEligible(fen)) return null;
   try {
     const { status, json } = await getJson(`${TB_URL}/standard?fen=${encodeURIComponent(fen)}`, timeoutMs);
     if (status === 429) { pause('tb', 60_000); return null; }
     if (!json) return null;
-    return pickTbMove(json.moves ?? [], engineChoice, avoid, Number(fen.split(' ')[4]) || 0);
+    return pickTbMove(json.moves ?? [], engineChoice, avoid, Number(fen.split(' ')[4]) || 0, tikandi);
   } catch { return null; }
 }
 

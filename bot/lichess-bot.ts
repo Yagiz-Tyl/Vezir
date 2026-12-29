@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { getBook } from '../src/book/book.ts';
-import { explorerMove, kitapCoz, kitapReddi, kitapSec, suzgecSuresi, tablebaseMove, tbEligible, ucuncuTekrar, type Kitap } from './online-data.ts';
+import { explorerMove, kitapCoz, kitapReddi, kitapSec, konumTekrarlandi, suzgecSuresi, tablebaseMove, tbEligible, ucuncuTekrar, type Kitap, type TbPick } from './online-data.ts';
 import { moveToUci, parseUciMove } from '../src/chess/notation.ts';
 import { Position } from '../src/chess/position.ts';
 import { START_FEN } from '../src/chess/types.ts';
@@ -848,8 +848,8 @@ async function playGame(gameId: string): Promise<void> {
     }
     // 1) Oyun sonu tablosu (≤7 taş): kesin sonuç bilinen konumda en iyi hamle
     const fenNow = pos.toFen();
-    const tb = mateNow ? { uci: mateNow, outcome: 'kazanç' as const, detail: 'mat' }
-      : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, tbTimeoutMs(remaining, inc), fromPonder?.bestmove, repeats) : null;
+    const tb: TbPick | null = mateNow ? { uci: mateNow, outcome: 'kazanç', detail: 'mat', zorla: true }
+      : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, tbTimeoutMs(remaining, inc), fromPonder?.bestmove, repeats, konumTekrarlandi(startFen, moves)) : null;
     // 2) Açılış: kitap dosyası (BOT_KITAP) varsa yalnız o; yoksa usta oyunları istatistiği, o da yoksa yerel kitap
     let kitap = KITAP && !tb && !fromPonder && startFen === START_FEN
       ? kitapSec(KITAP, fenNow, seededRandom(seed + moves.length * 7919), KITAP_PAY) : null;
@@ -877,10 +877,13 @@ async function playGame(gameId: string): Promise<void> {
     // arar: rakibin hata yapma şansı en yüksek hamleyi seçer, tekrardan kaçınır, süre baskısında contempt'i kullanır.
     // (2026-12-05 id4TBrbY: +2 üstünken tablo konumuna girince listedeki ilk beraberlik hamlesi oynanıp berabere kalındı.)
     const tbDraw = !!tb && !mateNow && tb.outcome === 'beraberlik';
-    const tbLosing = tbDraw ? (tb!.losing ?? []).filter((u) => legalNow.includes(u)) : [];
+    // Kazançta da öyle (bkz. pickTbMove): hamleyi motor seçer, kazancı bozanlar dışlanır; ilerleme durursa tablonunki oynanır.
+    const tbWin = tb?.outcome === 'kazanç' && !tb.zorla;
+    const tbNot = tbDraw ? ', tablo: beraberlik' : tbWin ? ', tablo: kazanç' : '';
+    const tbLosing = tbDraw || tbWin ? (tb!.losing ?? []).filter((u) => legalNow.includes(u)) : [];
     if (tbDraw) tbDrawMark = { ply: moves.length, pieces: pieceCount(fenNow) };
     else if (tb) tbDrawMark = null;
-    if (tb && !tbDraw && legalNow.includes(tb.uci)) {
+    if (tb && !tbDraw && !tbWin && legalNow.includes(tb.uci)) {
       uci = tb.uci;
       info = mateNow ? 'tek hamlede mat' : `oyun sonu tablosu: ${tb.outcome}${tb.detail ? ', ' + tb.detail : ''}`;
     } else if (ex && legalNow.includes(ex)) {
@@ -889,7 +892,7 @@ async function playGame(gameId: string): Promise<void> {
     } else if (fromPonder && fromPonder.bestmove && !tbLosing.includes(fromPonder.bestmove)) {
       searched = fromPonder;
       uci = fromPonder.bestmove;
-      info = `ponder isabeti, d${fromPonder.depth} ${fromPonder.cp}, ek ${Date.now() - turnStart}ms${tbDraw ? ', tablo: beraberlik' : ''}`;
+      info = `ponder isabeti, d${fromPonder.depth} ${fromPonder.cp}, ek ${Date.now() - turnStart}ms${tbNot}`;
     } else if (kitap || bp) { uci = kitap ?? bp!.uci; info = 'kitap'; }
     else {
       const plan = timePlan(remaining, inc, moves.length, overhead);
@@ -903,12 +906,12 @@ async function playGame(gameId: string): Promise<void> {
       if (out.error) log(`oyun ${gameId}: motor hatası: ${out.error}`);
       searched = out;
       uci = out.bestmove;
-      info = `d${out.depth} ${out.cp} ${plan.soft ? `${plan.soft}/` : ''}${ms}ms${tbDraw ? ', tablo: beraberlik' : ''}`;
-      if (tbDraw && (!uci || tbLosing.includes(uci))) { uci = tb!.uci; searched = null; info = `oyun sonu tablosu: beraberlik${tb!.detail ? ', ' + tb!.detail : ''}`; }
+      info = `d${out.depth} ${out.cp} ${plan.soft ? `${plan.soft}/` : ''}${ms}ms${tbNot}`;
+      if ((tbDraw || tbWin) && (!uci || tbLosing.includes(uci))) { uci = tb!.uci; searched = null; info = `oyun sonu tablosu: ${tb!.outcome}${tb!.detail ? ', ' + tb!.detail : ''}`; }
     }
     lastEval = searched ? { cp: searched.cp, depth: searched.depth } : { source: mateNow && uci === mateNow ? 'a mate in one' : tb && uci === tb.uci ? 'the endgame tablebase' : ex && uci === ex ? 'the masters opening explorer' : kitap && uci === kitap ? 'kitap' : 'my opening book' };
     if (!uci) return;
-    evalHist.push(searched && !searched.error ? searched.cp : null);
+    evalHist.push(searched && !searched.error && !tbWin ? searched.cp : null); // tablo kazanç diyorsa beraberlik teklif edilmesin
     // Erken beraberlik teklifi (bkz. earlyDrawOk): hamleyle birlikte gönderilir, oyun başına en çok 2 kez
     const fullMove = Number(pos.toFen().split(' ')[5]) || Math.floor(moves.length / 2) + 1;
     const offerEarly = EARLY_DRAW && drawOffers < EARLY_DRAW_RULE.maxOffers && moves.length - lastOfferPly >= EARLY_DRAW_RULE.offerGapPlies
