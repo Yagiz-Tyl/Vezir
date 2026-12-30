@@ -195,6 +195,17 @@ export function kitapSec(kitap: Kitap, fen: string, rand: number, pay = 8): stri
   return iyiler[iyiler.length - 1].uci;
 }
 
+/**
+ * İkinci kitap (BOT_KITAP2) bu oyunda kullanılsın mı? Yalnız puanı bilinen ve `alt`ın altındaki rakibe karşı, oyunların `oran` yüzdesinde.
+ * Seçim oyun kimliğinden gelir: oyun içinde değişmez, sonradan günlükten iki kitap karşılaştırılabilir.
+ */
+export function ikinciKitapMi(gameId: string, rakipPuan: number, alt: number, oran: number): boolean {
+  if (!(rakipPuan > 0) || !(rakipPuan < alt)) return false;
+  let h = 2166136261;
+  for (const c of gameId) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h >>> 8) % 100 < oran;
+}
+
 /** Bu hamle, oyunda aynı konumu üçüncü kez oluşturur mu? (`moves`: oyunun şimdiye kadarki hamleleri) */
 export function ucuncuTekrar(startFen: string, moves: string[], uci: string): boolean {
   const pos = Position.fromFen(startFen);

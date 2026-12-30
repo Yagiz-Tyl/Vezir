@@ -12,12 +12,14 @@ const send = (res, o) => res.write(JSON.stringify(o) + '\n');
 
 /**
  * Bir oyun açılır, usta istatistiği yalnız `kitap` hamlesini bilir; botun ilk hamlesi ve günlüğü döner.
- * `dosya`: BOT_KITAP içeriği; `cevap`: ilk hamleden sonra rakibin hamlesi (o zaman botun ikinci hamlesi de beklenir).
+ * `dosya`: BOT_KITAP içeriği; `dosya2`: BOT_KITAP2 içeriği; `rakip`: rakibin puanı; `oran`: BOT_KITAP2_ORAN; `cevap`: ilk hamleden sonra rakibin hamlesi (o zaman botun ikinci hamlesi de beklenir).
  */
-async function dene(kitap, suzgec, { dosya = null, cevap = null } = {}) {
+async function dene(kitap, suzgec, { dosya = null, cevap = null, dosya2 = null, rakip = null, oran = '' } = {}) {
   let ilk = null, ikinci = null, usta = 0, oyun = null;
   const kitapYolu = path.join(here, '.test-kitap.json');
+  const kitapYolu2 = path.join(here, '.test-kitap2.json');
   if (dosya !== null) writeFileSync(kitapYolu, dosya);
+  if (dosya2 !== null) writeFileSync(kitapYolu2, dosya2);
   const state = (moves) => ({ moves, wtime: 60000, btime: 60000, winc: 1000, binc: 1000, status: 'started' });
   const server = http.createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
@@ -31,7 +33,7 @@ async function dene(kitap, suzgec, { dosya = null, cevap = null } = {}) {
       if (p === '/api/bot/game/stream/g1') {
         res.writeHead(200);
         oyun = res;
-        send(res, { type: 'gameFull', id: 'g1', white: { id: 'cvbot', name: 'CvBot' }, black: { id: 'x', name: 'X' }, initialFen: 'startpos', state: state('') });
+        send(res, { type: 'gameFull', id: 'g1', white: { id: 'cvbot', name: 'CvBot', rating: 2880 }, black: { id: 'x', name: 'X', ...(rakip ? { rating: rakip } : {}) }, initialFen: 'startpos', state: state('') });
         return;
       }
       const m = p.match(/^\/api\/bot\/game\/g1\/move\/(\w+)$/);
@@ -46,7 +48,7 @@ async function dene(kitap, suzgec, { dosya = null, cevap = null } = {}) {
   const base = `http://127.0.0.1:${server.address().port}`;
   const f = ['txt', 'jsonl', 'pgn'].map((x) => path.join(here, `.test-kitap.${x}`));
   const child = spawn(process.execPath, [path.join(here, 'lichess-bot.mjs')], {
-    env: { ...process.env, LICHESS_TOKEN: TOKEN, LICHESS_URL: base, BOT_TB_URL: base, BOT_EXPLORER_URL: base, BOT_KITAP_SUZGEC: suzgec, BOT_KITAP: dosya === null ? '' : kitapYolu, BOT_KITAP_PAY: '',
+    env: { ...process.env, LICHESS_TOKEN: TOKEN, LICHESS_URL: base, BOT_TB_URL: base, BOT_EXPLORER_URL: base, BOT_KITAP_SUZGEC: suzgec, BOT_KITAP: dosya === null ? '' : kitapYolu, BOT_KITAP_PAY: '', BOT_KITAP2: dosya2 === null ? '' : kitapYolu2, BOT_KITAP2_ALT: '', BOT_KITAP2_ORAN: oran,
       BOT_LOG_TXT: f[0], BOT_LOG: f[1], BOT_PGN: f[2] },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -56,7 +58,7 @@ async function dene(kitap, suzgec, { dosya = null, cevap = null } = {}) {
   while (!(cevap ? ikinci : ilk) && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 200));
   child.kill(); server.closeAllConnections(); server.close();
-  for (const x of [...f, kitapYolu]) try { rmSync(x); } catch {}
+  for (const x of [...f, kitapYolu, kitapYolu2]) try { rmSync(x); } catch {}
   return { ilk, ikinci, usta, out };
 }
 
@@ -83,5 +85,15 @@ for (const [ad, icerik] of [['JSON değil', '{bozuk'], ['yanlış sürüm', '{"s
   const bozuk = await dene('e2e4', '0', { dosya: icerik });
   check(bozuk.ilk === 'e2e4' && bozuk.usta >= 1 && (bozuk.out.match(/kitap dosyası kullanılamıyor/g) ?? []).length === 1, `bozuk dosya (${ad}): bir satır günlük, eski yol (${bozuk.ilk})`);
 }
+// İkinci kitap (BOT_KITAP2): yalnız 2900 altı rakibe; konum onda yoksa ilk kitap; satır yoksa eski davranış
+const dosya2 = JSON.stringify({ surum: 1, konumlar: { [BASLANGIC]: [['b2b3', 20]] } });
+const k2 = async (ad, secenek, hamle, yazi) => { const r = await dene('e2e4', '20', { dosya, ...secenek }); check(r.ilk === hamle && r.out.includes(`${hamle} (${yazi},`), `${ad} (${r.ilk})`); };
+await k2('ikinci kitap: 2700 puanlı rakibe', { dosya2, rakip: 2700 }, 'b2b3', 'kitap 2');
+await k2('ikinci kitap: 2950 puanlı rakibe eski kitap', { dosya2, rakip: 2950 }, 'a2a3', 'kitap');
+await k2('ikinci kitap: puanı bilinmeyen rakibe eski kitap', { dosya2 }, 'a2a3', 'kitap');
+await k2('ikinci kitap: oran 0 iken eski kitap', { dosya2, rakip: 2700, oran: '0' }, 'a2a3', 'kitap');
+await k2('ikinci kitapta konum yoksa eski kitap', { dosya2: '{"surum":1,"konumlar":{}}', rakip: 2700 }, 'a2a3', 'kitap');
+await k2('ikinci kitap bozuksa eski kitap', { dosya2: '{bozuk', rakip: 2700 }, 'a2a3', 'kitap');
+await k2('ikinci kitap satırı yokken eski kitap', { rakip: 2700 }, 'a2a3', 'kitap');
 console.log(`${ok}/${n} kontrol geçti`);
 process.exit(ok === n ? 0 : 1);

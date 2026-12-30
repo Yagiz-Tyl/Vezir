@@ -285,6 +285,23 @@ test('tm2 süre planı: açılışta az, oyun ilerledikçe çok; artışsızda t
   assert.equal(ponderHitExtra(1000, 300, 'tm2'), 700);
 });
 
+test('tm3 süre planı (aday, kapalı): 10–35. hamlede en çok %50 fazla; az saatte, geç hamlede ve artışsızda tm2 ile aynı', async () => {
+  const { timePlan, timePlanTm2, tm3Kat, ponderHitExtra, TIME_MODE } = await import('../bot/lichess-bot.ts');
+  assert.equal(TIME_MODE, 'tm2', 'varsayılan değişmedi');
+  const ayni = (rem: number, inc: number, ply: number) => assert.deepEqual(timePlan(rem, inc, ply, 150, 'tm3'), timePlanTm2(rem, inc, ply, 150), `${rem}+${inc} ${ply}`);
+  ayni(180_000, 2_000, 4); ayni(30_000, 2_000, 40); ayni(180_000, 2_000, 98); ayni(180_000, 0, 40); ayni(5_000, 1_000, 40);
+  assert.equal(tm3Kat(180_000, 2_000, 40), 1.5);
+  assert.ok(Math.abs(tm3Kat(60_000, 2_000, 40) - 1.25) < 1e-9);
+  const a = timePlan(180_000, 2_000, 40, 150, 'tm3'), b = timePlanTm2(180_000, 2_000, 40, 150);
+  assert.ok(Math.abs(a.soft / b.soft - 1.5) < 0.001 && a.hard <= 0.4 * 180_000, JSON.stringify(a));
+  assert.equal(ponderHitExtra(1000, 5000, 'tm3'), 30);
+  // en kötü durum: her hamle sert sınıra kadar düşünülür, tahmin hiç tutmaz, hamle başına 300 ms kayıp; saat bitmez
+  for (const [taban, inc] of [[180_000, 2_000], [300_000, 3_000], [120_000, 1_000], [60_000, 1_000]]) {
+    let saat = taban;
+    for (let i = 0; i < 200; i++) { saat -= timePlan(saat, inc, 2 * i, 300, 'tm3').hard + 300; assert.ok(saat > 0, `${taban}+${inc} ${i}`); saat += inc; }
+  }
+});
+
 test('açılış süzgeci: yalnız eşiği aşan kitap hamlesi elenir', async () => {
   const { kitapReddi } = await import('../bot/online-data.ts');
   assert.equal(kitapReddi('c7c5', 'e7e6', -16, -59, 20), true);
@@ -293,6 +310,14 @@ test('açılış süzgeci: yalnız eşiği aşan kitap hamlesi elenir', async ()
   assert.equal(kitapReddi('c7c5', 'e7e6', -16, -59, 0), false, 'kapalı');
   assert.equal(kitapReddi('c7c5', 'e7e6', 'M3', -59, 20), false, 'mat puanında karışma');
   assert.equal(kitapReddi('c7c5', null, 0, -59, 20), false);
+});
+
+test('ikinci kitap: yalnız sınırın altındaki puanlı rakip, oran oyun kimliğinden', async () => {
+  const { ikinciKitapMi } = await import('../bot/online-data.ts');
+  assert.equal(ikinciKitapMi('4l9npg1w', 2899, 2900, 100), true);
+  for (const [puan, oran] of [[2900, 100], [NaN, 100], [0, 100], [2700, 0]]) assert.equal(ikinciKitapMi('4l9npg1w', puan, 2900, oran), false, `${puan} ${oran}`);
+  const say = Array.from({ length: 2000 }, (_, i) => ikinciKitapMi('oyun' + i, 2700, 2900, 50)).filter(Boolean).length;
+  assert.ok(say > 900 && say < 1100, `yarı yarıya: ${say}/2000`);
 });
 
 test('kitap anahtarı: geçerken alma karesi yalnız yasal alış varsa yazılır', async () => {

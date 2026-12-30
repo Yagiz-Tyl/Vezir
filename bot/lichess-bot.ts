@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { getBook } from '../src/book/book.ts';
-import { explorerMove, kitapCoz, kitapReddi, kitapSec, konumTekrarlandi, suzgecSuresi, tablebaseMove, tbEligible, ucuncuTekrar, type Kitap, type TbPick } from './online-data.ts';
+import { explorerMove, ikinciKitapMi, kitapCoz, kitapReddi, kitapSec, konumTekrarlandi, suzgecSuresi, tablebaseMove, tbEligible, ucuncuTekrar, type Kitap, type TbPick } from './online-data.ts';
 import { moveToUci, parseUciMove } from '../src/chess/notation.ts';
 import { Position } from '../src/chess/position.ts';
 import { START_FEN } from '../src/chess/types.ts';
@@ -178,7 +178,7 @@ export function thinkTime(remainingMs: number, incMs: number, ply: number, overh
  * BOT_TM ile seçilir (varsayılan tm2: 20 Ara 2026 SPRT 10+0,1 +11,4 ± 7,6, 10+0 +40,6 ± 15,8; BOT_TM=new önceki, BOT_TM=old en eski).
  * BOT_TM ile seçilir (varsayılan new: 6 Ara 2026 UCI maçı 1+0.1, 140 oyun, +159 ± 49 Elo, SPRT KABUL; BOT_TM=old eskisi).
  */
-export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_TM === 'new' ? 'new' : 'tm2';
+export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_TM === 'new' ? 'new' : process.env.BOT_TM === 'tm3' ? 'tm3' : 'tm2';
 /**
  * "tm2" (aday, BOT_TM=tm2; motor -DTM2=1 ile derlenmiş olmalı): cengine/uci.c time_plan_new (TM2) ile aynı formül.
  * Yumuşak pay hamle sayısıyla büyür (1. hamlede kalanın ~%1'i, 20.'de ~%3,7, 40.'ta ~%5) + artışın %75'i; motor bunu
@@ -187,18 +187,32 @@ export const TIME_MODE = process.env.BOT_TM === 'old' ? 'old' : process.env.BOT_
  * sürenin %25'ini geçmez. Artışsız oyunda ufuk 30 + hamle/2, sert sınır yumuşağın 3 katı. Hepsinde en çok kalanın %40'ı. Gerekçe: güçlü rakiplere karşı 40. hamlede saatimizin %20'si
  * kalıyordu (onlarınki %50–70) ve yenilgiler 46. hamleden sonra az saatte geldi.
  */
-export function timePlanTm2(remainingMs: number, incMs: number, ply: number, overheadMs = 300): { soft: number; hard: number } {
+export function timePlanTm2(remainingMs: number, incMs: number, ply: number, overheadMs = 300, kat = 1): { soft: number; hard: number } {
   const avail = Math.max(1, remainingMs - overheadMs);
   const fm = Math.floor(ply / 2) + 1;
   let soft = (0.0594 - 0.0492 * Math.exp(-0.0386 * fm)) * avail + 0.75 * incMs;
   if (incMs <= 0) soft = Math.min(soft, avail / (30 + fm / 2));
-  else soft *= 0.9;
+  else soft *= 0.9 * kat;
   let hard = Math.min(avail * 0.4, incMs <= 0 ? soft * 3 : Math.max(soft * 3, Math.min(soft * 6, avail * 0.25)));
   soft = Math.max(10, Math.min(soft, avail * 0.4));
   hard = Math.max(soft, hard);
   return { soft: Math.floor(soft), hard: Math.floor(hard) };
 }
+/**
+ * "tm3" (aday, kapalı: BOT_TM=tm3): tm2'nin yumuşak payı 10–35. hamlelerde %50'ye kadar büyür (6'da başlar, 50'de biter).
+ * Neden: tahmin (ponder) tuttuğunda hamlenin çoğu rakibin süresinde düşünülüyor ve kendi saatimiz birikiyor; 3+2'de
+ * 40. hamlede bizde ~105, rakipte ~60 sn kalıyordu. Saat 90 sn'nin altına inince ek pay azalır, 30 sn'de sıfırlanır.
+ * Artışsız oyunda tm2 ile aynı.
+ */
+export function tm3Kat(remainingMs: number, incMs: number, ply: number): number {
+  if (incMs <= 0) return 1;
+  const fm = Math.floor(ply / 2) + 1;
+  const hamle = Math.max(0, Math.min(1, (fm - 6) / 4, (50 - fm) / 15));
+  const saat = Math.max(0, Math.min(1, (remainingMs - 30_000) / 60_000));
+  return 1 + 0.5 * hamle * saat;
+}
 export function timePlan(remainingMs: number, incMs: number, ply: number, overheadMs = 300, mode = TIME_MODE): { soft: number; hard: number } {
+  if (mode === 'tm3') return timePlanTm2(remainingMs, incMs, ply, overheadMs, tm3Kat(remainingMs, incMs, ply));
   if (mode === 'tm2') return timePlanTm2(remainingMs, incMs, ply, overheadMs);
   if (mode !== 'new') return { soft: 0, hard: thinkTime(remainingMs, incMs, ply, overheadMs) };
   const movesLeft = Math.max(20, 35 - Math.floor(ply / 5));
@@ -603,7 +617,7 @@ const PONDER_MAX_MS = 10 * 60_000;
  */
 export function ponderHitExtra(budgetMs: number, ponderedMs: number, mode = TIME_MODE): number {
   // tm2: önceden düşünülen süre tamamen sayılır, en az 30 ms (IronRook PonderKeep: 1+0'da süre kaybı 41 → 0, +7,5 Elo)
-  const floor = mode === 'tm2' ? 30 : Math.round(budgetMs * 0.2);
+  const floor = mode === 'tm2' || mode === 'tm3' ? 30 : Math.round(budgetMs * 0.2);
   return Math.max(floor, Math.min(budgetMs, budgetMs - ponderedMs));
 }
 let ponderHits = 0, ponderTries = 0;
@@ -616,12 +630,18 @@ const KITAP_SUZGEC = Number(process.env.BOT_KITAP_SUZGEC ?? 0);
  * Yerel kitap dosyası (BOT_KITAP=<yol>; boş = kapalı). Yüklenirse açılışta yalnız o kullanılır: usta sorgusu ve eski kitap
  * devre dışı, konum dosyada yoksa motor düşünür. Okunamaz ya da bozuksa bugünkü yola dönülür.
  */
-const KITAP: Kitap | null = (() => {
-  const yol = process.env.BOT_KITAP;
+const kitapOku = (yol: string | undefined): Kitap | null => {
   if (!yol || !isMainThread) return null;
   try { return kitapCoz(readFileSync(yol, 'utf8')); }
-  catch (e) { log(`kitap dosyası kullanılamıyor (${yol}): ${(e as Error).message}; usta oyunları / yerel kitapla devam`); return null; }
-})();
+  catch (e) { log(`kitap dosyası kullanılamıyor (${yol}): ${(e as Error).message}; ${yol === process.env.BOT_KITAP ? 'usta oyunları / yerel kitapla' : 'BOT_KITAP ile'} devam`); return null; }
+};
+const KITAP = kitapOku(process.env.BOT_KITAP);
+/**
+ * Aday, kapalı: BOT_KITAP2=<yol> verilirse puanı BOT_KITAP2_ALT'ın (2900) altındaki rakiplere karşı oyunların BOT_KITAP2_ORAN
+ * yüzdesinde (100) önce bu dosyaya bakılır; konum onda yoksa BOT_KITAP. Yalnız BOT_KITAP ile birlikte çalışır. Satır silinince eski kitap.
+ */
+const KITAP2 = KITAP && kitapOku(process.env.BOT_KITAP2);
+const KITAP2_ALT = Number(process.env.BOT_KITAP2_ALT || 2900), KITAP2_ORAN = Number(process.env.BOT_KITAP2_ORAN || 100);
 /** En iyi kitap hamlesinden en çok bu kadar cp kötü hamleler de seçilebilir. */
 const KITAP_PAY = Number(process.env.BOT_KITAP_PAY || 8) >= 0 ? Number(process.env.BOT_KITAP_PAY || 8) : 8;
 /** Tohumdan [0,1) sayı (oyun içinde tekrarlanabilir açılış seçimi). */
@@ -698,6 +718,7 @@ async function playGame(gameId: string): Promise<void> {
   let lastPlayedFor = -1; // aynı konum için iki kez hamle göndermemek için
   let greeted = false;
   let contempt = 0; // süre baskısı (rakibin süresi azken) ya da puan farkı (BOT_RATING_CONTEMPT): beraberlikten kaçın
+  let kitap2 = false; // bu oyunda ikinci kitap mı (BOT_KITAP2)
   let ratingDiff = 0; // bizim puanımız − rakibin puanı (gameFull'dan)
   let lastEval: { cp?: number | string; depth?: number; source?: string } = {};
   const evalHist: (number | string | null)[] = []; // kendi hamlelerimizdeki değerlendirme (erken beraberlik için)
@@ -851,8 +872,10 @@ async function playGame(gameId: string): Promise<void> {
     const tb: TbPick | null = mateNow ? { uci: mateNow, outcome: 'kazanç', detail: 'mat', zorla: true }
       : remaining > 4000 && tbEligible(fenNow) ? await tablebaseMove(fenNow, tbTimeoutMs(remaining, inc), fromPonder?.bestmove, repeats, konumTekrarlandi(startFen, moves)) : null;
     // 2) Açılış: kitap dosyası (BOT_KITAP) varsa yalnız o; yoksa usta oyunları istatistiği, o da yoksa yerel kitap
-    let kitap = KITAP && !tb && !fromPonder && startFen === START_FEN
-      ? kitapSec(KITAP, fenNow, seededRandom(seed + moves.length * 7919), KITAP_PAY) : null;
+    const kitapAcik = KITAP && !tb && !fromPonder && startFen === START_FEN, kitapSans = seededRandom(seed + moves.length * 7919);
+    let kitap = kitapAcik && kitap2 ? kitapSec(KITAP2!, fenNow, kitapSans, KITAP_PAY) : null;
+    const ikinciden = kitap !== null;
+    if (kitapAcik) kitap ??= kitapSec(KITAP, fenNow, kitapSans, KITAP_PAY);
     if (kitap && ucuncuTekrar(startFen, moves, kitap)) kitap = null;
     let ex = !KITAP && !tb && !fromPonder && startFen === START_FEN && remaining > 10_000
       ? await explorerMove(moves, myColor === 0, seededRandom(seed + moves.length * 7919), TOKEN, Math.min(1500, remaining / 30), log)
@@ -893,7 +916,7 @@ async function playGame(gameId: string): Promise<void> {
       searched = fromPonder;
       uci = fromPonder.bestmove;
       info = `ponder isabeti, d${fromPonder.depth} ${fromPonder.cp}, ek ${Date.now() - turnStart}ms${tbNot}`;
-    } else if (kitap || bp) { uci = kitap ?? bp!.uci; info = 'kitap'; }
+    } else if (kitap || bp) { uci = kitap ?? bp!.uci; info = kitap && ikinciden ? 'kitap 2' : 'kitap'; }
     else {
       const plan = timePlan(remaining, inc, moves.length, overhead);
       // Tablo beraberlik diyorsa ve artış yoksa uzun düşünmenin getirisi yok, saati korumak önemli: bütçenin üçte biri
@@ -1007,6 +1030,7 @@ async function playGame(gameId: string): Promise<void> {
             names = { white: o.white?.name ?? o.white?.id ?? '?', black: o.black?.name ?? o.black?.id ?? '?' };
         const mine = Number((myColor === 0 ? o.white : o.black)?.rating), theirs = Number(opp?.rating);
         ratingDiff = Number.isFinite(mine) && Number.isFinite(theirs) && mine > 0 && theirs > 0 ? mine - theirs : 0;
+        kitap2 = !!KITAP2 && ikinciKitapMi(gameId, theirs, KITAP2_ALT, KITAP2_ORAN);
             if (!greeted) {
               greeted = true;
               await api('POST', `/api/bot/game/${gameId}/chat`, { room: 'player', text: greetingText() });
